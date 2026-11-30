@@ -914,7 +914,7 @@ impl Shell {
         // authoritative when names collide.
         let mut aliases = HashMap::new();
         for (name, value) in &config.aliases {
-            if apply_alias(session.executor_mut(), name, value) {
+            if apply_alias(&mut session, name, value) {
                 aliases.insert(name.clone(), value.clone());
             } else {
                 log::warn!("Skipping invalid alias from config: {}", name);
@@ -1481,34 +1481,32 @@ impl Shell {
         if !needs_reader {
             return None;
         }
-        let (code, _exit_shell, classification) =
-            rubash::script_driver::run_script_with_history_at_line_offset_classified(
-                self.executor_mut(),
-                script,
-                line_offset,
-                None,
-            );
-        if classification.stop.is_some() {
+        let mut options = RunOptions::default();
+        options.interactive = true;
+        options.line_offset = line_offset;
+        let outcome = self.session_mut().run(script, &options).ok()?;
+        if outcome.classification.unwind.is_some()
+            || matches!(outcome.flow, rubash::api::Flow::Cancelled)
+        {
             // The classification already excluded the parse-abort discard
             // (niubash R1): the engine unwound this submission for real —
             // `true; exit 3`, an alias expanding to `exit`, errexit — so the
             // REPL must end the session instead of prompting again.
-            self.session_exit_jump = Some(code);
+            self.session_exit_jump = Some(outcome.status);
         }
         self.sync_process_cwd_from_executor_pwd();
         self.sync_process_path_from_executor_path();
         self.sync_alias_mirror_from_executor();
-        Some(code)
+        Some(outcome.status)
     }
 
     /// Record that an execution surfaced a top-level exit jump, unless the
     /// `ExitCode`/`FatalFunctionError` was raised by a parse abort
     /// (niubash R1): interactive syntax errors print the diagnostic and
     /// discard their own group only — GNU keeps prompting (eval.c:202-205),
-    /// and script_driver's grouped reader makes the same split via
-    /// `take_parse_error`.
+    /// and the session contract's `take_classification` drains `parse_error`.
     fn note_session_exit_jump(&mut self, code: i32) {
-        if !self.executor_mut().take_parse_error() {
+        if !self.session_mut().take_classification().parse_error {
             self.session_exit_jump = Some(code);
         }
     }
@@ -1517,20 +1515,19 @@ impl Shell {
     /// interactive submission (niubash#610). The engine's grouped driver
     /// makes this exact split (script_driver.rs, rubash#1662): a signal
     /// DISCARD — an untrapped SIGINT delivered to an interactive shell,
-    /// marked by the boundary dispatch via `signal_discard_pending` —
+    /// drained via `Session::take_classification` (`signal_discard`) —
     /// is not a jump_to_top_level exit; the submission simply ends with
     /// `$? = code` and the reader prompts again. Only a non-discard
     /// unwind (a real top-level `exit`, errexit, ...) arms the session
-    /// jump, via [`Shell::note_session_exit_jump`] (which itself
-    /// excludes parse aborts, niubash R1).
+    /// jump, excluding parse aborts (`parse_error`, niubash R1).
     fn note_exit_code_unwind(&mut self, code: i32) {
-        if self.executor_mut().take_signal_discard_pending() {
-            // Consume the parse flag exactly as note_session_exit_jump
-            // would, so no stale flag leaks into the next submission.
-            let _ = self.executor_mut().take_parse_error();
+        let classification = self.session_mut().take_classification();
+        if classification.signal_discard {
             return;
         }
-        self.note_session_exit_jump(code);
+        if !classification.parse_error {
+            self.session_exit_jump = Some(code);
+        }
     }
 
     /// Take the pending interactive exit jump (niubash R1): `Some(status)`
@@ -5055,17 +5052,8 @@ impl Shell {
         let code = match execution {
             Ok(code) => code,
             Err(rubash::executor::ExecuteError::ExitCode(code)) => {
-                if self.executor_mut().take_signal_discard_pending() {
-                    // niubash#610: a signal DISCARD (rubash#1662 — an
-                    // untrapped SIGINT delivered to an interactive
-                    // shell, e.g. Ctrl-C interrupting a pipeline inside
-                    // a multi-line block) is not an exit for either jump
-                    // ledger: the block ends with `$? = code` and the
-                    // caller carries on. Consume the parse flag exactly
-                    // as note_session_exit_jump would, so no stale flag
-                    // leaks into the next submission.
-                    let _ = self.executor_mut().take_parse_error();
-                } else {
+                let classification = self.session_mut().take_classification();
+                if !classification.signal_discard {
                     // niubash#402: the script unwound with a top-level `exit`
                     // (GNU jump_to_top_level EXITPROG; the engine uses the same
                     // `ExitCode` classification for the errexit ERREXIT unwind —
@@ -5076,7 +5064,9 @@ impl Shell {
                     // niubash R1: an interactive multi-line submission that
                     // unwound the same way must end the REPL session too —
                     // `execute_interactive_script` feeds straight through here.
-                    self.note_session_exit_jump(code);
+                    if !classification.parse_error {
+                        self.session_exit_jump = Some(code);
+                    }
                 }
                 code
             }
@@ -6737,18 +6727,15 @@ fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
 
-fn apply_alias(executor: &mut Executor, name: &str, value: &str) -> bool {
+fn apply_alias(session: &mut Session, name: &str, value: &str) -> bool {
     if !is_alias_name(name) {
         return false;
     }
 
     let source = format!("alias {}={}", name, shell_quote(value));
-    let tokens = tokenize(&source);
-    if tokens.is_empty() {
-        return false;
-    }
-    let ast = parse(&tokens);
-    executor.execute_ast(&ast).is_ok() && executor.last_exit_code() == 0
+    session
+        .run(&source, &RunOptions::default())
+        .is_ok_and(|outcome| outcome.status == 0)
 }
 
 fn is_alias_name(value: &str) -> bool {
@@ -9185,10 +9172,16 @@ complete -F _envtooldyn_hook envtooldyn
         let mut shell = test_shell(HookConfig::default());
 
         let assert_parity = |shell: &mut Shell, stage: &str| {
+            let view_enabled = shell.session_mut().options().get("expand_aliases") == Some(true);
+            let shopt_enabled = shell
+                .session_mut()
+                .run("shopt -q expand_aliases", &RunOptions::default())
+                .expect("shopt probe runs")
+                .status
+                == 0;
             assert_eq!(
-                shell.session_mut().options().get("expand_aliases") == Some(true),
-                shell.executor_mut().alias_expansion_enabled(),
-                "options view and executor predicate disagree at {stage}"
+                view_enabled, shopt_enabled,
+                "options view and shopt -q expand_aliases disagree at {stage}"
             );
         };
 
