@@ -163,6 +163,16 @@ impl EditorShellHandle {
 }
 
 /// Top-level shell state.
+/// Source of an interactive session-exit attempt at the REPL prompt
+/// (niubash#1131).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InteractiveExitSource {
+    /// Interactive EOF (`^D` at an empty prompt).
+    Eof,
+    /// Interactive `exit` / `logout` command line.
+    ExitBuiltin,
+}
+
 pub struct Shell {
     /// The engine session this shell drives (the 1.5.0 Session
     /// contract). Finish routes drive the session's finish guard
@@ -386,6 +396,13 @@ pub struct Shell {
     // excluded at the set sites (`take_parse_error`), so an interactive
     // syntax error still only discards its own group.
     session_exit_jump: Option<i32>,
+    // niubash#1131: consecutive interactive EOF (^D) presses observed while
+    // `ignoreeof` is enabled; reset on any submitted command line.
+    ignoreeof_eof_count: usize,
+    // niubash#1131: armed when an interactive `exit`/`logout` is deferred by
+    // the stopped-jobs check so the next consecutive `exit`/`logout` proceeds;
+    // reset on any intervening command line.
+    exit_stopped_jobs_warned: bool,
     // Non-interactive fast path (`Shell::new_one_shot`,
     // `Shell::new_for_stdin_script_fast`): the shell serves a non-interactive
     // run that can never reach the REPL, so REPL-only state is never
@@ -1031,6 +1048,8 @@ impl Shell {
             invoked_as_rbash,
             script_exit_jump: false,
             session_exit_jump: None,
+            ignoreeof_eof_count: 0,
+            exit_stopped_jobs_warned: false,
             one_shot,
         };
         crate::startup_trace::tick("completion + widgets");
@@ -1531,6 +1550,91 @@ impl Shell {
         self.session_exit_jump.take()
     }
 
+    /// Reset interactive exit deferral counters (`ignoreeof` consecutive EOF
+    /// count and the first-`exit` stopped-jobs warning latch) when an
+    /// ordinary command line is submitted (niubash#1131).
+    pub fn reset_interactive_exit_deferrals(&mut self) {
+        self.ignoreeof_eof_count = 0;
+        self.exit_stopped_jobs_warned = false;
+    }
+
+    /// Whether the session currently holds at least one stopped background
+    /// job (niubash#1131). Runs `builtin jobs -sp` via nofork prompt
+    /// expansion (`${ builtin jobs -sp; }`) only when `background_job_count`
+    /// is non-zero, refreshing deferred stop marks without perturbing `$?`.
+    pub fn has_stopped_background_jobs(&mut self) -> bool {
+        if self.session_mut().background_job_count() == 0 {
+            return false;
+        }
+        let had_promptvars = self.session_mut().shopt().get("promptvars") != Some(false);
+        if !had_promptvars {
+            let _ = self.session_mut().shopt().set("promptvars", true);
+        }
+        let stopped_pids = self.session_mut().expand_prompt("${ builtin jobs -sp; }");
+        if !had_promptvars {
+            let _ = self.session_mut().shopt().set("promptvars", false);
+        }
+        !stopped_pids.trim().is_empty()
+    }
+
+    /// Unified interactive exit gate shared by the REPL editor `^D` (EOF) arm
+    /// and the interactive `exit`/`logout` command intercept (niubash#1131):
+    /// - On `InteractiveExitSource::Eof`: if `ignoreeof` is enabled, up to
+    ///   `IGNOREEOF` consecutive EOFs (default 10) print
+    ///   `Use "exit" to leave the shell.` (or `"logout"` in a login shell)
+    ///   and return `true` (defer exit). Stopped jobs do not block `^D`.
+    /// - On `InteractiveExitSource::ExitBuiltin`: resets the consecutive EOF
+    ///   counter, and when stopped background jobs exist and the previous
+    ///   interactive submission was not already a deferred `exit`/`logout`,
+    ///   prints `There are stopped jobs.`, sets `$? = 1`, arms the warning
+    ///   latch, and returns `true` (defer exit). A second consecutive
+    ///   `exit`/`logout` clears the latch and returns `false`.
+    pub fn should_defer_interactive_exit(&mut self, source: InteractiveExitSource) -> bool {
+        match source {
+            InteractiveExitSource::Eof => {
+                if self.session().options().get("ignoreeof") != Some(true) {
+                    self.ignoreeof_eof_count = 0;
+                    return false;
+                }
+                let limit = self
+                    .session_mut()
+                    .variables()
+                    .resolved_value("IGNOREEOF")
+                    .or_else(|| self.session_mut().variables().resolved_value("ignoreeof"))
+                    .and_then(|v| v.trim().parse::<usize>().ok())
+                    .filter(|&n| n > 0)
+                    .unwrap_or(10);
+                self.ignoreeof_eof_count += 1;
+                if self.ignoreeof_eof_count <= limit {
+                    let leave_cmd = if self.own_login_shell {
+                        "logout"
+                    } else {
+                        "exit"
+                    };
+                    eprintln!("Use \"{leave_cmd}\" to leave the shell.");
+                    return true;
+                }
+                self.ignoreeof_eof_count = 0;
+                false
+            }
+            InteractiveExitSource::ExitBuiltin => {
+                self.ignoreeof_eof_count = 0;
+                if self.exit_stopped_jobs_warned {
+                    self.exit_stopped_jobs_warned = false;
+                    return false;
+                }
+                if self.has_stopped_background_jobs() {
+                    self.exit_stopped_jobs_warned = true;
+                    self.session_mut().set_last_status(1);
+                    self.last_interactive_exit_code = Some(1);
+                    eprintln!("There are stopped jobs.");
+                    return true;
+                }
+                false
+            }
+        }
+    }
+
     /// niubash#616: run the engine's pending-signal dispatch for a prompt
     /// Ctrl+C. GNU runs a trapped INT at the prompt immediately (the trap
     /// observes `$?` = 130 on entry and `$?` is 130 again afterwards);
@@ -1794,6 +1898,7 @@ impl Shell {
         // re-source, niubash#180) so only a jump raised below is consumed
         // when the REPL checks right after this call (niubash R1).
         self.session_exit_jump = None;
+        self.reset_interactive_exit_deferrals();
         let old_pwd = self.session_mut().variables().resolved_value("PWD");
         self.run_preexec_hooks(line);
         let line_offset = self.interactive_lines_read;
@@ -1867,6 +1972,7 @@ impl Shell {
     pub fn execute_interactive_script(&mut self, script: &str) -> anyhow::Result<i32> {
         // Same stale-jump drop as execute_interactive_line (niubash R1).
         self.session_exit_jump = None;
+        self.reset_interactive_exit_deferrals();
         let old_pwd = self.session_mut().variables().resolved_value("PWD");
         self.run_preexec_hooks(script);
         let line_offset = self.interactive_lines_read;
@@ -12404,6 +12510,8 @@ complete -F _envtooldyn_hook envtooldyn
             invoked_as_rbash: false,
             script_exit_jump: false,
             session_exit_jump: None,
+            ignoreeof_eof_count: 0,
+            exit_stopped_jobs_warned: false,
             one_shot: false,
         };
         shell.sync_executor_pwd_from_process_cwd();
@@ -13347,5 +13455,57 @@ gap7_widget() {
             session.variables().resolved_value("GIT_TERMINAL_PROMPT"),
             None
         );
+    }
+
+    #[test]
+    fn issue1131_ignoreeof_defers_ctrl_d_until_limit_and_resets_on_command() {
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        // With ignoreeof off (default), ^D does not defer.
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+
+        // Enable ignoreeof with IGNOREEOF=2: two ^D presses defer, third exits.
+        shell.execute_interactive_line("IGNOREEOF=2").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+
+        // Any executed line resets the consecutive EOF counter.
+        shell.execute_interactive_line("set -o ignoreeof").unwrap();
+        shell.execute_interactive_line("IGNOREEOF=1").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        shell.execute_interactive_line(":").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+    }
+
+    #[test]
+    fn issue1131_stopped_jobs_defer_first_exit_even_after_jobs_and_not_ctrl_d() {
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        shell.execute_interactive_line("sleep 5 &").unwrap();
+        shell.execute_interactive_line("kill -STOP %1").unwrap();
+        shell.execute_interactive_line("jobs").unwrap();
+
+        // ^D with a stopped job and ignoreeof off does NOT defer (#1131 note).
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+
+        // First `exit` defers with status 1; second consecutive `exit` proceeds.
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        assert_eq!(shell.session().last_status(), 1);
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+
+        // An intervening command resets the warning latch so the next `exit`
+        // warns and defers again while the job remains stopped.
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        shell.execute_interactive_line(":").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+
+        // Clean up the background job.
+        shell.execute_interactive_line("kill -CONT %1").unwrap();
+        shell.execute_interactive_line("kill %1 2>/dev/null; wait 2>/dev/null").unwrap();
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
     }
 }

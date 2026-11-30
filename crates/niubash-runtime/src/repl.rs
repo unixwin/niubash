@@ -7814,6 +7814,13 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                 }
                 if pending.is_empty() {
                     if let Some(status) = repl_exit_status(line) {
+                        if shell
+                            .borrow_mut()
+                            .should_defer_interactive_exit(crate::shell::InteractiveExitSource::ExitBuiltin)
+                        {
+                            flush_repl_output();
+                            continue;
+                        }
                         end_repl_session(&mut shell.borrow_mut(), status);
                     }
                 }
@@ -7875,6 +7882,13 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                 println!();
                 if !pending.is_empty() {
                     pending.clear();
+                    continue;
+                }
+                if shell
+                    .borrow_mut()
+                    .should_defer_interactive_exit(crate::shell::InteractiveExitSource::Eof)
+                {
+                    flush_repl_output();
                     continue;
                 }
                 // niubash#863 GAP-8 (captain adjudication D2): EOF ends
@@ -8198,6 +8212,10 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
                 // the session ends on it, as on the line-editor path
                 // (reedline records at accept, ahead of execution).
                 shell.record_accepted_history_line(line);
+                if shell.should_defer_interactive_exit(crate::shell::InteractiveExitSource::ExitBuiltin) {
+                    flush_repl_output();
+                    continue;
+                }
                 end_repl_session(shell, status);
             }
             if let Some(args) = self_update_command_args(line) {
