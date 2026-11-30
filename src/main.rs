@@ -255,6 +255,20 @@ fn run_main() -> ExitCode {
     // wrapper role when both channels agree, keeping the #737
     // dies-with-the-wrapper cascade live for niu the way rubash's own
     // main() has it. For plain invocations this is just the env scrub.
+    // niubash#1129 / rubash#4296: opt in to the engine's detached
+    // procsub finish. niu's process IS the shell's process -- when a
+    // niu session ends, this process exits -- so the exit sweep may
+    // hand a persistent output procsub's deferred body to a detached
+    // re-exec of this binary (the `--internal-procsub-body` dispatch
+    // below, which this same main answers) instead of running the
+    // body synchronously on the exiting thread, where a body like
+    // `sleep 3600` froze the shell's exit (and, interactively, its
+    // whole input surface) without bound. This opt-in is unlike the
+    // rubash#1175/#2345 pair, which stay off for niu: those change
+    // how session children are spawned mid-session, while this one
+    // only changes who runs a body the shell has already finished
+    // feeding, after the shell itself is done.
+    rubash::builtins::exec::enable_detached_procsub_finish();
     rubash::script_driver::consume_background_wrapper_handshake(&mut args);
     piped_stdout::install_for_argv(&args);
 
@@ -287,6 +301,20 @@ fn run_main() -> ExitCode {
         .filter(|name| matches!(*name, "yes" | "head" | "wc"))
     {
         run_internal_pipeline_utility(name, &args[2..]);
+    }
+
+    // niubash#1129 / rubash#4296: detached finisher for one persistent
+    // output process substitution body handed off by an exiting niu
+    // shell (see the opt-in above and rubash's
+    // `Executor::close_all_persistent_output_process_substitutions`).
+    // argv is `--internal-procsub-body <carrier> <body-file>` and the
+    // parent wired this process's fd 0 to the carrier file; the body
+    // runs as this process's one command string and both scratch
+    // files are removed afterwards. Handled before any launcher or
+    // engine dispatch sees argv, like the --internal-* utilities
+    // above -- the GNU option parser would refuse the flag.
+    if args.get(1).map(String::as_str) == Some("--internal-procsub-body") {
+        run_internal_procsub_body(&args);
     }
 
     // `--cwd-state <file>`: restore the recorded directory before anything
@@ -1600,6 +1628,114 @@ fn read_unbuffered_line(output: &mut String) -> std::io::Result<usize> {
     }
     output.push_str(&rubash::executor::bytes_to_shell_text(&line));
     Ok(read)
+}
+
+/// niubash#1129 / rubash#4296: run one deferred procsub body handed
+/// off by an exiting niu shell (`--internal-procsub-body <carrier>
+/// <body-file>`, dispatched in run_main). The parent wired this
+/// process's fd 0 to the carrier file, so the body reads its
+/// accumulated input from the real stdin exactly as a `-c` string
+/// does, and its stdout/stderr are the inherited real stdio. The
+/// body is GNU's forked reader, not a new session: the session-shape
+/// carriers an interactive parent exports are scrubbed so the run
+/// takes the plain command-string shape regardless of the
+/// handing-off shell's session. Both scratch files belong to this
+/// process -- the parent deliberately never waits, so a body that
+/// never finishes leaves them behind rather than blocking an exit.
+fn run_internal_procsub_body(args: &[String]) -> ! {
+    let (Some(carrier), Some(body_file)) = (args.get(2), args.get(3)) else {
+        piped_stdout::finish_and_exit(2);
+    };
+    let source = std::fs::read_to_string(body_file).unwrap_or_default();
+    let mut executor = rubash::Executor::new_process_exit();
+    executor.set_env("__RUBASH_INTERACTIVE", "0");
+    executor.set_env("__RUBASH_LOGIN_SHELL", "0");
+    // The command-string machinery arms exec replacement for the
+    // string's final unit when this process owns its image: the
+    // body's last command would replace this process, and the
+    // scratch cleanup below -- and the body's own finish pass (its
+    // EXIT trap, its own substitutions' sweep) -- would never run.
+    // A trailing `:` builtin takes the final slot instead, so the
+    // body's last command runs as an ordinary command, exactly as
+    // in the synchronous in-process delivery; a body `exit` still
+    // ends this process itself. The string's exit status becomes
+    // the no-op's, which no one observes -- the parent never waits.
+    let source = format!("{source}\n:");
+    let code = run_procsub_body_command_string(&mut executor, &source);
+    let _ = std::fs::remove_file(carrier);
+    let _ = std::fs::remove_file(body_file);
+    piped_stdout::finish_and_exit(code);
+}
+
+/// The command-string driver for [`run_internal_procsub_body`]:
+/// rubash's own binary runs the body through its main-local
+/// `run_command_string_with_init`; every step that driver takes
+/// through the library is mirrored here (entry escaping, stdin
+/// inheritance, command-string mode and final-unit arming, the
+/// parse-and-execute frame, the grouped-reader routing, the finish
+/// pass). The driver's remaining steps are gated on the process's
+/// own interactive/login shape (startup files, interactive
+/// defaults, history), which this process -- spawned for exactly
+/// one body, session carriers scrubbed -- never takes; rubash's
+/// startup chain itself is main-local and not reachable from the
+/// library, so a $BASH_ENV file is the one face not reproduced
+/// (the synchronous delivery ran the body inside a shell whose
+/// startup chain had already run; see the rubash#4296 dossier).
+fn run_procsub_body_command_string(executor: &mut rubash::Executor, command: &str) -> i32 {
+    use std::sync::atomic::Ordering;
+    // rubash#948: -c operand entry escaping (see rubash's
+    // script_driver::command_string_entry_text) -- skipped only for
+    // a respawned child, whose operand is already transport-spelled.
+    let respawned = rubash::executor::RESPAWNED_CHILD.load(Ordering::Relaxed);
+    let command = if respawned {
+        std::borrow::Cow::Borrowed(command)
+    } else {
+        std::borrow::Cow::Owned(rubash::script_driver::command_string_entry_text(command))
+    };
+    executor.inherit_process_stdin();
+    let interactive = executor.get_env("__RUBASH_INTERACTIVE").as_deref() == Some("1");
+    executor.set_command_string_mode(true);
+    // rubash#1497: arm the final-unit exec replacement for this
+    // string (consumed by its last reader unit); respawned children
+    // run under a different process contract and never arm. The
+    // trailing `:` the caller appended takes the armed slot.
+    if !respawned {
+        executor.set_command_string_final_pending(true);
+    }
+    let alias_live_at_start = executor.alias_expansion_enabled();
+    executor.set_root_line_span_run_armed(true);
+    let saved_frame = executor.enter_parse_and_execute_frame();
+    let line_offset = executor
+        .get_env("__RUBASH_LINE_OFFSET")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(0);
+    let status = if rubash::script_driver::script_uses_history(&command)
+        || rubash::script_driver::script_uses_aliases(&command, alias_live_at_start)
+        || rubash::script_driver::script_may_toggle_verbose(&command)
+    {
+        rubash::script_driver::run_script_with_history(executor, &command, None)
+    } else {
+        rubash::script_driver::echo_verbose_input_lines(executor, &command);
+        rubash::script_driver::run_source_with_line_offset(
+            executor,
+            &command,
+            interactive,
+            line_offset,
+            None,
+            None,
+        )
+    };
+    executor.exit_parse_and_execute_frame(saved_frame);
+    executor.set_root_line_span_run_armed(false);
+    // rubash#2928: a command string has no second read after its
+    // last list, so GNU never prints its background death notices --
+    // drop them before the finish pass's stream-end flush.
+    // Respawned children keep the stream-end behavior.
+    if !respawned {
+        executor.drop_pending_background_signal_notices();
+    }
+    executor.set_command_string_mode(false);
+    rubash::script_driver::finish_shell(executor, status, interactive)
 }
 
 fn run_internal_pipeline_utility(name: &str, args: &[String]) -> ! {
