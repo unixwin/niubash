@@ -1072,12 +1072,7 @@ fn winuxcmd_ls_preserves_unicode_filenames() {
         return;
     }
 
-    let Some(winuxcmd) = real_winuxcmd_for_test() else {
-        // niubash#1104: loud skip, not a silent pass. This suite's staging
-        // class (a winuxcmd tree with generated command links) is exempt
-        // from the CI hard floor applied to the single-exe pins; see the
-        // host-contract setup in AGENTS.md.
-        eprintln!("SKIP winuxcmd_ls_preserves_unicode_filenames: no winuxcmd.exe with command links found (WINUXCMD_PATH / sibling WinuxCmd build / PATH)");
+    let Some(winuxcmd) = require_real_winuxcmd_with_links() else {
         return;
     };
 
@@ -1111,15 +1106,12 @@ fn installed_layout_publishes_the_derived_shell_root_to_children() {
         return;
     }
 
-    let Some(winuxcmd) = real_winuxcmd_for_test() else {
-        // niubash#1104: loud skip, not a silent pass (see the note in
-        // winuxcmd_ls_preserves_unicode_filenames).
-        eprintln!("SKIP installed_layout_publishes_the_derived_shell_root_to_children: no winuxcmd.exe with command links found (WINUXCMD_PATH / sibling WinuxCmd build / PATH)");
+    let Some(winuxcmd) = require_real_winuxcmd_with_links() else {
         return;
     };
-    let Some(winuxcmd_dir) = winuxcmd.parent() else {
-        return;
-    };
+    let winuxcmd_dir = winuxcmd
+        .parent()
+        .expect("winuxcmd.exe path must have a parent directory");
     // Mirror the product's installation-root rule: `<root>/usr/bin/x.exe` and
     // `<root>/usr/local/bin/x.exe` climb to `<root>`, `<root>/bin/x.exe` steps
     // up one, a flat layout is its own root.
@@ -1150,9 +1142,11 @@ fn installed_layout_publishes_the_derived_shell_root_to_children() {
             installation_root = root;
         }
     }
-    if !winuxcmd_dir.join("ls.exe").is_file() {
-        return;
-    }
+    assert!(
+        winuxcmd_dir.join("ls.exe").is_file(),
+        "ls.exe command link missing beside {}",
+        winuxcmd_dir.display()
+    );
 
     let temp = unique_temp_dir("niubash-published-niu-root");
     let home = temp.join("home");
@@ -1192,20 +1186,17 @@ fn installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies() {
         return;
     }
 
-    let Some(winuxcmd) = real_winuxcmd_for_test() else {
-        // niubash#1104: loud skip, not a silent pass (see the note in
-        // winuxcmd_ls_preserves_unicode_filenames).
-        eprintln!("SKIP installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies: no winuxcmd.exe with command links found (WINUXCMD_PATH / sibling WinuxCmd build / PATH)");
+    let Some(winuxcmd) = require_real_winuxcmd_with_links() else {
         return;
     };
-    let Some(winuxcmd_dir) = winuxcmd.parent() else {
-        return;
-    };
-    if !winuxcmd_dir.join("ls.exe").is_file() {
-        // niubash#1104: loud skip, not a silent pass.
-        eprintln!("SKIP installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies: no ls.exe command link beside {}", winuxcmd_dir.display());
-        return;
-    }
+    let winuxcmd_dir = winuxcmd
+        .parent()
+        .expect("winuxcmd.exe path must have a parent directory");
+    assert!(
+        winuxcmd_dir.join("ls.exe").is_file(),
+        "ls.exe command link missing beside {}",
+        winuxcmd_dir.display()
+    );
 
     let temp = unique_temp_dir("niubash-installed-winuxcmd-logical-bin");
     let home = temp.join("home");
@@ -2080,6 +2071,39 @@ fn slash_drive_path(path: &Path) -> Option<String> {
     } else {
         None
     }
+}
+
+const SKIP_STAGING_ENV: &str = "NIU_TEST_SKIP_WINUXCMD_STAGING";
+
+fn ci_env_is_truthy() -> bool {
+    std::env::var("CI").is_ok_and(|v| !v.is_empty() && v != "false")
+}
+
+/// `real_winuxcmd_for_test` with the niubash#1104 / #1106 floor applied:
+/// missing full-tree staging (a `winuxcmd.exe` accompanied by its generated
+/// command links `ls.exe`, `cat.exe`, `grep.exe`, `ln.exe`) is a hard failure
+/// in CI and by default locally; the only skip is the explicit opt-out in
+/// `SKIP_STAGING_ENV`. On success the staged path is printed so CI logs prove
+/// the pin executed.
+fn require_real_winuxcmd_with_links() -> Option<PathBuf> {
+    if let Some(path) = real_winuxcmd_for_test() {
+        eprintln!("winuxcmd staging: {}", path.display());
+        return Some(path);
+    }
+    if ci_env_is_truthy() {
+        panic!(
+            "winuxcmd full-tree staging with command links is required in CI              but no winuxcmd.exe with command links was found; refusing to let              this host_contract pin pass without executing (niubash#1106)"
+        );
+    }
+    if std::env::var_os(SKIP_STAGING_ENV).is_some() {
+        eprintln!(
+            "SKIP: {SKIP_STAGING_ENV} is set and no winuxcmd.exe with command links was found;              this pin did not execute (niubash#1106)"
+        );
+        return None;
+    }
+    panic!(
+        "no winuxcmd.exe with command links found (set WINUXCMD_PATH to a populated tree or run          `winuxcmd.exe wpm links rebuild`); to skip this pin explicitly on a local run, set          {SKIP_STAGING_ENV}=1 (niubash#1106)"
+    );
 }
 
 fn real_winuxcmd_for_test() -> Option<PathBuf> {
