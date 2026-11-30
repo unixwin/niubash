@@ -126,18 +126,24 @@ jobs:
       # (The cross-check job's `cargo test --lib` step is unix-only and
       # informational -- it does not cover windows-latest.)
       - name: cargo test (workspace)
-        # The seven winuxcmd-staging-gated pins (niubash#1104) are named
+        # The eleven winuxcmd-staging-gated pins (niubash#1104/#1106) are named
         # in --skip here and run for real in the dedicated step below,
         # the only step that carries WINUXCMD_PATH. Skipping by name is
         # fail-loud: if a pin is renamed, its skip stops matching and the
         # pin runs here unstaged, where the #1104 floor panics in CI.
+        # niubash#1110 re-scopes one pin
+        # (does_not_seed_when_user_git_is_first_on_path ->
+        # does_not_seed_when_user_git_leads_under_user_path_first) and
+        # adds seeds_when_foreign_git_on_inherited_path_but_bundled_first;
+        # the worklist must move with the tests or CI panics here.
         run: >-
           cargo test --workspace --locked --no-fail-fast --
           --skip seeds_host_gcm_when_present_and_unconfigured
           --skip falls_back_to_bundled_wincred_when_host_gcm_absent
           --skip does_not_override_user_unscoped_credential_helper
           --skip scoped_host_helper_does_not_suppress_fallback_helper
-          --skip does_not_seed_when_user_git_is_first_on_path
+          --skip does_not_seed_when_user_git_leads_under_user_path_first
+          --skip seeds_when_foreign_git_on_inherited_path_but_bundled_first
           --skip appends_to_existing_git_config_count_and_respects_git_askpass
           --skip env_exe_executes_bash_c_and_shebang_script_with_args
           --skip winuxcmd_ls_preserves_unicode_filenames
@@ -149,7 +155,7 @@ jobs:
       # "ok", so a green test run alone cannot prove execution; each
       # staged pin prints a `winuxcmd staging:` line as it stages, and
       # --nocapture surfaces them. This step fails unless every gated
-      # pin (6 in issue1067 + 1 in issue1002) left its line in the log.
+      # pin (7 in issue1067 + 1 in issue1002) left its line in the log.
       - name: Run winuxcmd-staged pins (niubash#1104)
         if: ${{ !cancelled() }}
         shell: bash
@@ -162,7 +168,9 @@ jobs:
           cargo test --locked --test host_contract -- --nocapture --exact winuxcmd_ls_preserves_unicode_filenames installed_layout_publishes_the_derived_shell_root_to_children installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies 2>&1 | tee -a "$log"
           staged="$(grep -c 'winuxcmd staging:' "$log" || true)"
           echo "winuxcmd-staged pin executions: $staged"
-          test "$staged" -eq 10
+          # 7 in issue1067 (niubash#1110 split one pin into two) + 1 in
+          # issue1002 + 3 in host_contract (niubash#1106).
+          test "$staged" -eq 11
 
       # Skill bundle golden check (niubash#188): the generated regions in
       # skills/niubash/ must match the corpus transcripts + applet inventory,
@@ -636,7 +644,7 @@ jobs:
       # niubash#1104: same winuxcmd staging as build-and-test (see that
       # job for the route rationale and for why the path is scoped to
       # the pin step instead of exported job-wide). The nextest run
-      # below excludes the seven gated pins by filterset; they run in
+      # below excludes the eight gated pins by filterset; they run in
       # the dedicated step with WINUXCMD_PATH scoped to it.
       - name: Stage winuxcmd.exe (pinned WinuxCmd v1.2.2 release)
         id: winuxcmd-stage
@@ -686,7 +694,8 @@ jobs:
           and not test(falls_back_to_bundled_wincred_when_host_gcm_absent)
           and not test(does_not_override_user_unscoped_credential_helper)
           and not test(scoped_host_helper_does_not_suppress_fallback_helper)
-          and not test(does_not_seed_when_user_git_is_first_on_path)
+          and not test(does_not_seed_when_user_git_leads_under_user_path_first)
+          and not test(seeds_when_foreign_git_on_inherited_path_but_bundled_first)
           and not test(appends_to_existing_git_config_count_and_respects_git_askpass)
           and not test(env_exe_executes_bash_c_and_shebang_script_with_args)
           and not test(winuxcmd_ls_preserves_unicode_filenames)
