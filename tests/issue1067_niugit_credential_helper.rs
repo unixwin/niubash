@@ -152,6 +152,15 @@ fn base_niu_command(stage: &StagedShell, script: &str) -> Command {
     cmd.env("PATH", &stage.empty_dir);
     cmd.env("ProgramFiles", &stage.program_files);
     cmd.env("ProgramFiles(x86)", &stage.empty_dir);
+    // niubash#1109: the host-GCM probe reads ProgramW6432 too (the 64-bit
+    // view of Program Files). A 64-bit test process does not get the
+    // ProgramFiles override applied to this view, so leaving it inherited
+    // leaks the runner's real Git install: GitHub's windows-latest image
+    // carries `C:\Program Files\Git\ucrt64\bin\git-credential-manager.exe`,
+    // which these pins then seed instead of the staged stubs. Scrub it
+    // with the other Program Files variables -- CI-only red, invisible on
+    // a host without Git for Windows installed.
+    cmd.env("ProgramW6432", &stage.empty_dir);
     cmd.env("LOCALAPPDATA", &stage.empty_dir);
     cmd.env("USERPROFILE", &stage.empty_dir);
     cmd.env("HOME", &stage.empty_dir);
