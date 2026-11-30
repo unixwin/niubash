@@ -98,9 +98,20 @@ jobs:
           }
           $dest = Join-Path $env:RUNNER_TEMP 'winuxcmd-1.2.2'
           Expand-Archive -Path $zip -DestinationPath $dest -Force
-          $exe = Join-Path $dest 'WinuxCmd-1.2.2-win-x64\usr\bin\winuxcmd.exe'
+          $root = Join-Path $dest 'WinuxCmd-1.2.2-win-x64'
+          $exe = Join-Path $root 'usr\bin\winuxcmd.exe'
           if (-not (Test-Path $exe)) {
             throw "staged winuxcmd.exe missing at $exe"
+          }
+          & $exe wpm links rebuild --root $root --force
+          if ($LASTEXITCODE -ne 0) {
+            throw "winuxcmd.exe wpm links rebuild failed with exit code $LASTEXITCODE"
+          }
+          foreach ($link in @('ls.exe', 'cat.exe', 'grep.exe', 'ln.exe')) {
+            $linkPath = Join-Path (Split-Path -Parent $exe) $link
+            if (-not (Test-Path $linkPath)) {
+              throw "staged command link missing at $linkPath"
+            }
           }
           echo "exe=$exe" >> $env:GITHUB_OUTPUT
 
@@ -129,6 +140,9 @@ jobs:
           --skip does_not_seed_when_user_git_is_first_on_path
           --skip appends_to_existing_git_config_count_and_respects_git_askpass
           --skip env_exe_executes_bash_c_and_shebang_script_with_args
+          --skip winuxcmd_ls_preserves_unicode_filenames
+          --skip installed_layout_publishes_the_derived_shell_root_to_children
+          --skip installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies
 
       # niubash#1104: the staging-gated pins' CI home, and the acceptance
       # evidence that they executed. An early-returned pin also reports
@@ -145,9 +159,10 @@ jobs:
           set -euo pipefail
           log="staged-pins.log"
           cargo test --locked --test issue1067_niugit_credential_helper --test issue1002_usr_bin_env -- --nocapture 2>&1 | tee "$log"
+          cargo test --locked --test host_contract -- --nocapture --exact winuxcmd_ls_preserves_unicode_filenames installed_layout_publishes_the_derived_shell_root_to_children installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies 2>&1 | tee -a "$log"
           staged="$(grep -c 'winuxcmd staging:' "$log" || true)"
           echo "winuxcmd-staged pin executions: $staged"
-          test "$staged" -eq 7
+          test "$staged" -eq 10
 
       # Skill bundle golden check (niubash#188): the generated regions in
       # skills/niubash/ must match the corpus transcripts + applet inventory,
@@ -635,9 +650,20 @@ jobs:
           }
           $dest = Join-Path $env:RUNNER_TEMP 'winuxcmd-1.2.2'
           Expand-Archive -Path $zip -DestinationPath $dest -Force
-          $exe = Join-Path $dest 'WinuxCmd-1.2.2-win-x64\usr\bin\winuxcmd.exe'
+          $root = Join-Path $dest 'WinuxCmd-1.2.2-win-x64'
+          $exe = Join-Path $root 'usr\bin\winuxcmd.exe'
           if (-not (Test-Path $exe)) {
             throw "staged winuxcmd.exe missing at $exe"
+          }
+          & $exe wpm links rebuild --root $root --force
+          if ($LASTEXITCODE -ne 0) {
+            throw "winuxcmd.exe wpm links rebuild failed with exit code $LASTEXITCODE"
+          }
+          foreach ($link in @('ls.exe', 'cat.exe', 'grep.exe', 'ln.exe')) {
+            $linkPath = Join-Path (Split-Path -Parent $exe) $link
+            if (-not (Test-Path $linkPath)) {
+              throw "staged command link missing at $linkPath"
+            }
           }
           echo "exe=$exe" >> $env:GITHUB_OUTPUT
 
@@ -649,7 +675,9 @@ jobs:
       - name: cargo test (winuxcmd-staged pins, niubash#1104)
         env:
           WINUXCMD_PATH: ${{ steps.winuxcmd-stage.outputs.exe }}
-        run: cargo test --locked --test issue1067_niugit_credential_helper --test issue1002_usr_bin_env
+        run: |
+          cargo test --locked --test issue1067_niugit_credential_helper --test issue1002_usr_bin_env
+          cargo test --locked --test host_contract -- --exact winuxcmd_ls_preserves_unicode_filenames installed_layout_publishes_the_derived_shell_root_to_children installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies
 
       - name: cargo nextest run (workspace, bounded 90s per-test)
         run: >-
@@ -660,7 +688,10 @@ jobs:
           and not test(scoped_host_helper_does_not_suppress_fallback_helper)
           and not test(does_not_seed_when_user_git_is_first_on_path)
           and not test(appends_to_existing_git_config_count_and_respects_git_askpass)
-          and not test(env_exe_executes_bash_c_and_shebang_script_with_args)'
+          and not test(env_exe_executes_bash_c_and_shebang_script_with_args)
+          and not test(winuxcmd_ls_preserves_unicode_filenames)
+          and not test(installed_layout_publishes_the_derived_shell_root_to_children)
+          and not test(installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies)'
 
   integration-sweep-unix:
     name: integration sweep (nightly, unix)
