@@ -616,6 +616,13 @@ impl Shell {
         self.session_mut().executor_mut()
     }
 
+    /// Whether the engine recorded an untrapped hangup death during the last
+    /// submission (niubash#985 / #988 / #1121: keeps `repl.rs` free of direct
+    /// `.executor()` calls).
+    pub fn hangup_death_pending(&self) -> bool {
+        self.executor().hangup_death_pending()
+    }
+
     /// Construct a fresh shell: load config, install Ctrl+C handler, inject
     /// winuxcmd onto PATH, set up completion state and history.
     pub fn new() -> anyhow::Result<Self> {
@@ -4463,7 +4470,7 @@ impl Shell {
         let Some(handle) = self.history_provider.as_ref() else {
             return;
         };
-        use rubash::history::HistoryProvider;
+        use rubash::api::HistoryProvider;
         let provider = handle.clone();
         let borrowed = provider.try_borrow_mut();
         if let Ok(mut provider) = borrowed {
@@ -6882,7 +6889,7 @@ mod tests {
         // the contract face (`Session::set_history_provider`), not
         // the tier-C seam — the history builtin below must read and
         // write the provider, and no second (engine) list may appear.
-        use rubash::history::HistoryProvider;
+        use rubash::api::HistoryProvider;
 
         let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let temp = tempfile::tempdir().unwrap();
@@ -6953,7 +6960,7 @@ mod tests {
         // file as the session's backing file, the provider loads it at
         // interactive entry, and HISTFILE still names it afterwards
         // (enter_interactive's assignment is a value no-op).
-        use rubash::history::HistoryProvider;
+        use rubash::api::HistoryProvider;
 
         let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let temp = tempfile::tempdir().unwrap();
@@ -7019,7 +7026,7 @@ mod tests {
         // gets exactly that treatment — lines another process appends
         // mid-session do not leak into this session's list (explicit
         // `history -n`/`-r` aside).
-        use rubash::history::HistoryProvider;
+        use rubash::api::HistoryProvider;
 
         let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let temp = tempfile::tempdir().unwrap();
@@ -7157,7 +7164,7 @@ mod tests {
     /// record it into the shared history (the provider's list) BEFORE the
     /// line executes. rubash#1248's expansion resolves against this list.
     fn record_accepted_line(shell: &Shell, line: &str) {
-        use rubash::history::HistoryProvider;
+        use rubash::api::HistoryProvider;
         let provider = shell.history_provider.as_ref().unwrap().clone();
         provider.borrow_mut().append(line.to_string()).unwrap();
     }
@@ -7199,7 +7206,7 @@ mod tests {
         );
 
         // The recorded raw `!!` was rewritten to the expansion, GNU-style.
-        use rubash::history::HistoryProvider;
+        use rubash::api::HistoryProvider;
         let provider = shell.history_provider.as_ref().unwrap().clone();
         assert_eq!(
             provider.borrow_mut().entries().unwrap(),
@@ -8358,9 +8365,11 @@ __fzf_history_stub() {
         assert_eq!(shell.editor_mode, EditorMode::Vi);
         assert_eq!(
             shell
-                .executor()
-                .bind_readline_variable("keyseq-timeout")
-                .as_deref(),
+                .session()
+                .bind_view()
+                .variables
+                .get("keyseq-timeout")
+                .map(String::as_str),
             Some("120")
         );
         assert!(

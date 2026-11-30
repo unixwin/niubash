@@ -428,7 +428,7 @@ fn dispatch_repl_hangup(shell: &Rc<RefCell<Shell>>) {
 /// those jumps keep the plain route.
 #[cfg(unix)]
 fn end_editor_session_for_jump(shell: &Rc<RefCell<Shell>>, status: i32) -> ! {
-    if shell.borrow().executor().hangup_death_pending() {
+    if shell.borrow().hangup_death_pending() {
         end_repl_session_on_hangup(&mut shell.borrow_mut(), status);
     }
     end_repl_session(&mut shell.borrow_mut(), status)
@@ -7986,7 +7986,7 @@ fn dispatch_fallback_hangup(shell: &mut Shell) {
     if let Some(status) = shell.take_session_exit_jump() {
         end_repl_session_on_hangup(shell, status);
     }
-    if shell.executor().hangup_death_pending() {
+    if shell.hangup_death_pending() {
         let status = shell.last_exit_code();
         end_repl_session_on_hangup(shell, status);
     }
@@ -8244,7 +8244,7 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
             // finish has run since, and the finish remains the
             // mark's sole consumer (the host never takes it).
             #[cfg(unix)]
-            if shell.executor().hangup_death_pending() {
+            if shell.hangup_death_pending() {
                 end_repl_session_on_hangup(shell, status);
             }
             end_repl_session(shell, status);
