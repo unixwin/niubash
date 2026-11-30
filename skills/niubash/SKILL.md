@@ -17,10 +17,12 @@ proven to be GNU Bash's own coproc reap-timing race** (ledger in rubash's
 Glance"](https://github.com/unixwin/rubash#compatibility-at-a-glance)). What it is not matters as much:
 
 - **No POSIX emulation layer on Windows.** The Windows stack carries no
-  `cygwin1.dll`/`msys-2.0.dll`, no fork, no POSIX signal delivery, **no PTY
-  emulation** — job control and terminal handling ride on Win32/ConPTY. Interactive fullscreen TUI programs built
-  for a POSIX pty (and pty-only tools like `script`/`ssh -t`) are the known
-  rough edge, not path or quoting behavior.
+  `cygwin1.dll`/`msys-2.0.dll`, no fork, no POSIX signal delivery, and no
+  POSIX-semantics PTY — children that need a terminal get a real ConPTY, so
+  interactive pty sessions and ConPTY-friendly TUIs work, but termios-level
+  job-control delivery is the gap (e.g. `^Z` suspend, niubash#877). pty-only
+  tools like `script`/`ssh -t` remain the known rough edge, not path or
+  quoting behavior.
 - **No MSYS path rules.** The Windows-native path is the first-class
   internal representation; `/c/...`, `/mnt/c/...`, `/usr/bin`, `/tmp` are
   input dialects that resolve to real Windows locations. Translation at
@@ -180,7 +182,7 @@ is the GNU bashdb starter path.
 | `cmd`-specific quirks (batch files needing `cmd` semantics, `reg` legacy forms) | `cmd /c ...` from niu, but prefer native equivalents |
 | .NET/COM, Windows management, registry scripting, remoting | **powershell** — call it from niu when needed |
 | Linux-only tooling, systemd, Linux binaries | **WSL** — niubash does not emulate Linux |
-| POSIX-pty interactive programs (expect/tmux-style) | Windows-native equivalents; no pty emulation here |
+| POSIX-termios programs (expect/tmux/script/ssh -t) | Windows-native equivalents — psmux/zellij for multiplexing; ConPTY already covers ordinary interactive TUIs |
 
 Rule of thumb: if the task is "run a Unix command or a bash script on
 Windows", that is exactly this shell. Reach for another shell only for its
