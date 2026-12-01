@@ -1,11 +1,11 @@
 # WinuxCmd -- provenance
 
-- Component: WinuxCmd v1.2.3 -- the C++ toolchain providing the
+- Component: WinuxCmd v1.2.4 -- the C++ toolchain providing the
   GNU-compatible external command applets (`sed`, `cp`, `grep`, `awk`
   forwarder, ...). Bundled into every Windows release per
   `scripts/release/winuxcmd-pin.json`
-  (SHA-256 `5d5a08a88705c0bcda55de5ab71497e849340aed362b3e5ef907c54bd67b7806`
-  windows-x64, `af55bac48b3fa90787c6997ab975bd32c1934480ae4241ef1e4bd8330b6aa4ed`
+  (SHA-256 `9d2f48416418a8115b39d85189aa29199dbf68678e2050ff924ca55617c5d653`
+  windows-x64, `8be4dd17ad84f5457a2374bb9e492d568e7bb7ff4a185f9dbdcda0f52db64583`
   windows-arm64, over the `WinuxCmd-*-win-<arch>.zip` release assets).
 - Status: original MIT C++ software of the unixwin team -- not a port or
   redistribution of another codebase. The bundled `LICENSE` is copied
@@ -15,7 +15,7 @@
   assertion of WinuxCmd's MIT/original status was a planning note; the
   license text here is the durable record.
 - Binary origin: the WinuxCmd GitHub release matching the pin tag --
-  `https://github.com/unixwin/WinuxCmd/releases/tag/v1.2.3`, downloaded
+  `https://github.com/unixwin/WinuxCmd/releases/tag/v1.2.4`, downloaded
   and verified by the release workflow (sha256 per winuxcmd-pin.json).
 - Corresponding Source: the WinuxCmd repository itself at the pinned tag
   (public GitHub repository; MIT does not impose a source-delivery
