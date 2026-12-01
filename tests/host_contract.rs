@@ -1685,6 +1685,89 @@ fn command_mode_pipeline_first_stage_reads_host_stdin() {
 }
 
 #[test]
+fn command_mode_pipeline_file_argument_does_not_wait_for_stdin_eof() {
+    if !cfg!(windows) {
+        return;
+    }
+
+    // niubash#1135: with an IDE-style parent holding niu's stdin open
+    // (no EOF, ever), a sole-command pipeline whose first stage takes
+    // a file argument must still run. Stage 1 inherits the host stdin;
+    // the host must not slurp that stdin to EOF before the pipeline
+    // starts (the retired process-stdin pipeline bridge did exactly
+    // that slurp for shim-rewritten `grep` -> `grep.exe`).
+    let temp = unique_temp_dir("niubash-host-pipeline-held-stdin");
+    let home = temp.join("home");
+    let start = temp.join("start");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&start).unwrap();
+    std::fs::write(
+        start.join("find.diff"),
+        "+added line\n context line\n+++ file header\n+ +dropped line\n",
+    )
+    .unwrap();
+
+    let mut child = Command::new(niu_binary())
+        .arg("-c")
+        .arg("grep -E '^\\+' find.diff | grep -vE '^\\+ \\+'")
+        .current_dir(&start)
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|err| panic!("spawn niubash pipeline held stdin: {err}"));
+    // The write end of niu's stdin stays open and nothing is ever
+    // written to it: niu must not wait for its EOF. On timeout
+    // wait_for_child_exit kills the child, so this pin can fail but
+    // can never hang the suite.
+    let _open_parent_stdin = child.stdin.take().unwrap();
+
+    let Some(status) = wait_for_child_exit(&mut child, Duration::from_secs(10)) else {
+        panic!("pipeline waited for host stdin EOF (niubash#1135)");
+    };
+    assert!(status.success(), "pipeline exited with {status}");
+
+    drop(_open_parent_stdin);
+    let mut stdout = String::new();
+    let mut stderr = String::new();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut stdout)
+        .unwrap();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
+    assert_eq!(
+        normalize_text(stdout.as_bytes()),
+        "+added line\n+++ file header"
+    );
+    assert_eq!(normalize_text(stderr.as_bytes()), "");
+
+    // Control arm: the same pipeline with stdin already at EOF.
+    let output = run_niu(
+        "grep -E '^\\+' find.diff | grep -vE '^\\+ \\+'",
+        &start,
+        &home,
+        &[],
+    );
+    assert_success(&output, "pipeline with stdin at EOF");
+    assert_eq!(
+        normalize_text(&output.stdout),
+        "+added line\n+++ file header"
+    );
+    assert_eq!(normalize_text(&output.stderr), "");
+
+    let _ = std::fs::remove_dir_all(temp);
+}
+
+#[test]
 fn script_file_args_populate_positional_parameters() {
     if !cfg!(windows) {
         return;

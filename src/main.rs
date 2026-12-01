@@ -453,7 +453,6 @@ fn run(args: &[String]) -> anyhow::Result<()> {
         let content = read_script_operand(&shell, first)?;
         shell.set_script_name(first);
         shell.session_mut().inherit_process_stdin();
-        shell.enable_process_stdin_pipeline_bridge();
         // niubash#399: a login-marked argv[0] (`-niu script`) sources the
         // login profile chain here, and an `exit` in any sourced startup
         // file ends the invocation with its status before the script runs.
@@ -772,7 +771,6 @@ fn dispatch_launcher_word(args: &[String], index: usize) -> anyhow::Result<()> {
             let mut shell = niubash_runtime::Shell::new_one_shot()?;
             niubash_runtime::startup_trace::tick("-c: Shell::new");
             shell.session_mut().inherit_process_stdin();
-            shell.enable_process_stdin_pipeline_bridge();
             if command_mode.login {
                 // niubash#587: the legacy `-c -l` shape used to swallow
                 // the login flag whole — no login mark, no profile
@@ -960,7 +958,6 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
             anyhow::anyhow!("niu: {error}")
         })?;
     shell.session_mut().inherit_process_stdin();
-    shell.enable_process_stdin_pipeline_bridge();
 
     if let Some(command) = invocation.command {
         // GNU shell.c: -i sets forced_interactive during option parsing, so
@@ -1404,7 +1401,6 @@ fn run_repl_command(flag: &str, leading_options: &[String], rest: &[String]) -> 
     }
     shell.enter_interactive();
     shell.session_mut().inherit_process_stdin();
-    shell.enable_process_stdin_pipeline_bridge();
     if let Some(command_name) = rest.get(1) {
         shell.set_script_name(command_name);
         shell.session_mut().set_positional(rest[2..].to_vec());
