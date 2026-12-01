@@ -8368,8 +8368,9 @@ __fzf_history_stub() {
                 .session()
                 .bind_view()
                 .variables
-                .get("keyseq-timeout")
-                .map(String::as_str),
+                .iter()
+                .find(|(name, _)| name == "keyseq-timeout")
+                .map(|(_, value)| value.as_str()),
             Some("120")
         );
         assert!(
