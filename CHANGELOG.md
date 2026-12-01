@@ -4,6 +4,46 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-02
+
+### Fixed
+
+- **Engine and bundled-commands line rises to 1.5.3**: the rubash pin takes rubash master `851130ce` (v1.5.3 — the 40-issue GNU Bash 5.3.20 differential wave, see the rubash changelog), the ruline pin stays at ruline main `ff34aee5` (ruline main has advanced to `6f103c0a` since, but that tree differs from the pinned tree — the ruline#69 rename completion and the ruline#66 conformance-probe includes — so the editor code itself is unchanged), and the bundled WinuxCmd line is 1.2.4 (the winuxcmd-pin tag/digest backfill lands in the ignition sequence, after the WinuxCmd v1.2.4 publish). Also in this window: the host's engine consumption migrated onto the published `rubash::api::Session` surface (#1130, #1134 — the #1121 migration), and the API ledger pairs (#1137, #1142) recorded the newly consumed faces so the pairing job stays green.
+- **Field reports from the shipped 1.5.2 closed**: the grep-pipeline hang under IDE hosts (#1135 — fixed by deleting the host's process-stdin bridge outright, #1138), the gradle run that left niubash never exiting (#1122, #1124), the installer PATH entry that was swept on uninstall but never added (#1140, #1141), and the bundled `mkdir -p` drive-path stray directory (#1101). The exit-freeze half of the psmux Ctrl+D report (#1129) is wired to rubash's detached procsub finish (#1132).
+- **The niugit credential seed now judges the PATH niu actually runs with**: the #1067 seed (host Git Credential Manager first, bundled wincred as fallback) was gated on the pre-injection PATH, so on real machines it was vetoed outright or planted over the user's own git — the gate now rebuilds the effective PATH (#1112, closing #1109/#1110; the inherited-PATH half is #1103, closing #1100). Also closed in this window: the long-standing Git Bash drop-in umbrella (#993/#996) after a face-by-face closing audit, its one surviving product question split out as #1126.
+
+### Full list
+
+All 13 issues closed in the window (2026-11-25 – 12-01) that are new to this release (one further closure in the window, #1104, was already listed under 1.5.2), grouped by theme (mechanical classification, one group per issue; titles verbatim):
+
+#### Startup & configuration (3)
+
+- #1100 [host] credential seed planted even when user git is first on PATH (issue1067 pin fails on real host, CI green)
+- #1109 niubash给niugit播种credential helper时漏掉git for windows的ucrt64前缀，导致探测不到宿主的git credential manager
+- #1110 给niugit播种credential helper的逻辑在装了外部git的机器上永远都会被整体跳过，无论niubash里默认用的git是不是外部git
+
+#### CI & tests (1)
+
+- #1106 [ci] host_contract pins have never executed in CI — they need a full staged tree
+
+#### Build, packaging & updates (2)
+
+- #1002 [bug][installer][niugit] 分发不带 env.exe：#!/usr/bin/env bash shebang 的 git hook 全部无法 spawn（no env found on PATH）
+- #1140 installer: AddAppDirToUserPath never adds {app}\winuxcmd\bin (uninstall sweeps an entry that was never added)
+
+#### Community (2)
+
+- #633 合作邀请
+- #1115 请问有交流群吗
+
+#### Other (5)
+
+- #993 Git Bash drop-in report: `set -u` + `${X:=v}`, permission model, `cmd //c`, `command -v` for emulated commands, `/dev` devices
+- #996 [tracking] #993 拆分追踪：12 节 + S1–S11 按面路由（rubash/winuxcmd/host），文档批（§2/§8/§9/§12）已定论为有意分歧
+- #1101 [bug][winuxcmd] 脚本里 mkdir -p 接盘符绝对路径时，cwd 会多出空目录 "D"+U+F03A（bundled WinuxCmd 1.2.2）
+- #1122 niubash中运行gradle任务，结束后ai agent仍认为niubash的任务没结束
+- #1135 grep and pipe to a different grep (or head) hangs
+
 ## [1.5.2] - 2026-11-24
 
 ### Fixed
