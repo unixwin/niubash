@@ -198,25 +198,47 @@ procedure AddAppDirToUserPath();
 var
   PathValue: string;
   AppDir: string;
+  WinuxCmdBinDir: string;
+  Changed: Boolean;
 begin
   AppDir := ExpandConstant('{app}');
+  // niubash#1140: {app}\winuxcmd\bin is the PATH entry directory for
+  // wpm-installed commands (niubash#376), and RemoveAppDirFromUserPath
+  // already sweeps it (niubash#313) — but the add side only ever wrote
+  // {app}, and exited early when {app} was already present, so no
+  // install ever added the bin entry and upgrades never gained it.
+  // Add each entry iff missing; write and broadcast once, only on change.
+  WinuxCmdBinDir := AppDir + '\winuxcmd\bin';
   if not RegQueryStringValue(HKEY_CURRENT_USER, NiubashEnvironmentKey, NiubashPathValueName, PathValue) then
   begin
     PathValue := '';
   end;
 
-  if PathContainsDir(PathValue, AppDir) then
+  Changed := False;
+  if not PathContainsDir(PathValue, AppDir) then
   begin
-    Exit;
+    if (PathValue <> '') and (PathValue[Length(PathValue)] <> ';') then
+    begin
+      PathValue := PathValue + ';';
+    end;
+    PathValue := PathValue + AppDir;
+    Changed := True;
+  end;
+  if not PathContainsDir(PathValue, WinuxCmdBinDir) then
+  begin
+    if (PathValue <> '') and (PathValue[Length(PathValue)] <> ';') then
+    begin
+      PathValue := PathValue + ';';
+    end;
+    PathValue := PathValue + WinuxCmdBinDir;
+    Changed := True;
   end;
 
-  if (PathValue <> '') and (PathValue[Length(PathValue)] <> ';') then
+  if Changed then
   begin
-    PathValue := PathValue + ';';
+    RegWriteExpandStringValue(HKEY_CURRENT_USER, NiubashEnvironmentKey, NiubashPathValueName, PathValue);
+    BroadcastEnvironmentChange();
   end;
-  PathValue := PathValue + AppDir;
-  RegWriteExpandStringValue(HKEY_CURRENT_USER, NiubashEnvironmentKey, NiubashPathValueName, PathValue);
-  BroadcastEnvironmentChange();
 end;
 
 procedure RemoveAppDirFromUserPath();
