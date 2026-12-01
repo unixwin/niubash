@@ -11,7 +11,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -326,7 +326,6 @@ pub struct Shell {
     /// actually executed (a discarded line measures nothing).
     pub last_command_duration_ms: Option<u64>,
     pub line_editor: Option<Reedline>,
-    process_stdin_pipeline_bridge: bool,
     bash_prompt_command_running: bool,
     interactive_lines_read: usize,
     // True once this shell enters the interactive REPL. Easter eggs are
@@ -1020,7 +1019,6 @@ impl Shell {
             last_interactive_exit_code: None,
             last_command_duration_ms: None,
             line_editor: None,
-            process_stdin_pipeline_bridge: false,
             bash_prompt_command_running: false,
             interactive_lines_read: 0,
             interactive: false,
@@ -1056,10 +1054,6 @@ impl Shell {
                 self.session_mut().variables().unset("PS1");
             }
         }
-    }
-
-    pub fn enable_process_stdin_pipeline_bridge(&mut self) {
-        self.process_stdin_pipeline_bridge = true;
     }
 
     pub fn set_script_name(&mut self, script_name: &str) {
@@ -5018,8 +5012,6 @@ impl Shell {
         normalize_bare_windows_drive_commands(&mut ast);
         normalize_cd_windows_drive_args(&mut ast);
         normalize_winuxcmd_slash_drive_args(&mut ast);
-        self.inject_process_stdin_for_rewritten_pipeline(&mut ast)?;
-
         let execution = if let Some(exit) = self.easter_egg_exit(&ast.commands) {
             Ok(exit)
         } else {
@@ -5113,33 +5105,6 @@ impl Shell {
             .assignments
             .iter()
             .any(|(name, _)| name.starts_with("__RUBASH_PARSE_ERROR"))
-    }
-
-    fn inject_process_stdin_for_rewritten_pipeline(&mut self, ast: &mut Ast) -> anyhow::Result<()> {
-        if !self.process_stdin_pipeline_bridge
-            || self
-                .session_mut()
-                .variables()
-                .resolved_value("__RUBASH_INHERIT_PROCESS_STDIN")
-                .as_deref()
-                != Some("1")
-        {
-            return Ok(());
-        }
-
-        let Some(stage) = process_stdin_pipeline_bridge_stage(ast) else {
-            return Ok(());
-        };
-
-        let mut input = String::new();
-        std::io::stdin().read_to_string(&mut input)?;
-        if input.is_empty() {
-            return Ok(());
-        }
-
-        stage.heredoc = Some(input);
-        stage.heredoc_delimiter = Some("NIU_PROCESS_STDIN".to_string());
-        Ok(())
     }
 }
 
@@ -5388,38 +5353,6 @@ fn command_has_redirects(command: &rubash::parser::CommandNode) -> bool {
         || command.heredoc_delimiter.is_some()
         || !command.heredoc_redirects.is_empty()
         || command.here_string.is_some()
-}
-
-fn process_stdin_pipeline_bridge_stage(ast: &mut Ast) -> Option<&mut rubash::parser::CommandNode> {
-    if ast.commands.len() != 1 {
-        return None;
-    }
-
-    let pipeline = ast.commands[0].pipeline_command.as_mut()?;
-    let first = pipeline.stages.first_mut()?;
-    if command_has_redirects(first) {
-        return None;
-    }
-
-    let command_name = first.words.first()?;
-    let command_name = command_name
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(command_name);
-    matches!(
-        command_name.to_ascii_lowercase().as_str(),
-        "awk.exe"
-            | "cat.exe"
-            | "grep.exe"
-            | "head.exe"
-            | "sed.exe"
-            | "sort.exe"
-            | "tail.exe"
-            | "tr.exe"
-            | "uniq.exe"
-            | "wc.exe"
-    )
-    .then_some(first)
 }
 
 #[cfg(test)]
@@ -10330,35 +10263,6 @@ complete -F _envtooldyn_hook envtooldyn
     }
 
     #[test]
-    fn rewritten_grep_exe_first_pipeline_stage_gets_stdin_bridge() {
-        if !cfg!(windows) {
-            return;
-        }
-
-        let mut tokens = tokenize("grep -E alpha | cat");
-        rewrite_winuxcmd_command_shims(&mut tokens, false);
-        let mut ast = parse(&tokens);
-
-        {
-            let stage = process_stdin_pipeline_bridge_stage(&mut ast).unwrap();
-            assert_eq!(stage.words[0], "grep.exe");
-        }
-    }
-
-    #[test]
-    fn redirected_grep_exe_pipeline_stage_does_not_get_stdin_bridge() {
-        if !cfg!(windows) {
-            return;
-        }
-
-        let mut tokens = tokenize("grep alpha < input.txt | cat");
-        rewrite_winuxcmd_command_shims(&mut tokens, false);
-        let mut ast = parse(&tokens);
-
-        assert!(process_stdin_pipeline_bridge_stage(&mut ast).is_none());
-    }
-
-    #[test]
     fn interactive_cd_syncs_process_cwd_and_normalizes_pwd() {
         let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let _cwd_guard = CwdGuard::capture();
@@ -12488,7 +12392,6 @@ complete -F _envtooldyn_hook envtooldyn
             last_interactive_exit_code: None,
             last_command_duration_ms: None,
             line_editor: None,
-            process_stdin_pipeline_bridge: false,
             bash_prompt_command_running: false,
             interactive_lines_read: 0,
             interactive: false,
