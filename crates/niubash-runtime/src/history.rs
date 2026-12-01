@@ -241,7 +241,7 @@ impl RubashHistoryProvider {
     /// HAS one); without it, the write is the plain face, unchanged.
     fn write_history_face(&mut self, path: &str, timestamps: Option<&[String]>) -> io::Result<()> {
         ensure_history_file_accessible(std::path::Path::new(path));
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let entries = self.entries()?;
         // The stamps run parallel to the entry list (the trait
         // contract); a slot the caller did not cover reads as the
@@ -499,7 +499,7 @@ impl Default for HistorySettings {
     }
 }
 
-impl rubash::history::HistoryProvider for RubashHistoryProvider {
+impl rubash::api::HistoryProvider for RubashHistoryProvider {
     fn entries(&mut self) -> io::Result<Vec<String>> {
         let items = self
             .inner
@@ -3465,7 +3465,7 @@ impl Drop for LiveFileBackedHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rubash::history::HistoryProvider;
+    use rubash::api::HistoryProvider;
     use ruline::{HistoryItem, SearchQuery};
 
     #[test]
@@ -3616,7 +3616,7 @@ mod tests {
         // whose last two entries are identical (the expansion of `!!`
         // replaces the recorded raw line) — reedline's save-level
         // duplicate filter must not eat the second one.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("history");
         let mut provider = RubashHistoryProvider::with_file(100, path.clone());
@@ -3656,7 +3656,7 @@ mod tests {
         // shapes: embedded newlines escape to `<\n>`, empty entries are
         // bare newlines, and consecutive duplicates survive (the
         // reedline load path decodes `<\n>` back on read).
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("history");
         let mut provider = RubashHistoryProvider::with_file(100, path.clone());
@@ -3684,7 +3684,7 @@ mod tests {
     fn provider_replace_preserves_duplicates_when_memory_only() {
         // The degraded memory-only provider stages its replace through a
         // scratch file; the exact-list contract holds there too.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let parent = temp.path().join("blocker");
         std::fs::write(&parent, "file, not a dir").unwrap();
@@ -5187,7 +5187,7 @@ mod tests {
         // genuine `#1234567890` command is consumed as the FOLLOWING
         // entry's stamp (histfile.c:140 HIST_TIMESTAMP_START tests
         // only `#` + one digit).
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("history");
         std::fs::write(&path, "#1700000001\necho first\n#1234567890\necho second\n").unwrap();
@@ -5225,7 +5225,7 @@ mod tests {
         // provider's `history -w` writes two lines per stamped entry
         // (`#<epoch>` + command line) — histfile.c:738
         // history_write_slow, oracle-verified against bash 5.3.20.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let backing = temp.path().join("history");
         std::fs::write(
@@ -5264,7 +5264,7 @@ mod tests {
         // committed). The entry/stamp alignment contract the engine
         // checks (`entry_timestamps` parallel to `entries`, at least
         // one stamp) holds for the live-recorded lines too.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let backing = temp.path().join("history");
         let mut provider = RubashHistoryProvider::with_file(100, backing);
@@ -5300,7 +5300,7 @@ mod tests {
         // and stamp lines never come back as entries. The foreign
         // `history -r` face (the provider read fallback) pairs them
         // the same way.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let source = temp.path().join("source");
         std::fs::write(
@@ -5338,7 +5338,7 @@ mod tests {
         // stamp channel was wired. A `#` line that is NOT a stamp
         // line (`#` + non-digit, histfile.c:140) still loads as the
         // entry it is.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let backing = temp.path().join("history");
         std::fs::write(&backing, "# not a stamp\necho seed\n").unwrap();
@@ -5376,7 +5376,7 @@ mod tests {
         // pre-existing plain seed line stays plain: the flush appends
         // only the new tail. A fresh provider over the result pairs
         // the entry with the exact stamp the flush wrote.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("history");
         std::fs::write(&path, "echo seed\n").unwrap();
@@ -5412,7 +5412,7 @@ mod tests {
         // while HISTTIMEFORMAT is armed the session-end flush writes
         // each copy as its own stamp/entry pair, the histfile.c
         // append shape.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("history");
         let mut provider = provider_with_settings(&path, |settings| {
@@ -5447,7 +5447,7 @@ mod tests {
         // in for the unavailable backing. The written pair's bytes
         // are restored verbatim before the drop, so the final file
         // must be exactly pair + pair.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("history");
         let mut provider = provider_with_settings(&path, |settings| {
@@ -5494,7 +5494,7 @@ mod tests {
         // flush's append of the still-unwritten line is plain too
         // (the #703 unarmed pin guards the engine-driven faces the
         // same way). Same directory swap as the armed exit pin above.
-        use rubash::history::HistoryProvider as _;
+        use rubash::api::HistoryProvider as _;
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("history");
         let mut provider = RubashHistoryProvider::with_file(100, path.clone());
