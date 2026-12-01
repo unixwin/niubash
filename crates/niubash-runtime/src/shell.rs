@@ -12725,7 +12725,7 @@ mod invocation_name_tests {
     #[cfg(windows)]
     use super::tests::unique_temp_dir;
     use super::tests::{test_shell, CwdGuard};
-    use super::{default_script_name_from, HookConfig};
+    use super::{default_script_name_from, HookConfig, InteractiveExitSource};
     use crate::test_support::PROCESS_STATE_LOCK;
 
     #[test]
