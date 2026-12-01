@@ -222,7 +222,7 @@ fn is_exit_word(word: &str) -> bool {
 /// engine follows bash 5.3, where `exit abc` reports `numeric argument
 /// required` and `exit 3 4` reports `too many arguments`; both leave the
 /// session alive, so they must not be intercepted here.
-fn repl_exit_status(line: &str) -> Option<i32> {
+fn repl_exit_status(line: &str, last_status: i32) -> Option<i32> {
     let line = line.trim();
     // `exit 3;` is ordinary interactive punctuation, not a command list.
     let line = line.strip_suffix(';').unwrap_or(line).trim_end();
@@ -236,7 +236,7 @@ fn repl_exit_status(line: &str) -> Option<i32> {
         args.remove(0);
     }
     match args.as_slice() {
-        [] => Some(0),
+        [] => Some(last_status.rem_euclid(256)),
         [status] => status
             .parse::<i128>()
             .ok()
@@ -7813,7 +7813,14 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                     continue;
                 }
                 if pending.is_empty() {
-                    if let Some(status) = repl_exit_status(line) {
+                    let last_status = shell.borrow().last_exit_code();
+                    if let Some(status) = repl_exit_status(line, last_status) {
+                        if shell.borrow_mut().should_defer_interactive_exit(
+                            crate::shell::InteractiveExitSource::ExitBuiltin,
+                        ) {
+                            flush_repl_output();
+                            continue;
+                        }
                         end_repl_session(&mut shell.borrow_mut(), status);
                     }
                 }
@@ -7875,6 +7882,13 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                 println!();
                 if !pending.is_empty() {
                     pending.clear();
+                    continue;
+                }
+                if shell
+                    .borrow_mut()
+                    .should_defer_interactive_exit(crate::shell::InteractiveExitSource::Eof)
+                {
+                    flush_repl_output();
                     continue;
                 }
                 // niubash#863 GAP-8 (captain adjudication D2): EOF ends
@@ -8044,6 +8058,7 @@ impl FallbackStdin {
             }
             if self.at_eof {
                 if self.pending.is_empty() {
+                    self.at_eof = false;
                     return Ok(FallbackLine::Eof);
                 }
                 let bytes = std::mem::take(&mut self.pending);
@@ -8157,7 +8172,18 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
         {
             match fallback_stdin.read_line()? {
                 FallbackLine::Line(text) => line = text,
-                FallbackLine::Eof => break,
+                FallbackLine::Eof => {
+                    if !pending.is_empty() {
+                        pending.clear();
+                        continue;
+                    }
+                    if shell.should_defer_interactive_exit(crate::shell::InteractiveExitSource::Eof)
+                    {
+                        flush_repl_output();
+                        continue;
+                    }
+                    break;
+                }
                 FallbackLine::Hangup => {
                     // niubash#985: the doorbell rang while the read
                     // was parked; the engine's queue holds the
@@ -8177,6 +8203,14 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
             let mut text = String::new();
             let read = stdin.lock().read_line(&mut text)?;
             if read == 0 {
+                if !pending.is_empty() {
+                    pending.clear();
+                    continue;
+                }
+                if shell.should_defer_interactive_exit(crate::shell::InteractiveExitSource::Eof) {
+                    flush_repl_output();
+                    continue;
+                }
                 break;
             }
             line = text;
@@ -8193,11 +8227,18 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
             continue;
         }
         if pending.is_empty() {
-            if let Some(status) = repl_exit_status(line) {
+            let last_status = shell.last_exit_code();
+            if let Some(status) = repl_exit_status(line, last_status) {
                 // niubash#985: an accepted line is recorded before
                 // the session ends on it, as on the line-editor path
                 // (reedline records at accept, ahead of execution).
                 shell.record_accepted_history_line(line);
+                if shell
+                    .should_defer_interactive_exit(crate::shell::InteractiveExitSource::ExitBuiltin)
+                {
+                    flush_repl_output();
+                    continue;
+                }
                 end_repl_session(shell, status);
             }
             if let Some(args) = self_update_command_args(line) {
@@ -8335,31 +8376,35 @@ mod tests {
 
     #[test]
     fn repl_exit_status_accepts_exit_and_logout_with_a_status_argument() {
-        assert_eq!(repl_exit_status("exit"), Some(0));
-        assert_eq!(repl_exit_status("  exit  "), Some(0));
-        assert_eq!(repl_exit_status("exit 3"), Some(3));
-        assert_eq!(repl_exit_status("exit 3;"), Some(3));
-        assert_eq!(repl_exit_status("logout"), Some(0));
-        assert_eq!(repl_exit_status("logout 7"), Some(7));
+        assert_eq!(repl_exit_status("exit", 0), Some(0));
+        assert_eq!(repl_exit_status("  exit  ", 0), Some(0));
+        assert_eq!(repl_exit_status("exit", 1), Some(1));
+        assert_eq!(repl_exit_status("exit", 258), Some(2));
+        assert_eq!(repl_exit_status("exit 3", 1), Some(3));
+        assert_eq!(repl_exit_status("exit 3;", 1), Some(3));
+        assert_eq!(repl_exit_status("logout", 0), Some(0));
+        assert_eq!(repl_exit_status("logout", 5), Some(5));
+        assert_eq!(repl_exit_status("logout 7", 1), Some(7));
         // GNU get_exitstat skips one leading `--`.
-        assert_eq!(repl_exit_status("exit --"), Some(0));
-        assert_eq!(repl_exit_status("exit -- 9"), Some(9));
+        assert_eq!(repl_exit_status("exit --", 0), Some(0));
+        assert_eq!(repl_exit_status("exit --", 1), Some(1));
+        assert_eq!(repl_exit_status("exit -- 9", 1), Some(9));
         // Eight-bit truncation, same as the engine's exit builtin.
-        assert_eq!(repl_exit_status("exit 258"), Some(2));
-        assert_eq!(repl_exit_status("exit -1"), Some(255));
+        assert_eq!(repl_exit_status("exit 258", 0), Some(2));
+        assert_eq!(repl_exit_status("exit -1", 0), Some(255));
     }
 
     #[test]
     fn repl_exit_status_leaves_diagnosed_shapes_to_the_engine() {
         // bash 5.3 reports these and keeps the session alive, so the REPL
         // must not terminate on them.
-        assert_eq!(repl_exit_status("exit abc"), None);
-        assert_eq!(repl_exit_status("exit 3 4"), None);
-        assert_eq!(repl_exit_status("exit 3 4;"), None);
+        assert_eq!(repl_exit_status("exit abc", 0), None);
+        assert_eq!(repl_exit_status("exit 3 4", 0), None);
+        assert_eq!(repl_exit_status("exit 3 4;", 0), None);
         // Not exit/logout at all.
-        assert_eq!(repl_exit_status("echo exit 3"), None);
-        assert_eq!(repl_exit_status("exit3"), None);
-        assert_eq!(repl_exit_status(""), None);
+        assert_eq!(repl_exit_status("echo exit 3", 0), None);
+        assert_eq!(repl_exit_status("exit3", 0), None);
+        assert_eq!(repl_exit_status("", 0), None);
     }
 
     #[test]

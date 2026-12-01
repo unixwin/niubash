@@ -163,6 +163,16 @@ impl EditorShellHandle {
 }
 
 /// Top-level shell state.
+/// Source of an interactive session-exit attempt at the REPL prompt
+/// (niubash#1131).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InteractiveExitSource {
+    /// Interactive EOF (`^D` at an empty prompt).
+    Eof,
+    /// Interactive `exit` / `logout` command line.
+    ExitBuiltin,
+}
+
 pub struct Shell {
     /// The engine session this shell drives (the 1.5.0 Session
     /// contract). Finish routes drive the session's finish guard
@@ -386,6 +396,13 @@ pub struct Shell {
     // excluded at the set sites (`take_parse_error`), so an interactive
     // syntax error still only discards its own group.
     session_exit_jump: Option<i32>,
+    // niubash#1131: consecutive interactive EOF (^D) presses observed while
+    // `ignoreeof` is enabled; reset on any submitted command line.
+    ignoreeof_eof_count: usize,
+    // niubash#1131: armed when an interactive `exit`/`logout` is deferred by
+    // the stopped-jobs check so the next consecutive `exit`/`logout` proceeds;
+    // reset on any intervening command line.
+    exit_stopped_jobs_warned: bool,
     // Non-interactive fast path (`Shell::new_one_shot`,
     // `Shell::new_for_stdin_script_fast`): the shell serves a non-interactive
     // run that can never reach the REPL, so REPL-only state is never
@@ -1038,6 +1055,8 @@ impl Shell {
             invoked_as_rbash,
             script_exit_jump: false,
             session_exit_jump: None,
+            ignoreeof_eof_count: 0,
+            exit_stopped_jobs_warned: false,
             one_shot,
         };
         crate::startup_trace::tick("completion + widgets");
@@ -1538,6 +1557,197 @@ impl Shell {
         self.session_exit_jump.take()
     }
 
+    /// Reset interactive exit deferral counters (`ignoreeof` consecutive EOF
+    /// count and the first-`exit` stopped-jobs warning latch) when an
+    /// ordinary command line is submitted (niubash#1131).
+    pub fn reset_interactive_exit_deferrals(&mut self) {
+        self.ignoreeof_eof_count = 0;
+        self.exit_stopped_jobs_warned = false;
+    }
+
+    /// Whether the session currently holds at least one stopped background
+    /// job (niubash#1131). Runs `builtin jobs -sp` via nofork prompt
+    /// expansion only when `background_job_count` is non-zero, refreshing
+    /// deferred stop marks while preserving `$?` and synchronizing the
+    /// engine's last-builtin class with `exit_stopped_jobs_warned`.
+    pub fn has_stopped_background_jobs(&mut self) -> bool {
+        if self.session_mut().background_job_count() == 0 {
+            return false;
+        }
+        let saved_status = self.session().last_status();
+        let had_promptvars = self.session_mut().options().get("promptvars") != Some(false);
+        if !had_promptvars {
+            let _ = self.session_mut().options().set("promptvars", true);
+        }
+        let probe = if self.exit_stopped_jobs_warned {
+            "${ builtin jobs -sp; }"
+        } else {
+            "${ builtin jobs -sp; :; }"
+        };
+        let mut stopped_pids = self.session_mut().expand_prompt(probe);
+        if stopped_pids.trim().is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(6));
+            stopped_pids = self.session_mut().expand_prompt(probe);
+        }
+        if !had_promptvars {
+            let _ = self.session_mut().options().set("promptvars", false);
+        }
+        self.session_mut().set_last_status(saved_status);
+        !stopped_pids.trim().is_empty()
+    }
+
+    fn last_command_words_in_submission(script: &str) -> Vec<&str> {
+        let Some(last_seg) = script
+            .split([';', '\n'])
+            .map(str::trim)
+            .rfind(|seg| !seg.is_empty())
+        else {
+            return Vec::new();
+        };
+        let mut words: Vec<&str> = last_seg.split_whitespace().collect();
+        while matches!(words.first(), Some(&"builtin" | &"command")) {
+            words.remove(0);
+        }
+        words
+    }
+
+    fn submission_ends_with_jobs_listing_stopped(script: &str) -> bool {
+        let words = Self::last_command_words_in_submission(script);
+        if words.first() != Some(&"jobs") {
+            return false;
+        }
+        let mut has_r = false;
+        let mut has_s = false;
+        for &arg in &words[1..] {
+            if arg == "--" || !arg.starts_with('-') || arg == "-" {
+                break;
+            }
+            for ch in arg[1..].chars() {
+                if ch == 'x' {
+                    return false;
+                }
+                if ch == 'r' {
+                    has_r = true;
+                }
+                if ch == 's' {
+                    has_s = true;
+                }
+            }
+        }
+        !(has_r && !has_s)
+    }
+
+    fn submission_deferred_engine_exit(&mut self, script: &str) -> bool {
+        let words = Self::last_command_words_in_submission(script);
+        let Some(&cmd) = words.first() else {
+            return false;
+        };
+        if matches!(cmd, "exit" | "logout") {
+            return true;
+        }
+        if !self.session_mut().views().has_function(cmd) {
+            return false;
+        }
+        let mentions_exit = |text: &str| {
+            text.split_whitespace().any(|w| {
+                let trimmed = w.trim_matches([';', '{', '}', '(', ')']);
+                matches!(trimmed, "exit" | "logout")
+            })
+        };
+        if mentions_exit(script) {
+            return true;
+        }
+        let saved_status = self.session().last_status();
+        let had_promptvars = self.session_mut().options().get("promptvars") != Some(false);
+        if !had_promptvars {
+            let _ = self.session_mut().options().set("promptvars", true);
+        }
+        let decl = self
+            .session_mut()
+            .expand_prompt(&format!("${{ builtin declare -f {cmd}; :; }}"));
+        if !had_promptvars {
+            let _ = self.session_mut().options().set("promptvars", false);
+        }
+        self.session_mut().set_last_status(saved_status);
+        mentions_exit(&decl)
+    }
+
+    fn reconcile_stopped_jobs_after_submission(
+        &mut self,
+        script: &str,
+        code: i32,
+        had_warned: bool,
+    ) -> i32 {
+        if self.session_mut().background_job_count() == 0 {
+            self.exit_stopped_jobs_warned = false;
+            return code;
+        }
+        if self.session_exit_jump.is_some() && !self.hangup_death_pending() {
+            if !had_warned
+                && self.submission_deferred_engine_exit(script)
+                && self.has_stopped_background_jobs()
+            {
+                self.session_exit_jump = None;
+                self.exit_stopped_jobs_warned = true;
+                self.session_mut().set_last_status(1);
+                eprintln!("There are stopped jobs.");
+                return 1;
+            }
+            return code;
+        }
+        if self.has_stopped_background_jobs()
+            && (Self::submission_ends_with_jobs_listing_stopped(script)
+                || (code == 1 && self.submission_deferred_engine_exit(script)))
+        {
+            self.exit_stopped_jobs_warned = true;
+            let _ = self.has_stopped_background_jobs();
+        }
+        code
+    }
+
+    pub fn should_defer_interactive_exit(&mut self, source: InteractiveExitSource) -> bool {
+        match source {
+            InteractiveExitSource::Eof => {
+                if self.session_mut().options().get("ignoreeof") != Some(true) {
+                    self.ignoreeof_eof_count = 0;
+                    return false;
+                }
+                let limit = self
+                    .session_mut()
+                    .variables()
+                    .resolved_value("IGNOREEOF")
+                    .and_then(|v| v.trim().parse::<usize>().ok())
+                    .unwrap_or(10);
+                self.ignoreeof_eof_count += 1;
+                if self.ignoreeof_eof_count <= limit {
+                    let leave_cmd = if self.own_login_shell {
+                        "logout"
+                    } else {
+                        "exit"
+                    };
+                    eprintln!("Use \"{leave_cmd}\" to leave the shell.");
+                    return true;
+                }
+                self.ignoreeof_eof_count = 0;
+                false
+            }
+            InteractiveExitSource::ExitBuiltin => {
+                self.ignoreeof_eof_count = 0;
+                if self.exit_stopped_jobs_warned {
+                    self.exit_stopped_jobs_warned = false;
+                    return false;
+                }
+                if self.has_stopped_background_jobs() {
+                    self.exit_stopped_jobs_warned = true;
+                    self.session_mut().set_last_status(1);
+                    eprintln!("There are stopped jobs.");
+                    return true;
+                }
+                false
+            }
+        }
+    }
+
     /// niubash#616: run the engine's pending-signal dispatch for a prompt
     /// Ctrl+C. GNU runs a trapped INT at the prompt immediately (the trap
     /// observes `$?` = 130 on entry and `$?` is 130 again afterwards);
@@ -1801,6 +2011,11 @@ impl Shell {
         // re-source, niubash#180) so only a jump raised below is consumed
         // when the REPL checks right after this call (niubash R1).
         self.session_exit_jump = None;
+        let had_warned = self.exit_stopped_jobs_warned;
+        self.reset_interactive_exit_deferrals();
+        if self.session_mut().background_job_count() > 0 {
+            let _ = self.has_stopped_background_jobs();
+        }
         let old_pwd = self.session_mut().variables().resolved_value("PWD");
         self.run_preexec_hooks(line);
         let line_offset = self.interactive_lines_read;
@@ -1835,6 +2050,8 @@ impl Shell {
                 let outcome = self.execute_line_with_options(&expanded, true, line_offset);
                 self.last_command_duration_ms = Some(started.elapsed().as_millis() as u64);
                 let code = outcome?;
+                let code =
+                    self.reconcile_stopped_jobs_after_submission(&expanded, code, had_warned);
                 self.invalidate_command_probe_after_line(&expanded);
                 self.invalidate_git_prompt_after_line();
                 code
@@ -1874,6 +2091,11 @@ impl Shell {
     pub fn execute_interactive_script(&mut self, script: &str) -> anyhow::Result<i32> {
         // Same stale-jump drop as execute_interactive_line (niubash R1).
         self.session_exit_jump = None;
+        let had_warned = self.exit_stopped_jobs_warned;
+        self.reset_interactive_exit_deferrals();
+        if self.session_mut().background_job_count() > 0 {
+            let _ = self.has_stopped_background_jobs();
+        }
         let old_pwd = self.session_mut().variables().resolved_value("PWD");
         self.run_preexec_hooks(script);
         let line_offset = self.interactive_lines_read;
@@ -1882,6 +2104,7 @@ impl Shell {
         let outcome = self.execute_script_with_options(script, true, line_offset);
         self.last_command_duration_ms = Some(started.elapsed().as_millis() as u64);
         let code = outcome?;
+        let code = self.reconcile_stopped_jobs_after_submission(script, code, had_warned);
         self.invalidate_command_probe_after_line(script);
         self.invalidate_git_prompt_after_line();
         self.remember_interactive_command(script, code);
@@ -12414,6 +12637,8 @@ complete -F _envtooldyn_hook envtooldyn
             invoked_as_rbash: false,
             script_exit_jump: false,
             session_exit_jump: None,
+            ignoreeof_eof_count: 0,
+            exit_stopped_jobs_warned: false,
             one_shot: false,
         };
         shell.sync_executor_pwd_from_process_cwd();
@@ -12510,7 +12735,7 @@ mod invocation_name_tests {
     #[cfg(windows)]
     use super::tests::unique_temp_dir;
     use super::tests::{test_shell, CwdGuard};
-    use super::{default_script_name_from, HookConfig};
+    use super::{default_script_name_from, HookConfig, InteractiveExitSource};
     use crate::test_support::PROCESS_STATE_LOCK;
 
     #[test]
@@ -13357,5 +13582,80 @@ gap7_widget() {
             session.variables().resolved_value("GIT_TERMINAL_PROMPT"),
             None
         );
+    }
+
+    #[test]
+    fn issue1131_ignoreeof_defers_ctrl_d_until_limit_and_resets_on_command() {
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+
+        shell.execute_interactive_line("IGNOREEOF=2").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+
+        shell.execute_interactive_line("IGNOREEOF=0").unwrap();
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+
+        shell.execute_interactive_line("unset IGNOREEOF").unwrap();
+        shell.execute_interactive_line("ignoreeof=1").unwrap();
+        shell.execute_interactive_line("set -o ignoreeof").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        shell.execute_interactive_line(":").unwrap();
+
+        shell.execute_interactive_line("IGNOREEOF=1").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        shell.execute_interactive_line(":").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+    }
+
+    #[test]
+    fn issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch() {
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        shell.execute_interactive_line("sleep 5 &").unwrap();
+        shell.execute_interactive_line("kill -STOP %1").unwrap();
+
+        shell.session_mut().set_last_status(42);
+        assert!(shell.has_stopped_background_jobs());
+        assert_eq!(shell.session().last_status(), 42);
+
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::Eof));
+
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        assert_eq!(shell.session().last_status(), 1);
+        assert_eq!(shell.last_exit_code(), 1);
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        assert_eq!(shell.last_exit_code(), 1);
+
+        shell.execute_interactive_line("jobs").unwrap();
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        shell.execute_interactive_line("jobs").unwrap();
+        shell.execute_interactive_line(":").unwrap();
+        assert!(shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        assert_eq!(shell.last_exit_code(), 1);
+
+        shell.execute_interactive_line(":").unwrap();
+        assert_eq!(shell.execute_interactive_line("true; exit").unwrap(), 1);
+        assert_eq!(shell.take_session_exit_jump(), None);
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        assert_eq!(shell.last_exit_code(), 1);
+
+        shell.execute_interactive_line("f() { exit; }").unwrap();
+        assert_eq!(shell.execute_interactive_line("f").unwrap(), 1);
+        assert_eq!(shell.take_session_exit_jump(), None);
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+        assert_eq!(shell.last_exit_code(), 1);
+
+        shell.execute_interactive_line("kill -CONT %1").unwrap();
+        shell
+            .execute_interactive_line("kill %1 2>/dev/null; wait 2>/dev/null")
+            .unwrap();
+        assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
     }
 }
