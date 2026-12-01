@@ -864,6 +864,18 @@
 > this raised on the pairing job is what surfaced the gap. §6
 > grows 298 → 306 (seven items, one method).
 >
+> Addendum (HistoryProvider `rubash::api` spelling, 2026-12-01,
+> niubash#1134): niubash#1134's history work moved the host's
+> `HistoryProvider` consumption onto the trait's `rubash::api`
+> re-export spelling — the impl and the imports in
+> niubash-runtime's history module now read
+> `rubash::api::HistoryProvider` — but no census ever registered
+> the re-export spelling. The trait itself is unchanged (the
+> design's instruction for it is "keep") and stays recorded
+> under its defining module in the §2.1 `history` row. The
+> canary red this raised on the pairing job is what surfaced
+> the gap. §6 grows 306 → 307 (one item).
+>
 > Ledger v3 (1.5.0 Session contract publication, 2026-10-28): the
 > RFC's Tier A contract is now **published in-tree** as `rubash::api`
 > (full contract in 1.5.0; niubash migrates onto it inside the same
@@ -1052,7 +1064,7 @@ the 1.5.0 tiers exist to fix.
 | debugger front doors | `run_dap_stdio`, `run_debug_cli`, `DapLaunchPreset`, `DebugCliPreset` — root re-exports consumed by niubash's `--dap` / `--debug` entry points (missed by the v2 census; recorded in v3) |
 | `builtins::bind` | `BindingSpec` + variants `Function`, `Keymap`, `Macro`, `BindSpecError`, `format_invalid_keymap`, `format_macro_plain`, `format_variable_plain`, `parse_positional_binding`, `parse_unix_command_spec`, `strip_set_keyword`, `DEFAULT_FUNCTION_BINDINGS`, `READLINE_FUNCTIONS`, `InputrcEnv`, `parse_inputrc_with_env` — the bind builtin's spec-parsing helpers plus the default binding table niubash's bind surface mirrors, consumed inside niubash's gated bind surface (helpers missed by the v2 census, recorded in v3; `DEFAULT_FUNCTION_BINDINGS` recorded in the 2026-10-30 backfill, see header addendum). The `InputrcEnv` / `parse_inputrc_with_env` pair (recorded in the 2026-10-30 inputrc backfill, see header addendum) is the exception to the consumption site: niubash's startup inputrc reader (niubash-runtime's config module) calls it directly, not through the gated bind surface. The `READLINE_FUNCTIONS` table and the `format_macro_plain` / `format_variable_plain` plain-form formatters (recorded in the 2026-11-01 backfill, see header addendum) are a further exception: niubash's host readline layer calls them directly — the funmap in niubash-runtime's readline_commands module reads the table, and the repl's dump-macros / dump-variables faces format through the pair, over data the gated bind surface loads. The `Keymap` variant (recorded in the 2026-11-11 backfill, see header addendum) is a further exception: niubash-runtime's repl `parse_keymap_bind_rule` matches it explicitly and renders it as the `prefix-meta` function name, until rubash#3013 adds a keymap-valued view kind |
 | `builtins::exec` | `enable_detached_procsub_finish` (1) — the opt-in gate for the detached procsub finish (rubash#4296): niubash `run_main` calls it before the engine-handshake consumption point, so the exit sweep may hand a persistent output procsub's deferred body to a detached re-exec of the host binary instead of running it synchronously on the exiting thread (niubash#1129, wired by #1132) |
-| `history` | `HistoryProvider` (7) — trait impl + `SharedHistoryProvider` injection; the one true capability trait today; plus the `SessionHistory::size_limit` associated helper (recorded in v3) |
+| `history` | `HistoryProvider` (7) — trait impl + `SharedHistoryProvider` injection; the one true capability trait today; plus the `SessionHistory::size_limit` associated helper (recorded in v3). The trait is also consumed under its `rubash::api` re-export spelling (niubash-runtime's history module spells the impl and its imports that way since niubash#1134; both spellings recorded in §6 — see the header addendum) |
 | `history_expand` | `HistChars::default` (1), `HistCtx` (1), `HistEngineState::default` (1), `HistLookup` (1), `history_expand` (1) — the history-expansion engine niubash's host readline layer drives directly for its `history-expand-line` face and the first stage of `shell_expand_line`: niubash-runtime's readline_commands module implements `HistLookup` over the session entries, builds the `HistChars` / `HistCtx` context from the session's `histchars` value and posix mode, and calls `history_expand` over a fresh `HistEngineState` (recorded in the 2026-11-01 backfill; see §0 — the `::default` tokens are recorded under their types in §6) |
 | `expand::tilde` | `tilde::expand_word_prefix` (1) — the tilde-prefix expander niubash's host `tilde-expand` readline command applies to the word at point over the session environment; consumed in niubash-runtime's repl module under the defining-module spelling `expand::tilde::tilde::expand_word_prefix`, which is the spelling §6 records (recorded in the 2026-11-01 backfill; see §0) |
 | `script_driver` | `run_source_with_line_offset` (0; the unclosed-arm call left the consumed surface with GAP-2, niubash#898 — and the stray-close arm's call, the last host production call, left with the GAP-queue remainder, rubash#2860 / niubash#949; the symbol stays `pub` for the engine's own binary), `run_script_with_history_at_line_offset_classified`, `script_uses_history`, `script_uses_aliases`, `check_binary_file`, `heredoc_delimiter_unclosed_quote`, `READ_STDIN_MARKER`, `run_script_with_history`, `finish_shell`, `command_string_entry_text`, `echo_verbose_input_lines`, `script_may_toggle_verbose` (1 each unless noted); `run_script_with_history_at_line_offset_tracked` (0) and `bytes_to_script_text` (3) — the GAP-13 recount wave (rubash#2833, niubash master `413847b7`): the tracked arm left the consumed surface with the GAP-2 retirement, and the text conversion is called at three `main.rs` sites, not one. (Ledger v4: `run_stdin_script`, `run_interactive_stdin`, `prepare_interactive_history`, `pre_process_interactive_line` + `InteractiveExpansion`, and `finish_shell` have exited the consumed surface — `Session::run_stdin` / `run_interactive_stdin` / `prepare_line` / `close` carry that traffic now; the symbols stay `pub` in the engine.) (2026-12-01, niubash#1132: `run_script_with_history` and `finish_shell` re-enter — the detached procsub finish runner drives the command-string machinery through them; the v3/v4 exit notes are superseded for these two faces.) |
@@ -1623,6 +1635,7 @@ item rubash::api::Finish
 item rubash::api::FinishDuties
 item rubash::api::FinishOutcome
 item rubash::api::Flow
+item rubash::api::HistoryProvider
 item rubash::api::InvocationShape
 item rubash::api::PreparedLine
 item rubash::api::RespawnSource
