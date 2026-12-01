@@ -8177,9 +8177,8 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
                         pending.clear();
                         continue;
                     }
-                    if shell.should_defer_interactive_exit(
-                        crate::shell::InteractiveExitSource::Eof,
-                    ) {
+                    if shell.should_defer_interactive_exit(crate::shell::InteractiveExitSource::Eof)
+                    {
                         flush_repl_output();
                         continue;
                     }
@@ -8208,9 +8207,7 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
                     pending.clear();
                     continue;
                 }
-                if shell.should_defer_interactive_exit(
-                    crate::shell::InteractiveExitSource::Eof,
-                ) {
+                if shell.should_defer_interactive_exit(crate::shell::InteractiveExitSource::Eof) {
                     flush_repl_output();
                     continue;
                 }
@@ -8236,9 +8233,9 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
                 // the session ends on it, as on the line-editor path
                 // (reedline records at accept, ahead of execution).
                 shell.record_accepted_history_line(line);
-                if shell.should_defer_interactive_exit(
-                    crate::shell::InteractiveExitSource::ExitBuiltin,
-                ) {
+                if shell
+                    .should_defer_interactive_exit(crate::shell::InteractiveExitSource::ExitBuiltin)
+                {
                     flush_repl_output();
                     continue;
                 }
