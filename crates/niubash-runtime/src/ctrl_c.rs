@@ -43,6 +43,22 @@
 //! silent under raw mode; see
 //! [`queued_ctrl_c_earns_synthesized_delivery`].
 //!
+//! niubash#877: the same watch is the delivery face for a foreground
+//! Ctrl+Z. A console has no VSUSP: ^Z is never an event, only a queued
+//! `0x1a` key record, so while a foreground command runs nobody would
+//! act on it. GNU's terminal turns it into SIGTSTP for the foreground
+//! job, which stops (the shell sees the stop through its WUNTRACED
+//! wait; `jobs` lists it, `fg`/`bg` resume it). The watch hands a
+//! queued ^Z record to the engine's stop face
+//! (`rubash::script_driver::inject_console_ctrl_z`, rubash#3467) under
+//! the same #724 processed-input gate (a raw-mode program owns `0x1a`
+//! as data), and consumes the record only when the engine accepted it
+//! — at any other moment the shell itself is "in the foreground" and
+//! the record stays where it is, exactly as before. Unlike Ctrl+C the
+//! ^Z delivery is not one-shot: the stopped command settles and the
+//! line continues, so a later command of the same line can be stopped
+//! too. See [`CtrlZDelivery`].
+//!
 //! niubash#971: the same handler must also answer console close /
 //! logoff / shutdown events (`CTRL_CLOSE_EVENT` and kin), which the
 //! old code passed through (`return 0`) so the default handler called
@@ -599,6 +615,102 @@ pub(crate) fn queued_ctrl_c_earns_synthesized_delivery(
     record_is_ctrl_c && processed_input_enabled
 }
 
+/// niubash#877: does a console input record carry a Ctrl+Z press?
+/// The [`is_ctrl_c_key_record`] shapes for the Z chord:
+/// - the SUB unit (0x1a) — the byte-oriented form a terminal delivers
+///   (and what the console itself reports for a real Ctrl+Z press);
+/// - the 'Z' key (VK 0x5A) with a Ctrl modifier and no Shift — the
+///   `WriteConsoleInputW` injector form (char unit NUL, 'Z' or 'z').
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn is_ctrl_z_key_record(
+    is_key_event: bool,
+    key_down: bool,
+    unicode_char: u16,
+    virtual_key: u16,
+    control_state: u32,
+) -> bool {
+    if !is_key_event || !key_down {
+        return false;
+    }
+    if unicode_char == 0x1a {
+        return true;
+    }
+    const VK_Z: u16 = 0x5A;
+    const CTRL_PRESSED: u32 = 0x0008 | 0x0004;
+    const SHIFT_PRESSED: u32 = 0x0010;
+    virtual_key == VK_Z
+        && control_state & CTRL_PRESSED != 0
+        && control_state & SHIFT_PRESSED == 0
+        && matches!(unicode_char, 0 | 0x5A | 0x7A)
+}
+
+/// niubash#877: what the watch does with a queued Ctrl+Z on one wake.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CtrlZStep {
+    /// Nothing to do this wake.
+    Idle,
+    /// Offer the record to the engine's stop face.
+    Offer,
+    /// A record is queued but the engine refused it and the grace
+    /// window is over: leave it to whoever reads the input next and
+    /// back off instead of spinning on the signaled input handle.
+    Hold,
+}
+
+/// niubash#877: the watch's Ctrl+Z decision, kept as a small state
+/// machine so it is testable off Windows (time is passed in).
+///
+/// - No ^Z record queued: idle, and any earlier refusal is forgotten.
+/// - Processed input off (#724): the record is the raw-mode program's
+///   data; idle.
+/// - Otherwise offer it to the engine. The engine accepts only while a
+///   stoppable foreground wait is armed (rubash#3467) — the spawn of a
+///   command takes a moment, so a ^Z pressed right as the line starts
+///   is re-offered for [`CtrlZDelivery::GRACE`] after the first
+///   refusal. Past the grace window the record is stale for this
+///   purpose (GNU drops a ^Z that lands while the shell itself holds
+///   the terminal: an interactive shell ignores SIGTSTP) and is held
+///   for its eventual reader, never re-offered while it stays queued.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Default)]
+pub(crate) struct CtrlZDelivery {
+    refused_since: Option<std::time::Instant>,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl CtrlZDelivery {
+    pub(crate) const GRACE: std::time::Duration = std::time::Duration::from_millis(250);
+
+    pub(crate) fn step(
+        &mut self,
+        record_is_ctrl_z: bool,
+        processed_input_enabled: bool,
+        now: std::time::Instant,
+    ) -> CtrlZStep {
+        if !record_is_ctrl_z {
+            self.refused_since = None;
+            return CtrlZStep::Idle;
+        }
+        if !processed_input_enabled {
+            return CtrlZStep::Idle;
+        }
+        match self.refused_since {
+            Some(since) if now.duration_since(since) >= Self::GRACE => CtrlZStep::Hold,
+            _ => CtrlZStep::Offer,
+        }
+    }
+
+    /// Record the engine's answer to an [`CtrlZStep::Offer`].
+    pub(crate) fn offered(&mut self, accepted: bool, now: std::time::Instant) {
+        if accepted {
+            self.refused_since = None;
+        } else if self.refused_since.is_none() {
+            self.refused_since = Some(now);
+        }
+    }
+}
+
 /// niubash#669: number of `GenerateConsoleCtrlEvent` broadcasts this
 /// process generated itself (see `ForegroundWatch`). The console handler
 /// fires for those too — the broadcast reaches every process in the
@@ -699,7 +811,10 @@ mod watch_imp {
     };
     use windows_sys::Win32::System::Threading::WaitForSingleObject;
 
-    use super::{is_ctrl_c_key_record, mark_self_forwarded_ctrl_c};
+    use super::{
+        is_ctrl_c_key_record, is_ctrl_z_key_record, mark_self_forwarded_ctrl_c, CtrlZDelivery,
+        CtrlZStep,
+    };
     use crate::typeahead_guard::stdin_console_handle;
 
     /// Wake latency when the queue is empty. The wait below returns the
@@ -754,6 +869,7 @@ mod watch_imp {
     }
 
     fn run(conin: HANDLE, stop: Arc<AtomicBool>) {
+        let mut ctrl_z = CtrlZDelivery::default();
         loop {
             if stop.load(Ordering::SeqCst) {
                 return;
@@ -768,12 +884,27 @@ mod watch_imp {
             if stop.load(Ordering::SeqCst) {
                 return;
             }
-            if super::queued_ctrl_c_earns_synthesized_delivery(
-                peek_finds_ctrl_c(conin),
-                processed_input_enabled(conin),
-            ) {
+            let queued = peek_queued(conin);
+            let processed = processed_input_enabled(conin);
+            if super::queued_ctrl_c_earns_synthesized_delivery(queued.ctrl_c, processed) {
                 deliver(conin);
                 return; // one-shot
+            }
+            // niubash#877: the Ctrl+Z leg (see CtrlZDelivery).
+            match ctrl_z.step(queued.ctrl_z, processed, std::time::Instant::now()) {
+                CtrlZStep::Idle => {}
+                CtrlZStep::Offer => {
+                    let accepted = rubash::script_driver::inject_console_ctrl_z();
+                    ctrl_z.offered(accepted, std::time::Instant::now());
+                    if accepted {
+                        consume_first_record(conin, record_is_ctrl_z);
+                    } else {
+                        std::thread::sleep(std::time::Duration::from_millis(POLL_MS as u64));
+                    }
+                }
+                CtrlZStep::Hold => {
+                    std::thread::sleep(std::time::Duration::from_millis(POLL_MS as u64));
+                }
             }
         }
     }
@@ -794,16 +925,45 @@ mod watch_imp {
         )
     }
 
-    fn peek_finds_ctrl_c(conin: HANDLE) -> bool {
+    /// niubash#877: the Ctrl+Z twin of [`record_is_ctrl_c`].
+    fn record_is_ctrl_z(record: &INPUT_RECORD) -> bool {
+        if record.EventType != KEY_EVENT as u16 {
+            return false;
+        }
+        // SAFETY: EventType is KEY_EVENT, so the KeyEvent arm is active.
+        let key = unsafe { &record.Event.KeyEvent };
+        is_ctrl_z_key_record(
+            true,
+            key.bKeyDown != 0,
+            // SAFETY: union read of the active KeyEvent arm.
+            unsafe { key.uChar.UnicodeChar },
+            key.wVirtualKeyCode,
+            key.dwControlKeyState,
+        )
+    }
+
+    /// What one peek of the first [`PEEK_DEPTH`] records holds.
+    struct Queued {
+        ctrl_c: bool,
+        ctrl_z: bool,
+    }
+
+    fn peek_queued(conin: HANDLE) -> Queued {
         let mut buffer: Vec<INPUT_RECORD> = vec![unsafe { std::mem::zeroed() }; PEEK_DEPTH];
         let mut read = 0u32;
         let ok =
             unsafe { PeekConsoleInputW(conin, buffer.as_mut_ptr(), PEEK_DEPTH as u32, &mut read) };
         if ok == 0 || read == 0 {
-            return false;
+            return Queued {
+                ctrl_c: false,
+                ctrl_z: false,
+            };
         }
         buffer.truncate(read as usize);
-        buffer.iter().any(record_is_ctrl_c)
+        Queued {
+            ctrl_c: buffer.iter().any(record_is_ctrl_c),
+            ctrl_z: buffer.iter().any(record_is_ctrl_z),
+        }
     }
 
     /// niubash#724: the console input buffer's current
@@ -833,16 +993,17 @@ mod watch_imp {
         unsafe {
             GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0);
         }
-        consume_one_ctrl_c_record(conin);
+        consume_first_record(conin, record_is_ctrl_c);
     }
 
-    /// Remove the first queued Ctrl+C record, requeueing everything
+    /// Remove the first queued record `matches` selects (a Ctrl+C, or
+    /// a Ctrl+Z for niubash#877), requeueing everything
     /// else in order (the drain-and-rewrite the typeahead writeback
     /// uses: `WriteConsoleInputW` only appends, so order is preserved
     /// by rewriting the survivors behind nothing else pending). If the
     /// foreground command already consumed the record itself, nothing
     /// matches and the queue is rewritten unchanged.
-    fn consume_one_ctrl_c_record(conin: HANDLE) {
+    fn consume_first_record(conin: HANDLE, matches: fn(&INPUT_RECORD) -> bool) {
         let mut pending: Vec<INPUT_RECORD> = Vec::new();
         loop {
             let mut count = 0u32;
@@ -858,7 +1019,7 @@ mod watch_imp {
             batch.truncate(read as usize);
             pending.extend(batch);
         }
-        if let Some(pos) = pending.iter().position(record_is_ctrl_c) {
+        if let Some(pos) = pending.iter().position(matches) {
             pending.remove(pos);
         }
         if !pending.is_empty() {
@@ -916,6 +1077,78 @@ mod ctrl_c_record_tests {
     fn release_and_non_key_records_are_not_ctrl_c() {
         assert!(!is_ctrl_c_key_record(true, false, 0x03, 0x43, LEFT_CTRL));
         assert!(!is_ctrl_c_key_record(false, true, 0x03, 0x43, LEFT_CTRL));
+    }
+
+    #[test]
+    fn issue877_ctrl_z_record_shapes() {
+        use super::is_ctrl_z_key_record;
+        // SUB unit: what the console reports for a real Ctrl+Z press.
+        assert!(is_ctrl_z_key_record(true, true, 0x1a, 0x5A, LEFT_CTRL));
+        assert!(is_ctrl_z_key_record(true, true, 0x1a, 0, 0));
+        // Injector shapes: 'Z' VK + Ctrl, char unit NUL / 'Z' / 'z'.
+        assert!(is_ctrl_z_key_record(true, true, 0, 0x5A, LEFT_CTRL));
+        assert!(is_ctrl_z_key_record(true, true, 0, 0x5A, RIGHT_CTRL));
+        assert!(is_ctrl_z_key_record(true, true, 0x5A, 0x5A, LEFT_CTRL));
+        assert!(is_ctrl_z_key_record(true, true, 0x7A, 0x5A, LEFT_CTRL));
+        // Not ^Z: plain/shifted z, Ctrl+Shift+Z, releases, non-key
+        // records, and the Ctrl+C shapes.
+        assert!(!is_ctrl_z_key_record(true, true, 0x7A, 0x5A, 0));
+        assert!(!is_ctrl_z_key_record(true, true, 0x5A, 0x5A, SHIFT));
+        assert!(!is_ctrl_z_key_record(
+            true,
+            true,
+            0x5A,
+            0x5A,
+            LEFT_CTRL | SHIFT
+        ));
+        assert!(!is_ctrl_z_key_record(true, false, 0x1a, 0x5A, LEFT_CTRL));
+        assert!(!is_ctrl_z_key_record(false, true, 0x1a, 0x5A, LEFT_CTRL));
+        assert!(!is_ctrl_z_key_record(true, true, 0x03, 0x43, LEFT_CTRL));
+        assert!(!is_ctrl_c_key_record(true, true, 0x1a, 0x5A, LEFT_CTRL));
+    }
+
+    #[test]
+    fn issue877_ctrl_z_raw_mode_record_is_the_programs_data() {
+        // #724 gate: processed input off -> never offered.
+        use super::{CtrlZDelivery, CtrlZStep};
+        let mut delivery = CtrlZDelivery::default();
+        let now = std::time::Instant::now();
+        assert_eq!(delivery.step(true, false, now), CtrlZStep::Idle);
+        assert_eq!(delivery.step(false, true, now), CtrlZStep::Idle);
+        assert_eq!(delivery.step(true, true, now), CtrlZStep::Offer);
+    }
+
+    #[test]
+    fn issue877_ctrl_z_refusal_retries_within_grace_then_holds() {
+        use super::{CtrlZDelivery, CtrlZStep};
+        let mut delivery = CtrlZDelivery::default();
+        let t0 = std::time::Instant::now();
+        assert_eq!(delivery.step(true, true, t0), CtrlZStep::Offer);
+        delivery.offered(false, t0);
+        // Inside the grace window (the command's spawn race): re-offer.
+        let t1 = t0 + CtrlZDelivery::GRACE / 2;
+        assert_eq!(delivery.step(true, true, t1), CtrlZStep::Offer);
+        delivery.offered(false, t1);
+        // Past it, measured from the FIRST refusal: hold, no re-offer.
+        let t2 = t0 + CtrlZDelivery::GRACE;
+        assert_eq!(delivery.step(true, true, t2), CtrlZStep::Hold);
+        // Once the record left the queue the refusal is forgotten; a
+        // new ^Z is offered afresh.
+        assert_eq!(delivery.step(false, true, t2), CtrlZStep::Idle);
+        assert_eq!(delivery.step(true, true, t2), CtrlZStep::Offer);
+    }
+
+    #[test]
+    fn issue877_ctrl_z_accepted_delivery_keeps_watching() {
+        // Not one-shot: an accepted ^Z resets the state, so a later ^Z
+        // in the same line (the next command) is offered again.
+        use super::{CtrlZDelivery, CtrlZStep};
+        let mut delivery = CtrlZDelivery::default();
+        let t0 = std::time::Instant::now();
+        assert_eq!(delivery.step(true, true, t0), CtrlZStep::Offer);
+        delivery.offered(true, t0);
+        let later = t0 + CtrlZDelivery::GRACE * 4;
+        assert_eq!(delivery.step(true, true, later), CtrlZStep::Offer);
     }
 
     #[test]
