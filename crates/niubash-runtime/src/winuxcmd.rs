@@ -814,18 +814,18 @@ pub(crate) fn format_git_credential_helper_command(exe_path: &Path) -> String {
 
 /// Resolved credential helper for bundled `niu-git`: either a host
 /// Git Credential Manager executable or bundled `git-credential-wincred.exe`.
-#[cfg(any(windows, test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ResolvedNiugitCredentialHelper {
-    HostGcm { path: PathBuf, value: String },
+    #[cfg_attr(not(windows), allow(dead_code))]
+    HostGcm { value: String },
+    #[cfg_attr(not(windows), allow(dead_code))]
     BundledWincred,
 }
 
-#[cfg(any(windows, test))]
 impl ResolvedNiugitCredentialHelper {
     pub(crate) fn config_value(&self) -> &str {
         match self {
-            Self::HostGcm { value, .. } => value.as_str(),
+            Self::HostGcm { value } => value.as_str(),
             Self::BundledWincred => "wincred",
         }
     }
@@ -837,7 +837,7 @@ pub(crate) fn resolve_niugit_credential_helper_detail(
 ) -> Option<ResolvedNiugitCredentialHelper> {
     if let Some(gcm) = find_host_gcm_executable() {
         let value = format_git_credential_helper_command(&gcm);
-        return Some(ResolvedNiugitCredentialHelper::HostGcm { path: gcm, value });
+        return Some(ResolvedNiugitCredentialHelper::HostGcm { value });
     }
     let bundled_wincred = root
         .join("opt")

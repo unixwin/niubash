@@ -1838,9 +1838,11 @@ fn ask_niu_git(
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum NiugitCredentialChoice {
     NotApplicable,
+    #[cfg_attr(not(windows), allow(dead_code))]
     AlreadyConfigured,
+    #[cfg_attr(not(windows), allow(dead_code))]
     Skip,
-    #[cfg(any(windows, test))]
+    #[cfg_attr(not(windows), allow(dead_code))]
     Configure(crate::winuxcmd::ResolvedNiugitCredentialHelper),
 }
 
@@ -2752,7 +2754,6 @@ fn print_config_summary(
         NiugitCredentialChoice::Skip => {
             row("git creds", t.tr("skipped").to_string());
         }
-        #[cfg(any(windows, test))]
         NiugitCredentialChoice::Configure(resolved) => {
             row(
                 "git creds",
@@ -5514,7 +5515,6 @@ mod tests {
         let gcm_path = PathBuf::from(r"C:\Program Files\Git\ucrt64\bin\git-credential-manager.exe");
         let gcm = crate::winuxcmd::ResolvedNiugitCredentialHelper::HostGcm {
             value: crate::winuxcmd::format_git_credential_helper_command(&gcm_path),
-            path: gcm_path,
         };
 
         // Absent bundled niu-git -> NotApplicable without consuming scripted input.

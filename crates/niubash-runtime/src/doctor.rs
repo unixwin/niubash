@@ -1298,6 +1298,7 @@ fn gather_claude_shell_facts(home: &Path) -> Option<ClaudeShellFacts> {
 /// Gathered read-only from the winuxcmd tree and user gitconfig; the
 /// classifier [`niugit_credential_row`] is pure so every branch stays
 /// unit-testable on any host.
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct NiugitCredentialFacts {
     bundled_niugit_present: bool,
@@ -1362,7 +1363,7 @@ fn niugit_credential_row(
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|| r"winuxcmd\bin\git.exe".to_string());
     let advice = match &facts.recommended_helper {
-        Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::HostGcm { value, .. }) => format!(
+        Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::HostGcm { value }) => format!(
             "in-session `niu` auto-seeds credentials (#1069/#1112), while standalone `{standalone}` calls from PowerShell/cmd/IDE have no global credential.helper — run `git config --global credential.helper \"{value}\"` or `niu setup --git-credential-helper`"
         ),
         Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred) => format!(
@@ -1948,7 +1949,6 @@ mod tests {
             standalone_git_path: Some(PathBuf::from(r"C:\Niubash\winuxcmd\bin\git.exe")),
             global_helper_configured: false,
             recommended_helper: Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::HostGcm {
-                path: gcm,
                 value,
             }),
         };

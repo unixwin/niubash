@@ -396,9 +396,10 @@ fn setup_opt_in_executes_real_git_config_when_available() {
     };
 
     let sb = Sandbox::new("setup-real-git", true, true);
-    // Replace the fake 0-byte stub with a real git.exe if copyable, and keep
-    // the real git's directory on PATH so DLL dependencies (if any) resolve.
-    let _ = std::fs::copy(&real_git, sb.winuxcmd_root.join("bin").join("git.exe"));
+    // Keep winuxcmd\bin\git.exe as a non-executable stub (do NOT copy Git for
+    // Windows' `cmd\git.exe` wrapper out of its tree, which triggers
+    // `BUG (fork bomb)`) and put the real git's directory on PATH so
+    // `write_global_git_credential_helper` falls through to the real `git.exe`.
     let git_dir = real_git.parent().unwrap().to_string_lossy().into_owned();
     let out = sb.run(&["setup", "--git-credential-helper"], &[("PATH", &git_dir)]);
     assert!(
