@@ -33,13 +33,7 @@ fn issue1146_conpty_ctrl_c_byte_route_interrupts_foreground_sleep_and_loop() {
         let _ = SetConsoleCtrlHandler(None, 1);
     }
     let session_opt = std::panic::catch_unwind(|| {
-        driver::NiuSession::spawn_custom(
-            "issue1146",
-            &rc,
-            &[],
-            (120, 30),
-            Duration::from_secs(15),
-        )
+        driver::NiuSession::spawn_custom("issue1146", &rc, &[], (120, 30), Duration::from_secs(15))
     });
     unsafe {
         let _ = SetConsoleCtrlHandler(None, 0);
