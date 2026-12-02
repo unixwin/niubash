@@ -59,6 +59,13 @@ fn main() {
     // must not switch a nested `sh -c 'bash -c ...'` into POSIX mode
     // (bash.c: the child shell keys off its own argv[0], which this
     // forward re-creates faithfully).
+    // niubash#1151: std's Command::spawn with Stdio::inherit() duplicates the
+    // shim's std handles for the child's STARTUPINFOW and launches with
+    // bInheritHandles=TRUE. Clear HANDLE_FLAG_INHERIT on the shim's own raw
+    // std handles first so niu does not also inherit stray duplicate-valued
+    // copies that neither niu's piped_stdout nor rubash's std-handle cleanup
+    // can see.
+    clear_own_std_handle_inheritance();
     let mut command = Command::new(&shell);
     niubash_runtime::console_guard::suppress_orphan_console(&mut command);
     match forwarded_invocation_name(env::args_os().next().as_deref()) {
@@ -88,6 +95,34 @@ fn main() {
         }
     }
 }
+
+/// niubash#1151: clear `HANDLE_FLAG_INHERIT` on the shim's own standard
+/// handles before forwarding via `Stdio::inherit()`. `std::process::Command`
+/// duplicates each inherited stdio stream into an inheritable handle for the
+/// child's `STARTUPINFOW`; leaving the shim's original handles inheritable
+/// causes `CreateProcessW(..., bInheritHandles=TRUE)` to leak a second,
+/// unreferenced copy of each handle into `niu.exe` and any grandchildren it
+/// spawns.
+#[cfg(windows)]
+fn clear_own_std_handle_inheritance() {
+    use windows_sys::Win32::Foundation::{
+        SetHandleInformation, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
+    for id in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        unsafe {
+            let h = GetStdHandle(id);
+            if !h.is_null() && h != INVALID_HANDLE_VALUE {
+                SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn clear_own_std_handle_inheritance() {}
 
 /// niubash#451: the same "plausibly interactive" gate the host applies
 /// before releasing an auto-allocated console. Bare `shim` on a terminal

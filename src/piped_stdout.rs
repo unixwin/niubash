@@ -202,6 +202,12 @@ mod imp {
             if GetFileType(real) != FILE_TYPE_PIPE {
                 return;
             }
+            // niubash#1151: only the pump writes to `real`, through niu's own
+            // handle. Clear HANDLE_FLAG_INHERIT so external children (and any
+            // detached long-lived grandchildren they spawn) do not inherit a
+            // stray copy of `real` that keeps the caller's stdout pipe open
+            // after niu exits.
+            SetHandleInformation(real, HANDLE_FLAG_INHERIT, 0);
 
             let mut read_end: Handle = std::ptr::null_mut();
             let mut write_end: Handle = std::ptr::null_mut();
@@ -214,6 +220,7 @@ mod imp {
                 bInheritHandle: 1,
             };
             if CreatePipe(&mut read_end, &mut write_end, &security, PIPE_BUFFER_BYTES) == 0 {
+                SetHandleInformation(real, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
                 return;
             }
             // The read end is the pump's private sink; keep it out of
@@ -230,6 +237,7 @@ mod imp {
             let mode = PIPE_NOWAIT;
             let _ = SetNamedPipeHandleState(read_end, &mode, std::ptr::null(), std::ptr::null());
             if SetStdHandle(STD_OUTPUT_HANDLE, write_end) == 0 {
+                SetHandleInformation(real, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
                 CloseHandle(read_end);
                 CloseHandle(write_end);
                 return;
@@ -262,6 +270,7 @@ mod imp {
                 Err(_) => {
                     // Fail open: put the real stdout back and run unwrapped
                     // (the pre-#245 behavior) rather than lose the stream.
+                    SetHandleInformation(real, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
                     SetStdHandle(STD_OUTPUT_HANDLE, real);
                     CloseHandle(read_end);
                     CloseHandle(write_end);
