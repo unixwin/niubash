@@ -19,6 +19,35 @@ pub fn find_winuxcmd() -> Option<PathBuf> {
     find_winuxcmd_with_report().found
 }
 
+/// Locate the installation root implied by [`find_winuxcmd`], handling
+/// `<root>\bin\winuxcmd.exe` PATH entries alongside `<root>\usr\bin\winuxcmd.exe`.
+pub(crate) fn find_winuxcmd_root() -> Option<PathBuf> {
+    let report = find_winuxcmd_with_report();
+    let exe = report.found.as_deref()?;
+    if let Some(root) = report.root {
+        return Some(root);
+    }
+    Some(winuxcmd_root_from_exe(exe))
+}
+
+fn winuxcmd_root_from_exe(exe: &Path) -> PathBuf {
+    let root = installation_root(exe);
+    if exe
+        .parent()
+        .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "bin"))
+    {
+        if let Some(parent) = exe.parent().and_then(Path::parent) {
+            if parent.join("usr/bin/winuxcmd.exe").is_file()
+                || parent.join("opt/niugit").is_dir()
+                || parent.join("bin/git.exe").is_file()
+            {
+                return parent.to_path_buf();
+            }
+        }
+    }
+    root
+}
+
 #[derive(Debug)]
 struct WinuxCmdSearchReport {
     found: Option<PathBuf>,
@@ -134,7 +163,7 @@ fn find_winuxcmd_on_path(checked: &mut Vec<String>) -> Option<PathBuf> {
 /// filesystem checks, so it is safe on a console-less host where a spawn
 /// would claim a hidden session console (niubash#451/#462).
 #[cfg(windows)]
-fn find_file_in_path_dirs(file_name: &str) -> Option<PathBuf> {
+pub(crate) fn find_file_in_path_dirs(file_name: &str) -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Ok(cwd) = std::env::current_dir() {
         dirs.push(cwd);
@@ -639,8 +668,34 @@ fn credential_seed_allowed_for_session(root: &Path, exe: &Path, inherited_path: 
 }
 
 #[cfg(windows)]
-fn has_bundled_niugit(root: &Path) -> bool {
-    root.join("usr/bin/git.exe").is_file() || root.join("opt/niugit/mingw64/bin/git.exe").is_file()
+pub(crate) fn bundled_niugit_exe(root: &Path) -> Option<PathBuf> {
+    [
+        root.join("bin").join("git.exe"),
+        root.join("usr").join("bin").join("git.exe"),
+        root.join("opt")
+            .join("niugit")
+            .join("mingw64")
+            .join("bin")
+            .join("git.exe"),
+    ]
+    .into_iter()
+    .find(|path| path.is_file())
+}
+
+#[cfg(windows)]
+pub(crate) fn has_bundled_niugit(root: &Path) -> bool {
+    bundled_niugit_exe(root).is_some()
+}
+
+#[cfg(windows)]
+pub(crate) fn git_config_global_disabled() -> bool {
+    if let Ok(global) = std::env::var("GIT_CONFIG_GLOBAL") {
+        let trimmed = global.trim();
+        if trimmed.eq_ignore_ascii_case("nul") || trimmed == "/dev/null" {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(windows)]
@@ -654,11 +709,8 @@ fn env_blocks_credential_helper_seeding() -> bool {
             return true;
         }
     }
-    if let Ok(global) = std::env::var("GIT_CONFIG_GLOBAL") {
-        let trimmed = global.trim();
-        if trimmed.eq_ignore_ascii_case("nul") || trimmed == "/dev/null" {
-            return true;
-        }
+    if git_config_global_disabled() {
+        return true;
     }
     if let Ok(params) = std::env::var("GIT_CONFIG_PARAMETERS") {
         if params.to_ascii_lowercase().contains("credential.helper") {
@@ -684,7 +736,7 @@ fn env_blocks_credential_helper_seeding() -> bool {
 }
 
 #[cfg(windows)]
-fn user_gitconfig_has_credential_helper() -> bool {
+pub(crate) fn user_gitconfig_has_credential_helper() -> bool {
     for path in user_gitconfig_paths() {
         if let Ok(contents) = std::fs::read_to_string(&path) {
             if gitconfig_has_unscoped_credential_helper(&contents) {
@@ -696,7 +748,7 @@ fn user_gitconfig_has_credential_helper() -> bool {
 }
 
 #[cfg(windows)]
-fn user_gitconfig_paths() -> Vec<PathBuf> {
+pub(crate) fn user_gitconfig_paths() -> Vec<PathBuf> {
     if let Ok(global) = std::env::var("GIT_CONFIG_GLOBAL") {
         let trimmed = global.trim();
         if !trimmed.is_empty() {
@@ -728,7 +780,7 @@ fn user_gitconfig_paths() -> Vec<PathBuf> {
 /// reset). Subsection headers like `[credential "https://github.com"]` do
 /// not match.
 #[cfg(any(windows, test))]
-fn gitconfig_has_unscoped_credential_helper(contents: &str) -> bool {
+pub(crate) fn gitconfig_has_unscoped_credential_helper(contents: &str) -> bool {
     let mut in_credential_section = false;
     for raw_line in contents.lines() {
         let line = raw_line.trim();
@@ -754,16 +806,38 @@ fn gitconfig_has_unscoped_credential_helper(contents: &str) -> bool {
 }
 
 #[cfg(any(windows, test))]
-fn format_git_credential_helper_command(exe_path: &Path) -> String {
+pub(crate) fn format_git_credential_helper_command(exe_path: &Path) -> String {
     let forward = exe_path.to_string_lossy().replace('\\', "/");
     let escaped = forward.replace('\'', "'\\''");
     format!("!'{escaped}'")
 }
 
+/// Resolved credential helper for bundled `niu-git`: either a host
+/// Git Credential Manager executable or bundled `git-credential-wincred.exe`.
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ResolvedNiugitCredentialHelper {
+    HostGcm { path: PathBuf, value: String },
+    BundledWincred,
+}
+
+#[cfg(any(windows, test))]
+impl ResolvedNiugitCredentialHelper {
+    pub(crate) fn config_value(&self) -> &str {
+        match self {
+            Self::HostGcm { value, .. } => value.as_str(),
+            Self::BundledWincred => "wincred",
+        }
+    }
+}
+
 #[cfg(windows)]
-fn resolve_niugit_credential_helper(root: &Path) -> Option<String> {
+pub(crate) fn resolve_niugit_credential_helper_detail(
+    root: &Path,
+) -> Option<ResolvedNiugitCredentialHelper> {
     if let Some(gcm) = find_host_gcm_executable() {
-        return Some(format_git_credential_helper_command(&gcm));
+        let value = format_git_credential_helper_command(&gcm);
+        return Some(ResolvedNiugitCredentialHelper::HostGcm { path: gcm, value });
     }
     let bundled_wincred = root
         .join("opt")
@@ -773,9 +847,14 @@ fn resolve_niugit_credential_helper(root: &Path) -> Option<String> {
         .join("git-core")
         .join("git-credential-wincred.exe");
     if bundled_wincred.is_file() {
-        return Some("wincred".to_string());
+        return Some(ResolvedNiugitCredentialHelper::BundledWincred);
     }
     None
+}
+
+#[cfg(windows)]
+fn resolve_niugit_credential_helper(root: &Path) -> Option<String> {
+    resolve_niugit_credential_helper_detail(root).map(|helper| helper.config_value().to_string())
 }
 
 #[cfg(windows)]

@@ -715,6 +715,23 @@ pub fn run_doctor(skill_files: &[crate::skill::SkillFile]) -> anyhow::Result<()>
         }
     }
 
+    // ── Advisory: standalone niu-git credential helper (Scheme A) ────────
+    // Inside a niubash session, #1069/#1112 auto-seed GIT_CONFIG_COUNT
+    // when bundled niu-git leads PATH, but external callers (PowerShell,
+    // cmd, VS Code, Obsidian) invoke winuxcmd\bin\git.exe directly without
+    // that seed. Warn read-only with the exact non-destructive command when
+    // no unscoped global credential.helper is configured.
+    if let Some(facts) = gather_niugit_credential_facts(platform) {
+        if let Some((tone, row)) = niugit_credential_row(&facts, platform) {
+            let mark = match tone {
+                RowTone::Ok => ok,
+                RowTone::Warn => warn,
+                RowTone::Info => info,
+            };
+            writeln!(out, "  {mark}{row}")?;
+        }
+    }
+
     writeln!(out)?;
     if critical_passed == critical_total {
         writeln!(
@@ -1277,6 +1294,87 @@ fn gather_claude_shell_facts(home: &Path) -> Option<ClaudeShellFacts> {
     })
 }
 
+/// Facts for the `niu-git credentials` diagnostic row (Scheme A).
+/// Gathered read-only from the winuxcmd tree and user gitconfig; the
+/// classifier [`niugit_credential_row`] is pure so every branch stays
+/// unit-testable on any host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NiugitCredentialFacts {
+    bundled_niugit_present: bool,
+    standalone_git_path: Option<PathBuf>,
+    global_helper_configured: bool,
+    recommended_helper: Option<crate::winuxcmd::ResolvedNiugitCredentialHelper>,
+}
+
+#[cfg(windows)]
+fn gather_niugit_credential_facts(platform: Platform) -> Option<NiugitCredentialFacts> {
+    if !platform.checks_windows_command_layer() {
+        return None;
+    }
+    let root = crate::winuxcmd::find_winuxcmd_root()?;
+    if !crate::winuxcmd::has_bundled_niugit(&root) {
+        return None;
+    }
+    let bin_git = root.join("bin").join("git.exe");
+    let standalone_git_path = if bin_git.is_file() {
+        Some(bin_git)
+    } else {
+        crate::winuxcmd::bundled_niugit_exe(&root)
+    };
+    let global_helper_configured = crate::winuxcmd::user_gitconfig_has_credential_helper();
+    let recommended_helper = if global_helper_configured {
+        None
+    } else {
+        crate::winuxcmd::resolve_niugit_credential_helper_detail(&root)
+    };
+    Some(NiugitCredentialFacts {
+        bundled_niugit_present: true,
+        standalone_git_path,
+        global_helper_configured,
+        recommended_helper,
+    })
+}
+
+#[cfg(not(windows))]
+fn gather_niugit_credential_facts(_platform: Platform) -> Option<NiugitCredentialFacts> {
+    None
+}
+
+fn niugit_credential_row(
+    facts: &NiugitCredentialFacts,
+    platform: Platform,
+) -> Option<(RowTone, String)> {
+    if !platform.checks_windows_command_layer() || !facts.bundled_niugit_present {
+        return None;
+    }
+    let label = " niu-git credentials ";
+    if facts.global_helper_configured {
+        return Some((
+            RowTone::Ok,
+            format!(
+                "{label}global credential.helper is configured (works in niu and standalone calls)"
+            ),
+        ));
+    }
+    let standalone = facts
+        .standalone_git_path
+        .as_deref()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| r"winuxcmd\bin\git.exe".to_string());
+    let advice = match &facts.recommended_helper {
+        Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::HostGcm { value, .. }) => format!(
+            "in-session `niu` auto-seeds credentials (#1069/#1112), while standalone `{standalone}` calls from PowerShell/cmd/IDE have no global credential.helper — run `git config --global credential.helper \"{value}\"` or `niu setup --git-credential-helper`"
+        ),
+        Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred) => format!(
+            "in-session `niu` auto-seeds credentials (#1069/#1112), while standalone `{standalone}` calls from PowerShell/cmd/IDE have no global credential.helper — run `git config --global credential.helper wincred` or `niu setup --git-credential-helper`"
+        ),
+        None => format!(
+            "in-session `niu` auto-seeds credentials when a helper exists, while standalone `{standalone}` calls from PowerShell/cmd/IDE have no global credential.helper — install Git Credential Manager or configure `git config --global credential.helper <helper>`"
+        ),
+    };
+    Some((RowTone::Warn, format!("{label}{advice}")))
+}
+
 /// Windows OS build number, read from the registry
 /// (`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber`).
 /// `None` when unreadable — callers treat an unknown build as below any
@@ -1803,5 +1901,87 @@ mod tests {
         std::fs::write(&text, b"not a shell at all").unwrap();
         assert!(!probe_shell_reports_niu(&text));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // ── Scheme A: standalone niu-git credential.helper row ────────────────
+
+    #[test]
+    fn niugit_credential_row_hidden_off_windows_or_without_bundled_niugit() {
+        let facts = NiugitCredentialFacts {
+            bundled_niugit_present: true,
+            standalone_git_path: Some(PathBuf::from(r"C:\Niubash\winuxcmd\bin\git.exe")),
+            global_helper_configured: false,
+            recommended_helper: Some(
+                crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred,
+            ),
+        };
+        assert!(niugit_credential_row(&facts, Platform::Unix).is_none());
+
+        let absent = NiugitCredentialFacts {
+            bundled_niugit_present: false,
+            ..facts
+        };
+        assert!(niugit_credential_row(&absent, Platform::Windows).is_none());
+    }
+
+    #[test]
+    fn niugit_credential_row_is_ok_when_global_helper_configured() {
+        let facts = NiugitCredentialFacts {
+            bundled_niugit_present: true,
+            standalone_git_path: Some(PathBuf::from(r"C:\Niubash\winuxcmd\bin\git.exe")),
+            global_helper_configured: true,
+            recommended_helper: None,
+        };
+        let (tone, row) = niugit_credential_row(&facts, Platform::Windows).unwrap();
+        assert_eq!(tone, RowTone::Ok);
+        assert!(row.contains("niu-git credentials"), "{row}");
+        assert!(row.contains("configured"), "{row}");
+        assert!(!row.contains("git config --global"), "{row}");
+    }
+
+    #[test]
+    fn niugit_credential_row_recommends_host_gcm_when_detected() {
+        let gcm = PathBuf::from(r"C:\Program Files\Git\ucrt64\bin\git-credential-manager.exe");
+        let value = crate::winuxcmd::format_git_credential_helper_command(&gcm);
+        let facts = NiugitCredentialFacts {
+            bundled_niugit_present: true,
+            standalone_git_path: Some(PathBuf::from(r"C:\Niubash\winuxcmd\bin\git.exe")),
+            global_helper_configured: false,
+            recommended_helper: Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::HostGcm {
+                path: gcm,
+                value,
+            }),
+        };
+        let (tone, row) = niugit_credential_row(&facts, Platform::Windows).unwrap();
+        assert_eq!(tone, RowTone::Warn);
+        assert!(row.contains("#1069/#1112"), "{row}");
+        assert!(row.contains(r"winuxcmd\bin\git.exe"), "{row}");
+        assert!(row.contains("PowerShell/cmd/IDE"), "{row}");
+        assert!(
+            row.contains(
+                "git config --global credential.helper \"!'C:/Program Files/Git/ucrt64/bin/git-credential-manager.exe'\""
+            ),
+            "{row}"
+        );
+    }
+
+    #[test]
+    fn niugit_credential_row_recommends_wincred_when_no_host_gcm() {
+        let facts = NiugitCredentialFacts {
+            bundled_niugit_present: true,
+            standalone_git_path: Some(PathBuf::from(r"C:\Niubash\winuxcmd\bin\git.exe")),
+            global_helper_configured: false,
+            recommended_helper: Some(
+                crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred,
+            ),
+        };
+        let (tone, row) = niugit_credential_row(&facts, Platform::Windows).unwrap();
+        assert_eq!(tone, RowTone::Warn);
+        assert!(row.contains("#1069/#1112"), "{row}");
+        assert!(row.contains(r"winuxcmd\bin\git.exe"), "{row}");
+        assert!(
+            row.contains("git config --global credential.helper wincred"),
+            "{row}"
+        );
     }
 }

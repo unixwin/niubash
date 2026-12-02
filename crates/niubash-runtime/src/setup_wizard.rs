@@ -63,6 +63,8 @@ struct SetupJournal {
     preset: Option<String>,
     /// Lasting niu-git answer ("never" / "installed").
     niu_git: Option<String>,
+    /// Global `credential.helper` configured during this run, if opted in.
+    git_credential_helper: Option<String>,
     /// Plugin collection applied by this run: name + the source ids that
     /// landed, so the undo lines can name each one.
     collection: Option<CollectionJournal>,
@@ -110,6 +112,8 @@ struct SetupJournalRecord<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     niu_git: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    git_credential_helper: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     collection: Option<&'a str>,
     #[serde(skip_serializing_if = "string_list_is_empty")]
     collection_sources: &'a [String],
@@ -145,6 +149,7 @@ fn write_setup_journal(home: &std::path::Path, journal: &SetupJournal) {
         theme_source: journal.theme.as_ref().map(|(_, source)| source.as_str()),
         preset: journal.preset.as_deref(),
         niu_git: journal.niu_git.as_deref(),
+        git_credential_helper: journal.git_credential_helper.as_deref(),
         collection: journal.collection.as_ref().map(|c| c.name.as_str()),
         collection_sources: journal
             .collection
@@ -225,6 +230,12 @@ fn setup_undo_lines(home: &std::path::Path, journal: &SetupJournal) -> Vec<Strin
                 ));
             }
         }
+    }
+    if journal.git_credential_helper.is_some() {
+        lines.push(
+            "git config --global --unset credential.helper   # remove the configured global credential.helper"
+                .to_string(),
+        );
     }
     lines
 }
@@ -1318,6 +1329,17 @@ fn run_wizard_inner(reconfigure: bool) -> anyhow::Result<()> {
         }
     };
 
+    // --- Q3.5: standalone niu-git global credential.helper (Scheme A) ---
+    // Windows-only, opt-in (default Skip), and never offered when an
+    // unscoped global credential.helper is already configured.
+    let niugit_credential = match ask_niugit_credential_helper(&mut io, &t) {
+        Some(choice) => choice,
+        None => {
+            print_cancelled_note();
+            return Ok(());
+        }
+    };
+
     // --- Q4: external completion providers (opt-in, default off) ---
     // The provider lives in the rc data layer, never in the shell core.
     let external_completions = match ask_external_completion_provider(&mut io, &t) {
@@ -1346,6 +1368,7 @@ fn run_wizard_inner(reconfigure: bool) -> anyhow::Result<()> {
         &cfg,
         &theme_pick,
         niu_git,
+        &niugit_credential,
         collection_pick.as_ref().and_then(|pick| pick.as_deref()),
         lang,
     );
@@ -1378,6 +1401,21 @@ fn run_wizard_inner(reconfigure: bool) -> anyhow::Result<()> {
     #[cfg(not(windows))]
     if niu_git == NiuGitChoice::NeverShow {
         write_niu_git_answer(&home, "never");
+    }
+
+    let mut configured_git_credential_helper: Option<String> = None;
+    #[cfg(windows)]
+    if let NiugitCredentialChoice::Configure(resolved) = &niugit_credential {
+        match apply_resolved_niugit_credential_helper(resolved, lang) {
+            Ok(Some(written)) => configured_git_credential_helper = Some(written),
+            Ok(None) => {}
+            Err(err) => {
+                println!(
+                    "  \u{26a0}\u{fe0f}  {} {err:#}",
+                    lang.tr("Could not configure global git credential.helper:")
+                );
+            }
+        }
     }
 
     // The collection apply lands after the rc write: it installs sources
@@ -1442,6 +1480,7 @@ fn run_wizard_inner(reconfigure: bool) -> anyhow::Result<()> {
         // Whatever lasting answer the run recorded ("never"/"recommended");
         // a plain Skip stays transient and journaled as none.
         niu_git: read_niu_git_answer(&home),
+        git_credential_helper: configured_git_credential_helper,
         collection: collection_journal,
     };
     write_setup_journal(&home, &journal);
@@ -1792,6 +1831,295 @@ fn ask_niu_git(
     _probe: &EnvProbe,
 ) -> Option<NiuGitChoice> {
     Some(NiuGitChoice::Skip)
+}
+
+/// The user's opt-in answer for standalone `niu-git` global `credential.helper`
+/// (Scheme A). Never overwrites an existing unscoped global `credential.helper`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum NiugitCredentialChoice {
+    NotApplicable,
+    AlreadyConfigured,
+    Skip,
+    #[cfg(any(windows, test))]
+    Configure(crate::winuxcmd::ResolvedNiugitCredentialHelper),
+}
+
+#[cfg(any(windows, test))]
+fn ask_niugit_credential_helper_with(
+    io: &mut WizardIo,
+    t: &Lang,
+    bundled_niugit: bool,
+    already_configured: bool,
+    global_disabled: bool,
+    resolved: Option<crate::winuxcmd::ResolvedNiugitCredentialHelper>,
+) -> Option<NiugitCredentialChoice> {
+    if !bundled_niugit {
+        return Some(NiugitCredentialChoice::NotApplicable);
+    }
+    if already_configured {
+        return Some(NiugitCredentialChoice::AlreadyConfigured);
+    }
+    if global_disabled {
+        return Some(NiugitCredentialChoice::NotApplicable);
+    }
+    let Some(resolved) = resolved else {
+        return Some(NiugitCredentialChoice::NotApplicable);
+    };
+    let options = [
+        format!(
+            "{}  {}",
+            pad_display(t.tr("Skip"), 14),
+            t.tr("default — leave ~/.gitconfig untouched")
+        ),
+        format!(
+            "{}  git config --global credential.helper {}",
+            pad_display(t.tr("Configure"), 14),
+            resolved.config_value()
+        ),
+    ];
+    let option_refs: Vec<&str> = options.iter().map(String::as_str).collect();
+    let idx = io.choice(
+        t.tr("  \u{1f510}  Configure global git credential.helper for standalone niu-git?"),
+        0,
+        &option_refs,
+        t.tr("  \u{2502}  in-session niu auto-seeds credentials; standalone winuxcmd\\bin\\git.exe calls from PowerShell/cmd/IDE need a global helper"),
+    )?;
+    if idx == 1 {
+        Some(NiugitCredentialChoice::Configure(resolved))
+    } else {
+        Some(NiugitCredentialChoice::Skip)
+    }
+}
+
+#[cfg(windows)]
+fn ask_niugit_credential_helper(io: &mut WizardIo, t: &Lang) -> Option<NiugitCredentialChoice> {
+    let Some(root) = crate::winuxcmd::find_winuxcmd_root() else {
+        return Some(NiugitCredentialChoice::NotApplicable);
+    };
+    let bundled = crate::winuxcmd::has_bundled_niugit(&root);
+    let already_configured = crate::winuxcmd::user_gitconfig_has_credential_helper();
+    let global_disabled = crate::winuxcmd::git_config_global_disabled();
+    let resolved = if bundled && !already_configured && !global_disabled {
+        crate::winuxcmd::resolve_niugit_credential_helper_detail(&root)
+    } else {
+        None
+    };
+    ask_niugit_credential_helper_with(
+        io,
+        t,
+        bundled,
+        already_configured,
+        global_disabled,
+        resolved,
+    )
+}
+
+#[cfg(not(windows))]
+fn ask_niugit_credential_helper(_io: &mut WizardIo, _t: &Lang) -> Option<NiugitCredentialChoice> {
+    Some(NiugitCredentialChoice::NotApplicable)
+}
+
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum GitCredentialWriteOutcome {
+    Configured(String),
+    SkippedExisting,
+    SkippedDisabledGlobalConfig,
+}
+
+#[cfg(any(windows, test))]
+fn primary_user_gitconfig_path() -> PathBuf {
+    if let Ok(global) = std::env::var("GIT_CONFIG_GLOBAL") {
+        let trimmed = global.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    setup_home_dir().join(".gitconfig")
+}
+
+#[cfg(any(windows, test))]
+fn append_credential_helper_to_gitconfig_path(
+    path: &std::path::Path,
+    helper: &str,
+) -> anyhow::Result<GitCredentialWriteOutcome> {
+    let existing = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(err) => return Err(err.into()),
+    };
+    if crate::winuxcmd::gitconfig_has_unscoped_credential_helper(&existing) {
+        return Ok(GitCredentialWriteOutcome::SkippedExisting);
+    }
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    let mut updated = existing;
+    if !updated.is_empty() && !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    updated.push_str(&format!("[credential]\n\thelper = {helper}\n"));
+    std::fs::write(path, updated)?;
+    Ok(GitCredentialWriteOutcome::Configured(helper.to_string()))
+}
+
+#[cfg(windows)]
+fn run_git_config_global_credential_helper(
+    git_exe: &std::path::Path,
+    helper: &str,
+) -> std::io::Result<std::process::Output> {
+    crate::console_guard::suppressed_command(git_exe)
+        .args(["config", "--global", "credential.helper", helper])
+        .env_remove("GIT_CONFIG_COUNT")
+        .env_remove("GIT_CONFIG_PARAMETERS")
+        .output()
+}
+
+#[cfg(windows)]
+fn write_global_git_credential_helper(
+    root: &std::path::Path,
+    helper: &str,
+) -> anyhow::Result<GitCredentialWriteOutcome> {
+    if crate::winuxcmd::user_gitconfig_has_credential_helper() {
+        return Ok(GitCredentialWriteOutcome::SkippedExisting);
+    }
+    if crate::winuxcmd::git_config_global_disabled() {
+        return Ok(GitCredentialWriteOutcome::SkippedDisabledGlobalConfig);
+    }
+
+    let mut candidates = Vec::new();
+    if let Some(bundled) = crate::winuxcmd::bundled_niugit_exe(root) {
+        candidates.push(bundled);
+    }
+    if let Some(on_path) = crate::winuxcmd::find_file_in_path_dirs("git.exe") {
+        if !candidates.contains(&on_path) {
+            candidates.push(on_path);
+        }
+    }
+
+    for git_exe in candidates {
+        match run_git_config_global_credential_helper(&git_exe, helper) {
+            Ok(output) if output.status.success() => {
+                return Ok(GitCredentialWriteOutcome::Configured(helper.to_string()));
+            }
+            Ok(output) => {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let msg = stderr.trim();
+                anyhow::bail!(
+                    "git config --global credential.helper failed (status {}){}",
+                    output.status,
+                    if msg.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {msg}")
+                    }
+                );
+            }
+            Err(_) => {
+                // Non-executable stub or unlaunchable candidate; try next candidate or fallback.
+                continue;
+            }
+        }
+    }
+
+    let target = primary_user_gitconfig_path();
+    append_credential_helper_to_gitconfig_path(&target, helper)
+}
+
+#[cfg(windows)]
+fn apply_resolved_niugit_credential_helper(
+    resolved: &crate::winuxcmd::ResolvedNiugitCredentialHelper,
+    lang: Lang,
+) -> anyhow::Result<Option<String>> {
+    let Some(root) = crate::winuxcmd::find_winuxcmd_root() else {
+        println!(
+            "  \u{2139}\u{fe0f}  {}",
+            lang.tr("Skipped global git credential.helper — bundled niu-git was not found.")
+        );
+        return Ok(None);
+    };
+    match write_global_git_credential_helper(&root, resolved.config_value())? {
+        GitCredentialWriteOutcome::Configured(value) => {
+            println!(
+                "  \u{2705}  {}",
+                fill(
+                    lang.tr("Configured global git credential.helper = {}"),
+                    &[&value]
+                )
+            );
+            Ok(Some(value))
+        }
+        GitCredentialWriteOutcome::SkippedExisting => {
+            println!(
+                "  \u{2705}  {}",
+                lang.tr(
+                    "Skipped global git credential.helper — already configured (kept untouched)."
+                )
+            );
+            Ok(None)
+        }
+        GitCredentialWriteOutcome::SkippedDisabledGlobalConfig => {
+            println!(
+                "  \u{2139}\u{fe0f}  {}",
+                lang.tr("Skipped global git credential.helper — GIT_CONFIG_GLOBAL disables global gitconfig.")
+            );
+            Ok(None)
+        }
+    }
+}
+
+/// Opt-in non-interactive global `credential.helper` wiring for standalone
+/// `niu-git` (`niu setup --git-credential-helper`, Scheme A).
+/// Never overwrites an existing unscoped global `credential.helper`.
+pub fn apply_git_credential_helper() -> anyhow::Result<()> {
+    let lang = Lang::detect();
+    #[cfg(windows)]
+    {
+        let Some(root) = crate::winuxcmd::find_winuxcmd_root()
+            .filter(|root| crate::winuxcmd::has_bundled_niugit(root))
+        else {
+            println!(
+                "  \u{2139}\u{fe0f}  {}",
+                lang.tr("Skipped global git credential.helper — bundled niu-git was not found.")
+            );
+            return Ok(());
+        };
+        if crate::winuxcmd::user_gitconfig_has_credential_helper() {
+            println!(
+                "  \u{2705}  {}",
+                lang.tr(
+                    "Skipped global git credential.helper — already configured (kept untouched)."
+                )
+            );
+            return Ok(());
+        }
+        if crate::winuxcmd::git_config_global_disabled() {
+            println!(
+                "  \u{2139}\u{fe0f}  {}",
+                lang.tr("Skipped global git credential.helper — GIT_CONFIG_GLOBAL disables global gitconfig.")
+            );
+            return Ok(());
+        }
+        let Some(resolved) = crate::winuxcmd::resolve_niugit_credential_helper_detail(&root) else {
+            println!(
+                "  \u{26a0}\u{fe0f}  {}",
+                lang.tr("Skipped global git credential.helper — neither host Git Credential Manager nor bundled wincred was found.")
+            );
+            return Ok(());
+        };
+        let _ = apply_resolved_niugit_credential_helper(&resolved, lang)?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        println!(
+            "  \u{2139}\u{fe0f}  {}",
+            lang.tr("Skipped global git credential.helper — Windows-only niu-git setting.")
+        );
+        Ok(())
+    }
 }
 
 /// Q4 — external completion providers (opt-in, default off). The shell core
@@ -2364,6 +2692,7 @@ fn print_config_summary(
     cfg: &WizardConfig,
     theme_pick: &ThemePick,
     niu_git: NiuGitChoice,
+    niugit_credential: &NiugitCredentialChoice,
     collection_pick: Option<&str>,
     lang: Lang,
 ) {
@@ -2412,6 +2741,28 @@ fn print_config_summary(
             NiuGitChoice::Skip => t.tr("skipped").to_string(),
         },
     );
+    match niugit_credential {
+        NiugitCredentialChoice::NotApplicable => {}
+        NiugitCredentialChoice::AlreadyConfigured => {
+            row(
+                "git creds",
+                t.tr("already configured (kept untouched)").to_string(),
+            );
+        }
+        NiugitCredentialChoice::Skip => {
+            row("git creds", t.tr("skipped").to_string());
+        }
+        #[cfg(any(windows, test))]
+        NiugitCredentialChoice::Configure(resolved) => {
+            row(
+                "git creds",
+                format!(
+                    "git config --global credential.helper {}",
+                    resolved.config_value()
+                ),
+            );
+        }
+    }
     row(
         "completions",
         if cfg.external_completion_snippet {
@@ -3046,6 +3397,30 @@ fn zh(en: &str) -> Option<&'static str> {
             "niu-git 安装失败 —— 其他内容未做任何改动",
         "niu installs nothing itself — run one of the commands above, then restart niu" =>
             "niu 本身不安装任何东西 —— 运行上面的命令之一，然后重启 niu",
+
+        // niu-git global credential.helper (Scheme A)
+        "  \u{1f510}  Configure global git credential.helper for standalone niu-git?" =>
+            "  \u{1f510}  是否为独立调用的 niu-git 配置全局 git credential.helper？",
+        "default — leave ~/.gitconfig untouched" => "默认 —— 保持 ~/.gitconfig 不变",
+        "Configure" => "配置",
+        "  \u{2502}  in-session niu auto-seeds credentials; standalone winuxcmd\\bin\\git.exe calls from PowerShell/cmd/IDE need a global helper" =>
+            "  \u{2502}  niu 会话内会自动注入凭据；PowerShell/cmd/IDE 直接调用 winuxcmd\\bin\\git.exe 需要全局 helper",
+        "git creds" => "git 凭据",
+        "already configured (kept untouched)" => "已配置（保持原样）",
+        "Configured global git credential.helper = {}" =>
+            "已配置全局 git credential.helper = {}",
+        "Skipped global git credential.helper — already configured (kept untouched)." =>
+            "已跳过全局 git credential.helper —— 已有配置（保持原样）。",
+        "Skipped global git credential.helper — GIT_CONFIG_GLOBAL disables global gitconfig." =>
+            "已跳过全局 git credential.helper —— GIT_CONFIG_GLOBAL 已禁用全局 gitconfig。",
+        "Skipped global git credential.helper — bundled niu-git was not found." =>
+            "已跳过全局 git credential.helper —— 未检测到随附的 niu-git。",
+        "Skipped global git credential.helper — neither host Git Credential Manager nor bundled wincred was found." =>
+            "已跳过全局 git credential.helper —— 未找到宿主机 Git Credential Manager 或随附的 wincred。",
+        "Skipped global git credential.helper — Windows-only niu-git setting." =>
+            "已跳过全局 git credential.helper —— 仅 Windows 的 niu-git 设置。",
+        "Could not configure global git credential.helper:" =>
+            "无法配置全局 git credential.helper：",
 
         // Summary (labels shared with the environment summary above)
         "Summary" => "配置摘要",
@@ -4581,6 +4956,7 @@ mod tests {
             theme: Some((picked_name, picked_source)),
             preset: None,
             niu_git: None,
+            git_credential_helper: None,
             collection: Some(CollectionJournal {
                 name: "recommended".to_string(),
                 sources: vec!["oh-my-bash".to_string()],
@@ -4810,6 +5186,7 @@ mod tests {
             theme: Some(("robbyrussell".to_string(), "oh-my-bash".to_string())),
             preset: None,
             niu_git: None,
+            git_credential_helper: None,
             collection: Some(CollectionJournal {
                 name: "recommended".to_string(),
                 sources: vec!["oh-my-bash".to_string()],
@@ -4870,6 +5247,7 @@ mod tests {
             theme: Some(("robbyrussell".to_string(), "oh-my-bash".to_string())),
             preset: None,
             niu_git: None,
+            git_credential_helper: None,
             collection: None,
         };
         let undo = setup_undo_lines(&temp, &fresh);
@@ -5126,6 +5504,175 @@ mod tests {
             }
         );
         let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    // ── Scheme A: standalone niu-git credential.helper wizard & writer ────
+
+    #[test]
+    fn niugit_credential_question_respects_bundle_existing_and_opt_in() {
+        let wincred = crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred;
+        let gcm_path = PathBuf::from(r"C:\Program Files\Git\ucrt64\bin\git-credential-manager.exe");
+        let gcm = crate::winuxcmd::ResolvedNiugitCredentialHelper::HostGcm {
+            value: crate::winuxcmd::format_git_credential_helper_command(&gcm_path),
+            path: gcm_path,
+        };
+
+        // Absent bundled niu-git -> NotApplicable without consuming scripted input.
+        let mut io = WizardIo::scripted(&[1]);
+        assert_eq!(
+            ask_niugit_credential_helper_with(
+                &mut io,
+                &Lang::En,
+                false,
+                false,
+                false,
+                Some(wincred.clone())
+            ),
+            Some(NiugitCredentialChoice::NotApplicable)
+        );
+        assert_eq!(io.script.len(), 1);
+
+        // Already configured global helper -> AlreadyConfigured without prompting.
+        let mut io = WizardIo::scripted(&[1]);
+        assert_eq!(
+            ask_niugit_credential_helper_with(
+                &mut io,
+                &Lang::En,
+                true,
+                true,
+                false,
+                Some(wincred.clone())
+            ),
+            Some(NiugitCredentialChoice::AlreadyConfigured)
+        );
+        assert_eq!(io.script.len(), 1);
+
+        // Default choice (0) is Skip.
+        let mut io = WizardIo::scripted(&[0]);
+        assert_eq!(
+            ask_niugit_credential_helper_with(
+                &mut io,
+                &Lang::En,
+                true,
+                false,
+                false,
+                Some(wincred.clone())
+            ),
+            Some(NiugitCredentialChoice::Skip)
+        );
+
+        // Opt-in (1) selects the resolved helper (host GCM or bundled wincred).
+        let mut io = WizardIo::scripted(&[1]);
+        assert_eq!(
+            ask_niugit_credential_helper_with(
+                &mut io,
+                &Lang::En,
+                true,
+                false,
+                false,
+                Some(gcm.clone())
+            ),
+            Some(NiugitCredentialChoice::Configure(gcm))
+        );
+        let mut io = WizardIo::scripted(&[1]);
+        assert_eq!(
+            ask_niugit_credential_helper_with(
+                &mut io,
+                &Lang::En,
+                true,
+                false,
+                false,
+                Some(wincred.clone())
+            ),
+            Some(NiugitCredentialChoice::Configure(wincred.clone()))
+        );
+
+        // Ctrl-C (usize::MAX) returns None so the wizard aborts cleanly.
+        let mut io = WizardIo::scripted(&[usize::MAX]);
+        assert_eq!(
+            ask_niugit_credential_helper_with(
+                &mut io,
+                &Lang::En,
+                true,
+                false,
+                false,
+                Some(wincred)
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn append_credential_helper_never_overwrites_existing_unscoped_helper() {
+        let temp = unique_temp_dir("wizard-cred-helper");
+        std::fs::create_dir_all(&temp).unwrap();
+
+        // Missing file -> creates [credential]\n\thelper = wincred.
+        let cfg_new = temp.join("new.gitconfig");
+        assert_eq!(
+            append_credential_helper_to_gitconfig_path(&cfg_new, "wincred").unwrap(),
+            GitCredentialWriteOutcome::Configured("wincred".to_string())
+        );
+        let text = std::fs::read_to_string(&cfg_new).unwrap();
+        assert!(
+            text.contains("[credential]\n\thelper = wincred\n"),
+            "{text}"
+        );
+
+        // Scoped helper present -> appends unscoped helper without clobbering scoped one.
+        let cfg_scoped = temp.join("scoped.gitconfig");
+        std::fs::write(
+            &cfg_scoped,
+            "[credential \"https://github.com\"]\n\thelper = !gh auth git-credential\n",
+        )
+        .unwrap();
+        let gcm_val = "!'C:/Program Files/Git/ucrt64/bin/git-credential-manager.exe'";
+        assert_eq!(
+            append_credential_helper_to_gitconfig_path(&cfg_scoped, gcm_val).unwrap(),
+            GitCredentialWriteOutcome::Configured(gcm_val.to_string())
+        );
+        let text = std::fs::read_to_string(&cfg_scoped).unwrap();
+        assert!(
+            text.contains("[credential \"https://github.com\"]"),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!("[credential]\n\thelper = {gcm_val}\n")),
+            "{text}"
+        );
+
+        // Unscoped helper already present -> skips and preserves byte-identical contents.
+        let cfg_existing = temp.join("existing.gitconfig");
+        let original = "[user]\n\tname = Alice\n[credential]\n\thelper = store\n";
+        std::fs::write(&cfg_existing, original).unwrap();
+        assert_eq!(
+            append_credential_helper_to_gitconfig_path(&cfg_existing, "wincred").unwrap(),
+            GitCredentialWriteOutcome::SkippedExisting
+        );
+        assert_eq!(std::fs::read_to_string(&cfg_existing).unwrap(), original);
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn setup_undo_lines_include_git_credential_unset_only_when_written() {
+        let temp = unique_temp_dir("wizard-cred-undo");
+        let without = SetupJournal::default();
+        assert!(setup_undo_lines(&temp, &without)
+            .iter()
+            .all(|line| !line.contains("credential.helper")));
+
+        let with = SetupJournal {
+            git_credential_helper: Some("wincred".to_string()),
+            ..SetupJournal::default()
+        };
+        let lines = setup_undo_lines(&temp, &with);
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("git config --global --unset credential.helper")),
+            "{lines:?}"
+        );
     }
 
     fn unique_temp_dir(prefix: &str) -> PathBuf {

@@ -2534,20 +2534,28 @@ def journey(exe: Path, root: Path, verdict: Verdict,
                 f"TAB completion interaction question never appeared: "
                 f"{err}")
 
-        # Q3 is CONDITIONAL (niubash#230 follow-up): an installation whose
-        # bundle already carries niu-git (opt/niugit) skips the question
-        # silently — it records the "installed" answer and moves straight
-        # on to Q4. Wait briefly; on a bare install the menu appears and
-        # takes its highlighted Skip default.
+        # Q3 / Q3.5 are CONDITIONAL: a bundle that already carries niu-git
+        # (opt/niugit) skips Q3 silently (niubash#230) and instead offers
+        # Q3.5 (global credential.helper opt-in, Scheme A) when no unscoped
+        # global credential.helper is set yet. Wait for Q3, Q3.5, or Q4.
         try:
-            session.wait_for("niu-git", timeout=10)
-            session.wait_quiescent()
-            session.answer(ENTER)  # default Skip
-            step.check("niu-git question answered with Skip", True)
-        except TimeoutError:
-            step.check("niu-git question answered with Skip", True,
-                       "question skipped: the bundle already carries "
-                       "niu-git (niubash#230) — nothing to answer")
+            which = session.wait_for(
+                "credential.helper",
+                "niu-git",
+                "External completion providers",
+                timeout=60,
+            )
+            if which in ("credential.helper", "niu-git"):
+                session.wait_quiescent()
+                session.answer(ENTER)  # default Skip
+                step.check("niu-git question answered with Skip", True)
+            else:
+                step.check("niu-git question answered with Skip", True,
+                           "question skipped: the bundle already carries "
+                           "niu-git (niubash#230) — nothing to answer")
+        except TimeoutError as err:
+            raise AssertionError(
+                f"neither niu-git/credential.helper nor providers appeared: {err}")
 
         # Q4: external completion providers (carapace-bin) — Skip is the
         # highlighted default and writes no rc snippet; the journey never
@@ -3483,16 +3491,20 @@ def wizard_rerun(session: Session, verdict: Verdict, step, capture: str,
     # is a no-op pick, exactly like Q2.6.
     session.wait_quiescent()
     session.answer(ENTER)
-    # Q3 is conditional (niubash#230): a bundle that already carries
-    # niu-git (opt/niugit) skips the question silently — nothing to
-    # answer, the flow moves straight to Q4. Wait briefly; the J2 walk
-    # runs the same shape. On a bare install the menu appears and takes
-    # its highlighted Skip default.
-    try:
-        session.wait_for("niu-git", timeout=10)
+    # Q3 / Q3.5 are conditional: a bundle that already carries niu-git
+    # (opt/niugit) skips Q3 silently (niubash#230) and instead offers
+    # Q3.5 (global credential.helper opt-in, Scheme A) when no unscoped
+    # global credential.helper is set yet. Wait for Q3, Q3.5, or Q4.
+    which = session.wait_for(
+        "credential.helper",
+        "niu-git",
+        "External completion providers",
+        timeout=60,
+    )
+    if which in ("credential.helper", "niu-git"):
         session.wait_quiescent()
-        session.answer(ENTER)  # Skip — the default; never auto-installs
-    except TimeoutError:
+        session.answer(ENTER)  # Skip — the default; never auto-installs or overwrites
+    else:
         step.note("niu-git question skipped: the bundle already carries "
                   "niu-git (niubash#230) — nothing to answer")
     session.wait_for("External completion providers", timeout=60)
