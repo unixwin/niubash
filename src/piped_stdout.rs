@@ -202,6 +202,16 @@ mod imp {
             if GetFileType(real) != FILE_TYPE_PIPE {
                 return;
             }
+            // niubash#1151: `real` stops being a std handle the moment
+            // SetStdHandle installs the wrapper below, so the engine's
+            // own std-handle hygiene (rubash#4331) can never reach it.
+            // It arrived inheritable, and every external child would
+            // receive a stray copy at its raw value — a long-lived
+            // grandchild then keeps the caller's pipe open after niu
+            // exits and the caller never sees EOF. Only the pump writes
+            // to `real`, through niu's own handle, so nothing needs it
+            // inheritable.
+            SetHandleInformation(real, HANDLE_FLAG_INHERIT, 0);
 
             let mut read_end: Handle = std::ptr::null_mut();
             let mut write_end: Handle = std::ptr::null_mut();
