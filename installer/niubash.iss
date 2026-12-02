@@ -74,6 +74,8 @@ Name: "wtprofile"; Description: "Add or update the Windows Terminal profile"; Fl
 ; (CHANGELOG Unreleased); interactive installs keep remembering an unchecked
 ; choice.
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonce
+Name: "associate"; Description: "Add Niubash to the ""Open with"" list for .sh and .bash files"; Flags: checkedonce
+Name: "associatedefault"; Description: "Use Niubash for .sh when no default is set"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -149,6 +151,8 @@ Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; Sta
 ; form (wt.exe resolved at runtime: WindowsApps alias -> PATH -> registry).
 ; --update-only so a declined desktopicon task never grows a desktop icon.
 Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-shortcuts --quiet --update-only --desktop ""{autodesktop}"" --start-menu ""{group}"""; StatusMsg: "Applying Windows Terminal shortcuts..."; Flags: runhidden waituntilterminated; Tasks: wtprofile
+Filename: "{app}\{#AppExeName}"; Parameters: "associate --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and not associatedefault
+Filename: "{app}\{#AppExeName}"; Parameters: "associate --set-default --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and associatedefault
 
 [Code]
 const
@@ -294,8 +298,24 @@ begin
   end;
 end;
 
+procedure RemoveAppFileAssociations();
+var
+  AppExe: string;
+  ResultCode: Integer;
+begin
+  AppExe := ExpandConstant('{app}\{#AppExeName}');
+  if FileExists(AppExe) then
+  begin
+    Exec(AppExe, 'associate --remove --quiet', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if CurUninstallStep = usUninstall then
+  begin
+    RemoveAppFileAssociations();
+  end;
   if CurUninstallStep = usPostUninstall then
   begin
     RemoveAppDirFromUserPath();

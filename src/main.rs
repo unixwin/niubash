@@ -453,6 +453,7 @@ fn run(args: &[String]) -> anyhow::Result<()> {
             "help" => return run_help_command(&args[2..]),
             "plugin" => return run_plugin_command(args),
             "skill" => return skill::run_skill_command(args),
+            "associate" => return run_associate_command(&args[2..]),
             // Anything else is a script name, for every face.
             _ => {}
         }
@@ -1865,6 +1866,7 @@ fn print_usage() {
     println!("        niu setup           Re-run prompt/plugin setup");
     println!("        niu font            Nerd Font detection & install recommendations");
     println!("        niu doctor          Health-check the installation");
+    println!("        niu associate       Register .sh/.bash Open-with file associations");
     println!("        niu <script> [args]  Run a script file");
     println!();
     println!("GNU long options:");
@@ -1973,6 +1975,8 @@ fn print_usage() {
     println!();
     println!("  skill install|status      Install/check the AI agent skill bundle");
     println!("                            ([--target codex|claude|zcode|cursor|all|<dir>])");
+    println!("  associate [--set-default|--remove|--status]");
+    println!("                            Manage Windows .sh/.bash file associations");
     println!();
     println!("  --completion-probe <line> [cursor]  Debug: print completion candidates");
     println!();
@@ -4646,6 +4650,93 @@ fn show_setup_usage() {
     println!("an existing rc is never modified — a proposed configuration is parked");
     println!("in ~/.niubash/candidates/ instead) and writes the plugin spec");
     println!("(~/.niubash/plugins.json).");
+}
+
+fn print_associate_usage() {
+    println!("Usage:  niu associate [options]");
+    println!();
+    println!("Manage per-user Windows file associations for .sh and .bash under");
+    println!("HKCU\\Software\\Classes (never modifies Explorer UserChoice):");
+    println!();
+    println!("  niu associate                Add Niubash to Open-with for .sh and .bash");
+    println!("  niu associate --set-default  Also set Niubash as .sh default if unset");
+    println!("  niu associate --remove       Remove associations owned by this install");
+    println!("  niu associate --status       Show current .sh/.bash association status");
+    println!("  niu associate --quiet        Suppress non-error output");
+    println!("  niu associate --help         Show this help");
+}
+
+fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
+    let mut set_default = false;
+    let mut remove = false;
+    let mut status = false;
+    let mut quiet = false;
+
+    for arg in args {
+        match arg.as_str() {
+            "-h" | "--help" => {
+                print_associate_usage();
+                return Ok(());
+            }
+            "--set-default" => set_default = true,
+            "--remove" | "--uninstall" => remove = true,
+            "--status" => status = true,
+            "--quiet" => quiet = true,
+            unknown => anyhow::bail!("unknown associate option '{unknown}'"),
+        }
+    }
+
+    if (remove && (set_default || status)) || (status && set_default) {
+        anyhow::bail!("--set-default, --remove, and --status are mutually exclusive");
+    }
+
+    if status {
+        let report = niubash_runtime::associate::status_current_exe()?;
+        println!("{}", report.render());
+        return Ok(());
+    }
+
+    if remove {
+        let outcome = niubash_runtime::associate::remove_current_exe()?;
+        if !quiet {
+            match outcome {
+                niubash_runtime::associate::AssociationRemoveOutcome::Removed { install_root } => {
+                    println!("Removed Niubash file associations for {install_root}");
+                }
+                niubash_runtime::associate::AssociationRemoveOutcome::NotRegistered => {
+                    println!("No Niubash file association was registered.");
+                }
+                niubash_runtime::associate::AssociationRemoveOutcome::OwnedByOther {
+                    owner_root,
+                } => {
+                    println!(
+                        "Skipped removal: Niubash.Script is owned by another install ({owner_root})"
+                    );
+                }
+            }
+        }
+        return Ok(());
+    }
+
+    let summary = niubash_runtime::associate::register_current_exe(set_default)?;
+    if !quiet {
+        println!(
+            "Registered {} for .sh and .bash (InstallRoot = {})",
+            niubash_runtime::associate::NIUBASH_PROG_ID,
+            summary.install_root
+        );
+        if set_default {
+            if summary.sh_default_set {
+                println!(
+                    "Set .sh default ProgID to {}",
+                    niubash_runtime::associate::NIUBASH_PROG_ID
+                );
+            } else if let Some(existing) = summary.sh_existing_default {
+                println!("Preserved existing .sh default ProgID: {existing}");
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(windows)]
