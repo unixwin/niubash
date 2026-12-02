@@ -824,17 +824,19 @@ fn d2_wizard_one_run_theme_journey() {
     // pre-highlighted, so Enter keeps it and writes no rc line.
     s.expect("TAB completion interaction?");
     answer(&mut s, "\r");
-    // Q3 (Windows only): niu-git — asked once per lasting answer and skipped
-    // entirely when the running installation already bundles niugit
-    // (niubash#230: never re-offer what is already there). Whether it
-    // renders is environment-conditional (the winuxcmd root discovery is
-    // not deterministic under the cleared journey env), so the journey
-    // waits for whichever question actually renders next — niu-git or the
-    // Q4 provider question — and answers what it sees. A strict expect on
-    // either one races the other and dead-ends the wizard.
+    // Q3 / Q3.5 (Windows only): Q3 (`niu-git` install offer) runs when
+    // niu-git is not bundled; when niu-git IS bundled (niubash#230), Q3
+    // skips silently and Q3.5 (`credential.helper` opt-in, Scheme A) runs
+    // if no unscoped global credential.helper is configured yet. Both are
+    // environment-conditional, so wait for Q3, Q3.5, or Q4 and answer Skip.
     let q4 = "External completion providers";
     let either = std::time::Instant::now() + Duration::from_secs(60);
     loop {
+        if s.screen_contains("credential.helper") {
+            s.expect("credential.helper");
+            answer(&mut s, "\r");
+            break;
+        }
         if s.screen_contains("niu-git") {
             s.expect("niu-git");
             answer(&mut s, "\r");
@@ -845,7 +847,7 @@ fn d2_wizard_one_run_theme_journey() {
         }
         assert!(
             std::time::Instant::now() < either,
-            "neither the niu-git question nor the provider question rendered; screen:\n{}",
+            "neither the niu-git/credential.helper question nor the provider question rendered; screen:\n{}",
             s.transcript()
         );
         std::thread::sleep(Duration::from_millis(50));
