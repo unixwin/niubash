@@ -73,7 +73,9 @@ The installer is built with Inno Setup and installs per user by default under:
 
 It does not require administrator privileges. The default installer tasks:
 
-- add the install directory to the user's `PATH`;
+- add both `{app}` and `{app}\winuxcmd\bin` to the user's `PATH`
+  (`HKCU\Environment\Path`) on fresh install and upgrade, while keeping
+  `winuxcmd\usr\bin` off `PATH` (niubash#1141);
 - add or update a Windows Terminal profile named `Niubash`;
 - set that profile's command line to the installed `niu.exe`;
 - set that profile's starting directory to `%USERPROFILE%`;
@@ -215,8 +217,11 @@ installation provider calls `niu --relink-shells` (or implements the
 
 Only two directories of the installation ever appear on the process `PATH`:
 `{app}` itself (so `niu` resolves) and `<root>\winuxcmd\bin` — the single
-*command* directory. The contract for what may live in the command directory
-(niubash#376):
+*command* directory. From v1.5.3 onward (niubash#1141), `installer/niubash.iss`
+adds both `{app}` and `{app}\winuxcmd\bin` to `HKCU\Environment\Path` whenever
+either is missing — covering both fresh installs and upgrades from earlier
+versions — while uninstall removes both. The contract for what may live in the
+command directory (niubash#376):
 
 - **Hardlinks to the payload only, never forwarding launchers.** A hardlink is
   the same file — the spawn cost equals the payload's (`git.exe` there measured

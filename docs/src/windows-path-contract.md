@@ -237,6 +237,23 @@ The dispatcher is only a fallback when a command is absent from the real tree.
 It must not implement Rubash builtins such as `cd`, `export`, `set`, `read`,
 `jobs`, or `trap`.
 
+### External tool provenance (niubash#1126)
+
+The shell engine (`rubash`/`niu`), bundled WinuxCmd coreutils, and bundled
+`niu-git` are native Windows binaries with no MSYS or Cygwin runtime
+(`msys-2.0.dll`, `cygwin1.dll`). Utilities not shipped in the bundled WinuxCmd
+tree — including `gzip`, `perl`, `mount`, `tar`, `ssh`, and `xz` — are not
+intercepted by Niubash and resolve via system `PATH`:
+
+- On a machine with Git for Windows on `PATH`, those unshipped names fall
+  through to Git for Windows' tree (`gzip`, `perl`, `mount`, and `ssh` to its
+  MSYS/OpenSSH tree; `tar` to its GNU `tar`; `xz` to its `mingw64` tree).
+- Without Git for Windows on `PATH`, they resolve to whatever system or user
+  tool provides them (for example Windows' built-in `tar` or Windows OpenSSH).
+
+See [Using Git](using-git.md) for how `niu-git` interacts with `PATH` and
+external tools.
+
 ## Launcher Precedence (PATHEXT before POSIX)
 
 When a directory on `PATH` holds both spellings of a tool — the POSIX
