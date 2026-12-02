@@ -24,9 +24,8 @@ fn issue1146_conpty_ctrl_c_byte_route_interrupts_foreground_sleep_and_loop() {
     std::fs::create_dir_all(&bin_dir).expect("create sleep placeholder dir");
     std::fs::write(bin_dir.join("sleep.exe"), b"placeholder").expect("write sleep.exe");
 
-    let bin_posix = bin_dir.to_string_lossy().replace('\', "/");
-    let rc = format!("{}PATH="{bin_posix}:$PATH"
-", driver::default_rc());
+    let bin_posix = bin_dir.to_string_lossy().replace('\\', "/");
+    let rc = format!("{}PATH=\"{bin_posix}:$PATH\"\n", driver::default_rc());
 
     // Simulate a parent/harness that holds IgnoreCtrlC = TRUE across spawn
     // (in addition to portable-pty's CREATE_NEW_PROCESS_GROUP on Windows).

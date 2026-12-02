@@ -360,8 +360,7 @@ mod platform {
                 let invalid_handle_limit = std::time::Duration::from_millis(500);
                 loop {
                     if AttachConsole(child_pid) != 0 {
-                        let _ =
-                            windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
+                        let _ = windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
                         return true;
                     }
                     let err = GetLastError();
