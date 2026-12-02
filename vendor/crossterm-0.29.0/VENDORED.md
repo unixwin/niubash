@@ -6,13 +6,14 @@ Contents of the crates.io `crossterm` 0.29.0 package
 vendored for unixwin niubash#1154. Registry bookkeeping files were
 dropped (`.cargo-checksum.json`, `.cargo_vcs_info.json`, `.cargo-ok`,
 `.github/`, and the package-internal Cargo.lock, plus the two docs/*.png images); every remaining
-file is byte-identical to the published crate except the one source
-file below.
+file is byte-identical to the published crate except for the deltas
+below.
 
-## Delta vs upstream
+## Deltas vs upstream
 
-Only `src/event/source/unix/mio.rs` differs, in the `TTY_TOKEN` read
-loop of `UnixInternalEventSource::try_read`:
+### Delta 1 — `src/event/source/unix/mio.rs` (niubash#1154 fix)
+
+In the `TTY_TOKEN` read loop of `UnixInternalEventSource::try_read`:
 
 - `Ok(0)` (EOF — the pty master closed) now returns
   `Err(ErrorKind::UnexpectedEof)` instead of falling through into an
@@ -21,6 +22,17 @@ loop of `UnixInternalEventSource::try_read`:
   `EIO` on a revoked pty) now returns `Err(e)` instead of silently
   retrying in the same loop.
 
+### Delta 2 — `src/terminal/sys/unix.rs` (lint: `unused_parens`)
+
+Removed redundant parentheses around the closure body in both
+`window_size()` variants — line 70 (`#[cfg(feature = "libc")]`:
+`FileDesc::new(file.into_raw_fd(), true)`) and line 87
+(`#[cfg(not(feature = "libc"))]`: `FileDesc::Owned(file.into())`).
+A registry dependency gets its lints capped by cargo, but a
+`[patch.crates-io]` path copy is linted as first-party code, and the
+niubash workspace builds with `-D warnings`, so this upstream lint
+broke the build. Pure syntax change; no behavior difference.
+
 Remove this directory and the `[patch.crates-io]` entry in the
 niubash root Cargo.toml once upstream crossterm ships an equivalent
-fix.
+fix for delta 1.
