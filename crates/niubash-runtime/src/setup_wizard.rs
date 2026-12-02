@@ -1403,20 +1403,24 @@ fn run_wizard_inner(reconfigure: bool) -> anyhow::Result<()> {
         write_niu_git_answer(&home, "never");
     }
 
-    let mut configured_git_credential_helper: Option<String> = None;
     #[cfg(windows)]
-    if let NiugitCredentialChoice::Configure(resolved) = &niugit_credential {
-        match apply_resolved_niugit_credential_helper(resolved, lang) {
-            Ok(Some(written)) => configured_git_credential_helper = Some(written),
-            Ok(None) => {}
-            Err(err) => {
-                println!(
-                    "  \u{26a0}\u{fe0f}  {} {err:#}",
-                    lang.tr("Could not configure global git credential.helper:")
-                );
+    let configured_git_credential_helper = match &niugit_credential {
+        NiugitCredentialChoice::Configure(resolved) => {
+            match apply_resolved_niugit_credential_helper(resolved, lang) {
+                Ok(written) => written,
+                Err(err) => {
+                    println!(
+                        "  \u{26a0}\u{fe0f}  {} {err:#}",
+                        lang.tr("Could not configure global git credential.helper:")
+                    );
+                    None
+                }
             }
         }
-    }
+        _ => None,
+    };
+    #[cfg(not(windows))]
+    let configured_git_credential_helper: Option<String> = None;
 
     // The collection apply lands after the rc write: it installs sources
     // and prints executable-tool recommendations, collecting

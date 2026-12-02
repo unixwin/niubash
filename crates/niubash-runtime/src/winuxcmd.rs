@@ -21,6 +21,7 @@ pub fn find_winuxcmd() -> Option<PathBuf> {
 
 /// Locate the installation root implied by [`find_winuxcmd`], handling
 /// `<root>\bin\winuxcmd.exe` PATH entries alongside `<root>\usr\bin\winuxcmd.exe`.
+#[cfg(windows)]
 pub(crate) fn find_winuxcmd_root() -> Option<PathBuf> {
     let report = find_winuxcmd_with_report();
     let exe = report.found.as_deref()?;
@@ -30,6 +31,7 @@ pub(crate) fn find_winuxcmd_root() -> Option<PathBuf> {
     Some(winuxcmd_root_from_exe(exe))
 }
 
+#[cfg(windows)]
 fn winuxcmd_root_from_exe(exe: &Path) -> PathBuf {
     let root = installation_root(exe);
     if exe
