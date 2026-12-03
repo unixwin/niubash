@@ -172,14 +172,20 @@ mod platform {
         if unsafe { GetConsoleCP() } == 0 {
             return;
         }
-        let window = unsafe { GetConsoleWindow() };
-        if window.is_null() || unsafe { IsWindowVisible(window) } == 0 {
-            return;
-        }
         let mut pids = [0u32; 64];
         // The call reports the full attachment count even when the buffer
         // is short, so ==1 means "allocated for this process alone".
+        // niubash#352: this rail runs before the window rail. All rails
+        // must hold, so the order changes no outcome — but a console
+        // inherited from a terminal (the common launch) fails here, before
+        // `IsWindowVisible` would load user32.dll, which `niu` delay-loads
+        // (build.rs DELAY_LOADED_DLLS) so that one-shot runs never pay for
+        // it.
         if unsafe { GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32) } != 1 {
+            return;
+        }
+        let window = unsafe { GetConsoleWindow() };
+        if window.is_null() || unsafe { IsWindowVisible(window) } == 0 {
             return;
         }
         unsafe {
