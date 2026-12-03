@@ -7638,6 +7638,11 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             }
             let prompt = shell.borrow_mut().prompt_for_display();
             let prompt_text = prompt.render_prompt_left().into_owned();
+            // niubash#1129: PROMPT_COMMAND or a PS1 command substitution may
+            // have spawned a child that dirtied the console input/output mode
+            // after the loop-top restore; re-assert the baseline right before
+            // the editor enters raw mode.
+            crate::console_guard::restore(&console_baseline);
             // niubash#775: before the read loop dispatches any key, the ABI
             // sees the editor's buffer and the prompt, and the hooks run.
             crate::readline_live::begin_read(&mut line_editor, &prompt_text);
