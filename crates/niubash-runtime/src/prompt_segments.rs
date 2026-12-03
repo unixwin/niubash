@@ -773,6 +773,7 @@ fn render_separator(next: &RenderedSegment, prev_bg: Option<Color>, separator: &
 pub struct SegmentPromptAdapter {
     pub inner: SegmentPrompt,
     pub indicators: PromptIndicators,
+    pub(crate) ps1_decoration: Option<(String, String)>,
 }
 
 impl SegmentPromptAdapter {
@@ -780,13 +781,27 @@ impl SegmentPromptAdapter {
         Self {
             inner,
             indicators: PromptIndicators::default(),
+            ps1_decoration: None,
         }
+    }
+
+    pub(crate) fn with_ps1_decoration(mut self, prefix: String, suffix: String) -> Self {
+        if prefix.is_empty() && suffix.is_empty() {
+            self.ps1_decoration = None;
+        } else {
+            self.ps1_decoration = Some((prefix, suffix));
+        }
+        self
     }
 }
 
 impl Prompt for SegmentPromptAdapter {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        Cow::Owned(self.inner.render_left())
+        let base = self.inner.render_left();
+        match &self.ps1_decoration {
+            Some((prefix, suffix)) => Cow::Owned(format!("{prefix}{base}{suffix}")),
+            None => Cow::Owned(base),
+        }
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {

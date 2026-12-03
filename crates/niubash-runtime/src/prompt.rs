@@ -127,6 +127,7 @@ pub struct NiubashPrompt {
     /// cwd chain costs several `canonicalize` calls that cannot change
     /// mid-pass (cwd moves only when a command runs, ending the pass).
     cwd_memo: Arc<Mutex<Option<CwdMemo>>>,
+    ps1_decoration: Option<(String, String)>,
 }
 
 impl NiubashPrompt {
@@ -161,7 +162,17 @@ impl NiubashPrompt {
             prompt_symbol,
             styles: PromptStyles::default(),
             cwd_memo: Arc::new(Mutex::new(None)),
+            ps1_decoration: None,
         }
+    }
+
+    pub(crate) fn with_ps1_decoration(mut self, prefix: String, suffix: String) -> Self {
+        if prefix.is_empty() && suffix.is_empty() {
+            self.ps1_decoration = None;
+        } else {
+            self.ps1_decoration = Some((prefix, suffix));
+        }
+        self
     }
 
     fn render_template(&self, template: &str, status_token: Option<&str>) -> String {
@@ -394,7 +405,11 @@ fn paths_equal(left: &Path, right: &Path) -> bool {
 
 impl Prompt for NiubashPrompt {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        Cow::Owned(self.render_prompt_template(&self.template))
+        let base = self.render_prompt_template(&self.template);
+        match &self.ps1_decoration {
+            Some((prefix, suffix)) => Cow::Owned(format!("{prefix}{base}{suffix}")),
+            None => Cow::Owned(base),
+        }
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {
@@ -467,6 +482,7 @@ pub struct BashPrompt {
     /// re-stamps the cell and the next render rebuilds the prompt
     /// from the landed value instead of serving the stale bake.
     live: Option<LiveBashVcs>,
+    ps1_decoration: Option<(String, String)>,
 }
 
 /// The gitbash factory face's rebuild closure (niubash#787):
@@ -530,7 +546,17 @@ impl BashPrompt {
             // have no editor surface to render on.
             multiline,
             live: None,
+            ps1_decoration: None,
         }
+    }
+
+    pub(crate) fn with_ps1_decoration(mut self, prefix: String, suffix: String) -> Self {
+        if prefix.is_empty() && suffix.is_empty() {
+            self.ps1_decoration = None;
+        } else {
+            self.ps1_decoration = Some((prefix, suffix));
+        }
+        self
     }
 
     /// Attach the live Vcs channel of the gitbash factory face
@@ -595,9 +621,13 @@ impl BashPrompt {
 
 impl Prompt for BashPrompt {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        match self.refreshed() {
+        let base: Cow<'_, str> = match self.refreshed() {
             Some((left, _, _)) => Cow::Owned(left),
-            None => Cow::Borrowed(&self.left),
+            None => Cow::Borrowed(self.left.as_str()),
+        };
+        match &self.ps1_decoration {
+            Some((prefix, suffix)) => Cow::Owned(format!("{prefix}{base}{suffix}")),
+            None => base,
         }
     }
 
@@ -644,6 +674,20 @@ pub enum PromptBackend {
 }
 
 impl PromptBackend {
+    pub(crate) fn with_ps1_decoration(self, prefix: String, suffix: String) -> Self {
+        match self {
+            PromptBackend::Template(p) => {
+                PromptBackend::Template(p.with_ps1_decoration(prefix, suffix))
+            }
+            PromptBackend::Segments(p) => {
+                PromptBackend::Segments(p.with_ps1_decoration(prefix, suffix))
+            }
+            PromptBackend::Bash(p) => {
+                PromptBackend::Bash(p.with_ps1_decoration(prefix, suffix))
+            }
+        }
+    }
+
     /// The live Vcs cell this pass's prompt renders through, if its
     /// face carries one (niubash#787): the stamped Segments face and
     /// the gitbash factory face do; a template prompt has no Vcs

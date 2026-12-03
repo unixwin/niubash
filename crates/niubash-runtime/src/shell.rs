@@ -3132,13 +3132,54 @@ impl Shell {
     /// (starship's `starship_precmd` does exactly that), and because
     /// `run_precmd_hooks` runs the hook before syncing, the claim is already
     /// visible when the backend is chosen.
+    fn ps1_floor_decoration_raw(&self) -> Option<(String, String)> {
+        if !self.ps1_seeded_default {
+            return None;
+        }
+        let value = self.session().variable_value("PS1")?;
+        let idx = value.find(GNU_DEFAULT_PS1)?;
+        let prefix = &value[..idx];
+        let suffix = &value[idx + GNU_DEFAULT_PS1.len()..];
+        if suffix.contains(GNU_DEFAULT_PS1) {
+            return None;
+        }
+        Some((prefix.to_string(), suffix.to_string()))
+    }
+
+    fn ps1_floor_decoration(&mut self) -> Option<(String, String)> {
+        let (prefix, suffix) = self.ps1_floor_decoration_raw()?;
+        let strip_markers = |value: String| -> String {
+            value
+                .chars()
+                .filter(|ch| *ch != '\x01' && *ch != '\x02')
+                .collect()
+        };
+        let prefix_expanded = if prefix.is_empty() {
+            String::new()
+        } else {
+            strip_markers(self.session_mut().expand_prompt(&prefix))
+        };
+        let suffix_expanded = if suffix.is_empty() {
+            String::new()
+        } else {
+            strip_markers(self.session_mut().expand_prompt(&suffix))
+        };
+        Some((prefix_expanded, suffix_expanded))
+    }
+
     fn prompt_slot_claimed(&self) -> bool {
         match self.session().variable_value("PS1") {
             Some(value) if !value.is_empty() => {
-                // niubash#672: the host-seeded GNU default is not a
-                // claim while the variable still holds the seeded
-                // value verbatim.
-                !(self.ps1_seeded_default && value == GNU_DEFAULT_PS1)
+                // niubash#672 + niubash#1125: the host-seeded GNU default
+                // is not a claim while the variable still holds the seeded
+                // skeleton verbatim or wrapped by additive prefix/suffix
+                // decorators (e.g. Python venv `(env) $PS1` or VS Code
+                // OSC 633 shell-integration markers around `$PS1`).
+                if self.ps1_floor_decoration_raw().is_some() {
+                    false
+                } else {
+                    !(self.ps1_seeded_default && value == GNU_DEFAULT_PS1)
+                }
             }
             _ => false,
         }
@@ -3264,6 +3305,10 @@ impl Shell {
                 adapter.inner.stamp_jobs(count);
             }
         }
+        if !self.prompt_slot_claimed() {
+            let (prefix, suffix) = self.ps1_floor_decoration().unwrap_or_default();
+            prompt = prompt.with_ps1_decoration(prefix, suffix);
+        }
         prompt
     }
 
@@ -3284,17 +3329,21 @@ impl Shell {
             let left = self.session_mut().expand_prompt(&ps1);
             let multiline = self.session_mut().expand_prompt(&ps2);
             self.prompt = PromptBackend::Bash(BashPrompt::new(left, multiline));
-        } else if !matches!(
-            self.prompt,
-            PromptBackend::Template(_) | PromptBackend::Segments(_)
-        ) {
-            // Claim released (PS1 unset/emptied — framework disabled, theme
-            // switched off, plain `unset PS1`): the product floor renders
-            // again. GNU renders an empty prompt in this case (parse.y:6150
-            // maps a missing PS1 to ""); niubash's contract is stronger —
-            // the native floor is the floor (§14.5), so releasing the slot
-            // restores it instead of freezing the last claimed face.
-            self.prompt = self.floor_prompt.clone();
+        } else {
+            if !matches!(
+                self.prompt,
+                PromptBackend::Template(_) | PromptBackend::Segments(_)
+            ) {
+                // Claim released (PS1 unset/emptied — framework disabled, theme
+                // switched off, plain `unset PS1`): the product floor renders
+                // again. GNU renders an empty prompt in this case (parse.y:6150
+                // maps a missing PS1 to ""); niubash's contract is stronger —
+                // the native floor is the floor (§14.5), so releasing the slot
+                // restores it instead of freezing the last claimed face.
+                self.prompt = self.floor_prompt.clone();
+            }
+            let (prefix, suffix) = self.ps1_floor_decoration().unwrap_or_default();
+            self.prompt = self.prompt.clone().with_ps1_decoration(prefix, suffix);
         }
     }
 
@@ -10813,6 +10862,72 @@ complete -F _envtooldyn_hook envtooldyn
         assert!(shell.prompt_slot_claimed());
         shell.run_precmd_hooks();
         assert!(matches!(shell.prompt, PromptBackend::Bash(_)));
+    }
+
+    #[test]
+    fn issue1125_venv_and_vscode_wrappers_decorate_floor_prompt() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let history_dir = tempfile::tempdir().unwrap();
+        let mut shell = test_shell(HookConfig::default());
+        shell.history_path = history_dir.path().join("history");
+        shell.session_mut().variables().unset("PS1");
+
+        shell.enter_interactive();
+        assert!(!shell.prompt_slot_claimed());
+
+        // 1. Python venv activation wraps seeded PS1: PS1="(src9) ${PS1:-}"
+        shell
+            .execute_interactive_line(r#"PS1="(src9) ${PS1:-}""#)
+            .unwrap();
+        assert!(
+            !shell.prompt_slot_claimed(),
+            "venv prefix wrapping GNU_DEFAULT_PS1 must keep the floor prompt"
+        );
+        shell.run_precmd_hooks();
+        let rendered = ruline::Prompt::render_prompt_left(&shell.prompt_for_display()).into_owned();
+        assert!(
+            rendered.starts_with("(src9) "),
+            "decorated floor prompt must start with venv prefix, got: {rendered:?}"
+        );
+
+        // 2. VS Code shell integration wraps the already-prefixed PS1 with OSC 633 A/B
+        shell
+            .execute_interactive_line(r#"PS1='\[\e]633;A\a\]'"$PS1"'\[\e]633;B\a\]'"#)
+            .unwrap();
+        assert!(
+            !shell.prompt_slot_claimed(),
+            "VS Code OSC 633 + venv wrapper around GNU_DEFAULT_PS1 must keep floor prompt"
+        );
+        shell.run_precmd_hooks();
+        let rendered2 =
+            ruline::Prompt::render_prompt_left(&shell.prompt_for_display()).into_owned();
+        assert!(
+            rendered2.starts_with("\x1b]633;A\x07(src9) "),
+            "decorated floor prompt must start with OSC 633;A + venv prefix: {rendered2:?}"
+        );
+        assert!(
+            rendered2.ends_with("\x1b]633;B\x07"),
+            "decorated floor prompt must end with OSC 633;B marker: {rendered2:?}"
+        );
+        assert!(
+            !rendered2.contains('\x01') && !rendered2.contains('\x02'),
+            "readline ignore markers must be stripped from decorated floor prompt"
+        );
+
+        // 3. Restoring PS1 to GNU_DEFAULT_PS1 (venv deactivate) clears decoration
+        shell
+            .session_mut()
+            .variables()
+            .set("PS1", GNU_DEFAULT_PS1);
+        assert!(!shell.prompt_slot_claimed());
+        shell.run_precmd_hooks();
+        let rendered3 =
+            ruline::Prompt::render_prompt_left(&shell.prompt_for_display()).into_owned();
+        assert!(
+            !rendered3.starts_with("(src9) ") && !rendered3.contains("\x1b]633;"),
+            "restoring GNU_DEFAULT_PS1 must clear decoration, got: {rendered3:?}"
+        );
     }
 
     /// Defaults-as-floor (design §14.5): a PS1 written *after* interactive
