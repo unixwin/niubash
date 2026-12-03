@@ -130,6 +130,23 @@ pub const BINDX_HOST_COMMAND_PREFIX: &str = "__niu_bindx ";
 /// shell-function widget path below.
 pub const READLINE_HOST_COMMAND_PREFIX: &str = "__niu_readline ";
 
+/// niubash#1129: `ExecuteHostCommand` payload prefix wrapping a
+/// host-routed binding of the EOF key ([`VEOF_KEY`]). GNU readline tests
+/// the EOF character on an EMPTY line before it dispatches the key's
+/// binding (lib/readline/readline.c:677, `readline_internal_char`; bash
+/// builds readline with READLINE_CALLBACKS, where `lastc` is reset for
+/// every character), so whatever `C-d` is bound to only ever runs on a
+/// non-empty line. The keymap build wraps a host-command binding of the
+/// key in this prefix ([`apply_veof_rule`]); the REPL, which holds the
+/// live buffer when the host command returns, resolves it
+/// ([`resolve_veof_signal`]): EOF on an empty line, the wrapped payload
+/// otherwise. The prefix never reaches [`run_host_sentinel`].
+pub const VEOF_HOST_COMMAND_PREFIX: &str = "__niu_veof ";
+
+/// niubash#1129: the EOF key — GNU's `_rl_eof_char`, the tty's VEOF
+/// character (Ctrl+D) in every keymap (emacs, vi insertion, vi command).
+const VEOF_KEY: (KeyModifiers, KeyCode) = (KeyModifiers::CONTROL, KeyCode::Char('d'));
+
 /// A widget trigger parsed from a `WIDGET_HOST_COMMAND_PREFIX` payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WidgetInvocation {
@@ -1573,12 +1590,17 @@ fn run_readline_command(
         "glob-expand-word" | "glob-list-expansions" => {
             run_glob_expansion(shell, line_editor, name == "glob-list-expansions");
         }
-        // complete.c `rl_delete_char_or_list`: at end of line, list
-        // the completions; elsewhere delete the character at point.
+        // text.c:1369 `rl_delete_or_show_completions`: at the end of a
+        // NON-EMPTY line, list the completions; elsewhere delete the
+        // character at point. An empty line is never a listing
+        // (niubash#1129: it used to dump every command name there) —
+        // `rl_end != 0` guards GNU's list arm, so an empty line falls
+        // to `rl_delete`, which dings; on the EOF key the line never
+        // gets here at all (see `apply_veof_rule`).
         "delete-char-or-list" => {
             let buffer = line_editor.current_buffer_contents().to_string();
             let cursor = line_editor.current_insertion_point();
-            if cursor >= buffer.len() {
+            if !buffer.is_empty() && cursor >= buffer.len() {
                 let mut completer = NiubashCompleter::with_shell(
                     shell.borrow().completion_state.clone(),
                     shell.clone(),
@@ -1595,6 +1617,9 @@ fn run_readline_command(
                     matches.dedup();
                     print_suspended_output(&format!("\n{}\n", matches.join("  ")));
                 }
+            } else if buffer.is_empty() {
+                // `rl_delete` at `rl_point == rl_end` (text.c:1301).
+                readline_ding();
             } else {
                 line_editor.run_edit_commands(&[EditCommand::Delete]);
             }
@@ -2621,12 +2646,81 @@ fn build_keymap_for_target(
         },
         |keybindings| add_user_widget_keybindings(keybindings, user_widget_bindings),
     );
-    let (keybindings, stacks) = builder.finish();
+    let (mut keybindings, stacks) = builder.finish();
+    // niubash#1129: after every layer has written its slot, so the rule
+    // holds whichever layer bound the EOF key last. The registry keeps
+    // the layered binding as the user wrote it (`delete-char`); only the
+    // editor's dispatch gains GNU's pre-dispatch VEOF check.
+    apply_veof_rule(&mut keybindings);
     (
         keybindings,
         entries_from_stacks(mode, stacks, engine_bindings),
         dropped,
     )
+}
+
+/// niubash#1129: give the EOF key ([`VEOF_KEY`]) GNU's VEOF contract
+/// whatever the layers bound to it. GNU readline tests the EOF character
+/// on an empty line BEFORE it dispatches the key (readline.c:677), so
+/// Ctrl+D ends the session at an empty prompt even when a binding
+/// restates the emacs default — `"\C-d": delete-char` is a line of every
+/// `bind -p` dump, and a dump saved as `~/.inputrc` is a common way to
+/// start customizing — or rebinds the key outright. In the editor the
+/// EOF event lives in the key's binding itself, so a rebound key
+/// silently lost EOF: Ctrl+D did nothing at an empty prompt.
+///
+/// - `delete-char` (`Edit([Delete])`) becomes `CtrlD`, whose contract is
+///   exactly GNU's pair: EOF on an empty line, delete-char otherwise.
+/// - A host-routed binding (`bind -x`, a host readline command such as
+///   `delete-char-or-list`, a plugin's ABI binding, a widget) is wrapped
+///   in [`VEOF_HOST_COMMAND_PREFIX`]; the REPL resolves it against the
+///   live buffer ([`resolve_veof_signal`]).
+/// - Any other editor-native event keeps its binding: its empty-line
+///   EOF needs the editor core's own pre-dispatch check (ruline).
+fn apply_veof_rule(keybindings: &mut Keybindings) {
+    let (modifiers, code) = VEOF_KEY;
+    let Some(bound) = keybindings.find_binding(modifiers, code) else {
+        return;
+    };
+    if let Some(event) = veof_key_event(bound) {
+        keybindings.add_binding(modifiers, code, event);
+    }
+}
+
+/// The event the EOF key carries for its layered binding `bound`, or
+/// `None` when the binding keeps its own event (see [`apply_veof_rule`]).
+fn veof_key_event(bound: ReedlineEvent) -> Option<ReedlineEvent> {
+    match bound {
+        ReedlineEvent::Edit(commands) if commands == [EditCommand::Delete] => {
+            Some(ReedlineEvent::CtrlD)
+        }
+        ReedlineEvent::ExecuteHostCommand(payload)
+            if !payload.starts_with(VEOF_HOST_COMMAND_PREFIX) =>
+        {
+            Some(ReedlineEvent::ExecuteHostCommand(format!(
+                "{VEOF_HOST_COMMAND_PREFIX}{payload}"
+            )))
+        }
+        _ => None,
+    }
+}
+
+/// niubash#1129: the REPL half of [`apply_veof_rule`] for host-routed
+/// bindings of the EOF key. The editor returned `Signal::HostCommand`
+/// with the line intact; `buffer_is_empty` is that line's state. An
+/// empty line is GNU's EOF (`rl_end == 0` at the pre-dispatch check), so
+/// the signal becomes `CtrlD` and takes the EOF arm (ignoreeof, the PS2
+/// discard, the session end); otherwise the wrapped payload runs as the
+/// key's bound command. Every other signal passes through untouched.
+fn resolve_veof_signal(signal: Signal, buffer_is_empty: bool) -> Signal {
+    match signal {
+        Signal::HostCommand(payload) => match payload.strip_prefix(VEOF_HOST_COMMAND_PREFIX) {
+            Some(_) if buffer_is_empty => Signal::CtrlD,
+            Some(inner) => Signal::HostCommand(inner.to_string()),
+            None => Signal::HostCommand(payload),
+        },
+        other => other,
+    }
 }
 
 /// Everything the chord layer needs on top of the inner machine,
@@ -7629,6 +7723,14 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             // niubash#775: before the read loop dispatches any key, the ABI
             // sees the editor's buffer and the prompt, and the hooks run.
             crate::readline_live::begin_read(&mut line_editor, &prompt_text);
+            // niubash#1129: the prompt machinery above (precmd hooks,
+            // PROMPT_COMMAND, PS1 command substitutions, the readline
+            // startup hooks) ran AFTER the loop-top restore; a child of
+            // it that left the console in VT input mode would hand the
+            // editor a read in which Ctrl+D is silently dropped. Re-assert
+            // the stdin baseline here — before the typeahead reinjection,
+            // whose records the console host translates at write time.
+            crate::console_guard::prepare_prompt_read(&console_baseline);
             typeahead.disarm_and_reinject();
             // niubash#787: while this read is on screen, a segment
             // refresh landing for the displayed worktree may re-stamp
@@ -7652,6 +7754,9 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             let prompt = ContinuationPrompt::new(&prompt, prompt.vi_indicators());
             let prompt_text = prompt.render_prompt_left().into_owned();
             crate::readline_live::begin_read(&mut line_editor, &prompt_text);
+            // niubash#1129: same read-boundary re-assertion as the
+            // primary prompt's read above.
+            crate::console_guard::prepare_prompt_read(&console_baseline);
             typeahead.disarm_and_reinject();
             match consume_abi_control(&mut line_editor) {
                 Some(line) => Ok(Signal::Success(line)),
@@ -7659,6 +7764,13 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             }
         };
         crate::ctrl_c::set_prompt_read_active(false);
+        // niubash#1129: a host-routed binding of the EOF key comes back
+        // wrapped (see `apply_veof_rule`); on an empty line it is EOF,
+        // exactly as GNU's pre-dispatch VEOF check makes it, and below
+        // it is the bound command itself.
+        let signal = signal.map(|signal| {
+            resolve_veof_signal(signal, line_editor.current_buffer_contents().is_empty())
+        });
         // niubash#971: the close may have arrived while the line was
         // being typed or while a foreground command ran — a submitted
         // line must not execute after it; end the session instead.
@@ -8114,6 +8226,28 @@ fn decode_fallback_line(bytes: Vec<u8>) -> std::io::Result<String> {
     })
 }
 
+/// niubash#1129: the canonical line discipline's VEOF rule for one line
+/// the `--noediting` loop read from a cooked Windows console. On a Unix
+/// tty in canonical mode the kernel consumes the VEOF character (Ctrl+D)
+/// itself: at the start of a line the read returns 0 — EOF, the session
+/// ends — and after some text it flushes that text without a newline,
+/// so the line simply continues. A cooked Windows console has no such
+/// discipline: the 0x04 unit is ordinary line data and the read only
+/// returns at Enter, so `--noediting` saw `"\x04\r\n"` as a command line
+/// and Ctrl+D never ended the session. rubash#4149 / niubash#684 gave the
+/// engine's own read transports this translation (`veof_verdict`); this
+/// is the same rule for the host's fallback reader: a line starting
+/// with 0x04 is EOF (`None`), and a 0x04 after text is a flush, whose
+/// observable effect on a line that ends at Enter is that the unit
+/// disappears.
+#[cfg(any(not(unix), test))]
+fn cooked_console_veof(text: &str) -> Option<String> {
+    if text.starts_with('\u{4}') {
+        return None;
+    }
+    Some(text.replace('\u{4}', ""))
+}
+
 /// `--noediting` fallback: read plain input lines with no
 /// readline-style editing, matching GNU bash when invoked with --noediting.
 /// The prompt is rendered through the same PromptBackend so the visual style
@@ -8124,6 +8258,13 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
     let console_baseline = crate::console_guard::capture();
     #[cfg(not(unix))]
     let stdin = std::io::stdin();
+    // niubash#1129: only a cooked console owes the VEOF translation
+    // below; a pipe's 0x04 is data, as it is to GNU off a tty.
+    #[cfg(not(unix))]
+    let stdin_is_console = {
+        use std::io::IsTerminal;
+        stdin.is_terminal()
+    };
     let mut pending = PendingReplInput::default();
     // niubash#985: the fallback reader's byte state lives for the
     // whole session (see FallbackStdin).
@@ -8166,6 +8307,10 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
         };
         print!("{prompt}");
         let _ = std::io::stdout().flush();
+        // niubash#1129: the same read-boundary re-assertion as the
+        // line-editor loop — the precmd hooks above ran after the
+        // loop-top restore.
+        crate::console_guard::prepare_prompt_read(&console_baseline);
 
         let line: String;
         #[cfg(unix)]
@@ -8202,7 +8347,18 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
         {
             let mut text = String::new();
             let read = stdin.lock().read_line(&mut text)?;
-            if read == 0 {
+            // niubash#1129: a cooked Windows console has no line
+            // discipline — Ctrl+D arrives as a 0x04 data unit in the
+            // line instead of ending the read (see cooked_console_veof),
+            // so `--noediting` never saw EOF from Ctrl+D at all.
+            let text = if read == 0 {
+                None
+            } else if stdin_is_console {
+                cooked_console_veof(&text)
+            } else {
+                Some(text)
+            };
+            let Some(text) = text else {
                 if !pending.is_empty() {
                     pending.clear();
                     continue;
@@ -8212,7 +8368,7 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
                     continue;
                 }
                 break;
-            }
+            };
             line = text;
         }
         // niubash#971: same close check as the line-editor loop (no
@@ -14876,6 +15032,216 @@ mod tests {
         assert!(
             matches!(event, ReedlineEvent::Esc),
             "the accepted session leaves nothing to roll back: {event:?}"
+        );
+    }
+
+    /// niubash#1129: one engine `bind` row on the EOF key for KEYMAP.
+    fn issue1129_ctrl_d_entry(
+        keymap: &str,
+        kind: rubash::api::BindKindView,
+    ) -> rubash::api::BindEntryView {
+        rubash::api::BindEntryView {
+            keyseq: r"\C-d".to_string(),
+            bytes: decode_keyseq_bytes(r"\C-d").unwrap_or_default(),
+            kind,
+            keymap: keymap.to_string(),
+            dump: String::new(),
+        }
+    }
+
+    /// niubash#1129: GNU's pre-dispatch VEOF check (readline.c:677)
+    /// keeps Ctrl+D's EOF whatever the key is bound to. Restating the
+    /// emacs default `"\C-d": delete-char` (every `bind -p` dump does)
+    /// used to install a plain delete — Ctrl+D did nothing at an empty
+    /// prompt. Built for every keymap target, the slot carries `CtrlD`
+    /// (EOF on an empty line, delete-char otherwise), while the
+    /// registry still lists the script binding as written.
+    #[test]
+    fn issue1129_restated_delete_char_on_the_eof_key_keeps_eof() {
+        use crate::keymap_registry::{KeymapMode, KeymapSource};
+        use rubash::api::BindKindView as BindKind;
+        let delete_char = || BindKind::Function {
+            name: "delete-char".to_string(),
+        };
+        for (defaults, target, mode, keymap) in [
+            (
+                default_emacs_keybindings(),
+                NativeKeymapTarget::Emacs,
+                KeymapMode::Emacs,
+                "emacs-standard",
+            ),
+            (
+                default_vi_insert_keybindings(),
+                NativeKeymapTarget::ViInsert,
+                KeymapMode::ViInsert,
+                "vi-insert",
+            ),
+            (
+                default_vi_normal_keybindings(),
+                NativeKeymapTarget::ViNormal,
+                KeymapMode::ViNormal,
+                "vi-command",
+            ),
+        ] {
+            let engine = vec![issue1129_ctrl_d_entry(keymap, delete_char())];
+            let (built, entries, dropped) = build_keymap_for_target(
+                defaults,
+                target,
+                mode,
+                &NativeWidgetConfig::default(),
+                &[],
+                &[],
+                &engine,
+                CompletionInteraction::Insert,
+            );
+            assert!(dropped.is_empty(), "{keymap}: {dropped:?}");
+            assert_eq!(
+                built.find_binding(KeyModifiers::CONTROL, KeyCode::Char('d')),
+                Some(ReedlineEvent::CtrlD),
+                "{keymap}: the EOF key keeps GNU's VEOF contract"
+            );
+            let row = entries
+                .iter()
+                .find(|entry| entry.key_display == "\"\\C-d\"")
+                .unwrap_or_else(|| panic!("{keymap}: registry row for the EOF key"));
+            assert_eq!(row.source, KeymapSource::Script, "{keymap}");
+        }
+    }
+
+    /// niubash#1129: the rule is the EOF key's alone — `delete-char` on
+    /// any other key stays a plain delete (GNU's `rl_delete` dings at an
+    /// empty line there), and the unrebound default stays `CtrlD`.
+    #[test]
+    fn issue1129_veof_rule_leaves_other_keys_and_the_default_alone() {
+        use rubash::api::{BindEntryView as BindEntry, BindKindView as BindKind};
+        let engine = vec![BindEntry {
+            keyseq: r"\C-o".to_string(),
+            bytes: decode_keyseq_bytes(r"\C-o").unwrap_or_default(),
+            kind: BindKind::Function {
+                name: "delete-char".to_string(),
+            },
+            keymap: "emacs-standard".to_string(),
+            dump: String::new(),
+        }];
+        let (built, _, dropped) = build_keymap_for_target(
+            default_emacs_keybindings(),
+            NativeKeymapTarget::Emacs,
+            crate::keymap_registry::KeymapMode::Emacs,
+            &NativeWidgetConfig::default(),
+            &[],
+            &[],
+            &engine,
+            CompletionInteraction::Insert,
+        );
+        assert!(dropped.is_empty(), "{dropped:?}");
+        assert_eq!(
+            built.find_binding(KeyModifiers::CONTROL, KeyCode::Char('o')),
+            Some(edit_event(EditCommand::Delete))
+        );
+        assert_eq!(
+            built.find_binding(KeyModifiers::CONTROL, KeyCode::Char('d')),
+            Some(ReedlineEvent::CtrlD)
+        );
+        // The pure rule: CtrlD itself and editor-native events other
+        // than delete-char keep their binding.
+        assert_eq!(veof_key_event(ReedlineEvent::CtrlD), None);
+        assert_eq!(
+            veof_key_event(edit_event(EditCommand::KillLine)),
+            None,
+            "editor-native bindings other than delete-char are not rewritten"
+        );
+        assert_eq!(
+            veof_key_event(edit_event(EditCommand::Delete)),
+            Some(ReedlineEvent::CtrlD)
+        );
+    }
+
+    /// niubash#1129: a host-routed binding of the EOF key (`bind -x`, a
+    /// host readline command, a plugin ABI binding) is wrapped once in
+    /// the VEOF prefix; the REPL resolves it against the live line.
+    #[test]
+    fn issue1129_host_routed_eof_key_binding_is_wrapped_and_resolved() {
+        use rubash::api::BindKindView as BindKind;
+        let engine = vec![issue1129_ctrl_d_entry(
+            "emacs-standard",
+            BindKind::Execute {
+                command: "echo widget".to_string(),
+            },
+        )];
+        let (built, _, dropped) = build_keymap_for_target(
+            default_emacs_keybindings(),
+            NativeKeymapTarget::Emacs,
+            crate::keymap_registry::KeymapMode::Emacs,
+            &NativeWidgetConfig::default(),
+            &[],
+            &[],
+            &engine,
+            CompletionInteraction::Insert,
+        );
+        assert!(dropped.is_empty(), "{dropped:?}");
+        let inner = format!("{BINDX_HOST_COMMAND_PREFIX}0");
+        let wrapped = format!("{VEOF_HOST_COMMAND_PREFIX}{inner}");
+        assert_eq!(
+            built.find_binding(KeyModifiers::CONTROL, KeyCode::Char('d')),
+            Some(ReedlineEvent::ExecuteHostCommand(wrapped.clone()))
+        );
+        // Wrapping is idempotent: an already-wrapped slot is left alone.
+        assert_eq!(
+            veof_key_event(ReedlineEvent::ExecuteHostCommand(wrapped.clone())),
+            None
+        );
+        // delete-char-or-list (a host readline command) takes the same route.
+        let listing = format!("{READLINE_HOST_COMMAND_PREFIX}delete-char-or-list");
+        assert_eq!(
+            veof_key_event(ReedlineEvent::ExecuteHostCommand(listing.clone())),
+            Some(ReedlineEvent::ExecuteHostCommand(format!(
+                "{VEOF_HOST_COMMAND_PREFIX}{listing}"
+            )))
+        );
+
+        // Empty line: GNU's EOF. Non-empty: the bound command itself.
+        assert_eq!(
+            resolve_veof_signal(Signal::HostCommand(wrapped.clone()), true),
+            Signal::CtrlD
+        );
+        assert_eq!(
+            resolve_veof_signal(Signal::HostCommand(wrapped), false),
+            Signal::HostCommand(inner.clone())
+        );
+        // Unwrapped payloads and every other signal pass through.
+        assert_eq!(
+            resolve_veof_signal(Signal::HostCommand(inner.clone()), true),
+            Signal::HostCommand(inner)
+        );
+        for signal in [
+            Signal::CtrlD,
+            Signal::CtrlC,
+            Signal::Success(String::new()),
+            Signal::ExternalBreak(String::new()),
+        ] {
+            assert_eq!(resolve_veof_signal(signal.clone(), true), signal);
+        }
+    }
+
+    /// niubash#1129: the `--noediting` reader's canonical VEOF rule for
+    /// a cooked console line — Ctrl+D at the start of the line is EOF,
+    /// after text it is a flush (the unit vanishes from the line).
+    #[test]
+    fn issue1129_cooked_console_veof_follows_the_canonical_discipline() {
+        assert_eq!(cooked_console_veof("\u{4}\r\n"), None);
+        assert_eq!(cooked_console_veof("\u{4}"), None);
+        assert_eq!(cooked_console_veof("\u{4}echo late\r\n"), None);
+        assert_eq!(
+            cooked_console_veof("ab\u{4}cd\r\n").as_deref(),
+            Some("abcd\r\n")
+        );
+        assert_eq!(
+            cooked_console_veof("  \u{4}\r\n").as_deref(),
+            Some("  \r\n")
+        );
+        assert_eq!(
+            cooked_console_veof("echo ok\r\n").as_deref(),
+            Some("echo ok\r\n")
         );
     }
 }
