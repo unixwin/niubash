@@ -32,6 +32,7 @@
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn niu_binary() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_niu"))
@@ -39,16 +40,29 @@ fn niu_binary() -> PathBuf {
 
 /// Runs a script body through the built niu binary and returns trimmed
 /// stdout, mirroring the oracle probe style (script file, LF endings).
+///
+/// Every call writes its own probe file. These tests run concurrently —
+/// as threads under `cargo test`, as separate processes under nextest —
+/// and a single shared `probe.sh` let one test execute another's body
+/// (the nightly nextest sweep caught
+/// `trace_attribute_function_fires_return_trap_on_return` printing a
+/// neighbour's output, niubash#955).
 fn run_script(body: &str) -> String {
+    static PROBES: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join("niubash-issue204");
     std::fs::create_dir_all(&dir).unwrap();
-    let script = dir.join("probe.sh");
+    let script = dir.join(format!(
+        "probe-{}-{}.sh",
+        std::process::id(),
+        PROBES.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::write(&script, format!("{body}\n")).unwrap();
     let output = Command::new(niu_binary())
         .arg(&script)
         .stdin(Stdio::null())
         .output()
         .expect("spawn niu");
+    let _ = std::fs::remove_file(&script);
     assert!(
         output.status.success(),
         "niu failed: {}",
