@@ -122,7 +122,8 @@ impl InMemoryAssociationStore {
     }
 
     pub fn set_user_choice(&mut self, ext: &str, prog_id: &str) {
-        self.user_choices.insert(ext.to_string(), prog_id.to_string());
+        self.user_choices
+            .insert(ext.to_string(), prog_id.to_string());
     }
 }
 
@@ -148,10 +149,8 @@ impl AssociationStore for InMemoryAssociationStore {
     }
 
     fn write_string(&mut self, subkey: &str, name: &str, value: &str) -> anyhow::Result<()> {
-        self.strings.insert(
-            (subkey.to_string(), name.to_string()),
-            value.to_string(),
-        );
+        self.strings
+            .insert((subkey.to_string(), name.to_string()), value.to_string());
         Ok(())
     }
 
@@ -541,9 +540,8 @@ mod win_reg {
             anyhow::bail!("RegCreateKeyExW({full_subkey}) failed with code {created}");
         }
         let name_wide = to_wide(value_name);
-        let status = unsafe {
-            RegSetValueExW(key, name_wide.as_ptr(), 0, REG_NONE, std::ptr::null(), 0)
-        };
+        let status =
+            unsafe { RegSetValueExW(key, name_wide.as_ptr(), 0, REG_NONE, std::ptr::null(), 0) };
         unsafe {
             RegCloseKey(key);
         }
@@ -553,10 +551,7 @@ mod win_reg {
         Ok(())
     }
 
-    pub(super) fn delete_value(
-        full_subkey: &str,
-        value_name: Option<&str>,
-    ) -> anyhow::Result<()> {
+    pub(super) fn delete_value(full_subkey: &str, value_name: Option<&str>) -> anyhow::Result<()> {
         let mut key: HKEY = std::ptr::null_mut();
         let opened = unsafe {
             RegOpenKeyExW(
@@ -779,10 +774,7 @@ mod tests {
 
         let summary = register_in_store(&mut store, exe, true).unwrap();
         assert!(summary.sh_default_set);
-        assert_eq!(
-            store.read_default(".sh"),
-            Some(NIUBASH_PROG_ID.to_string())
-        );
+        assert_eq!(store.read_default(".sh"), Some(NIUBASH_PROG_ID.to_string()));
         assert_eq!(store.read_default(".bash"), None);
 
         // When another handler already owns the .sh default, --set-default
@@ -863,10 +855,7 @@ mod tests {
         register_in_store(&mut store, exe, true).unwrap();
         let status = status_in_store(&store, exe);
         assert!(status.this_install_registered);
-        assert_eq!(
-            status.sh_class_default,
-            Some(NIUBASH_PROG_ID.to_string())
-        );
+        assert_eq!(status.sh_class_default, Some(NIUBASH_PROG_ID.to_string()));
 
         let removed = remove_in_store(&mut store, exe).unwrap();
         assert!(matches!(removed, AssociationRemoveOutcome::Removed { .. }));
