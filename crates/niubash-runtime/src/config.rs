@@ -726,11 +726,14 @@ pub fn inputrc_variables() -> Vec<(String, String)> {
         return Vec::new();
     };
     let term = std::env::var("TERM").ok();
-    let env = rubash::builtins::bind::InputrcEnv {
+    // The engine's offline inputrc reader, through the engine seam
+    // (niubash#1121): the contract publishes the bind view, not the
+    // reader.
+    let env = crate::engine_seam::bind::InputrcEnv {
         term: term.as_deref(),
         editing_mode: None,
     };
-    rubash::builtins::bind::parse_inputrc_with_env(
+    crate::engine_seam::bind::parse_inputrc_with_env(
         &text,
         &path.display().to_string(),
         &env,
