@@ -337,7 +337,11 @@ mod platform {
                     show_window: 0,
                 };
                 let mut result = 0i32;
-                func(&options, &mut result) >= 0 && GetConsoleCP() != 0
+                let attached = func(&options, &mut result) >= 0 && GetConsoleCP() != 0;
+                if attached {
+                    let _ = windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
+                }
+                attached
             })
         }
     }
@@ -356,6 +360,7 @@ mod platform {
                 let invalid_handle_limit = std::time::Duration::from_millis(500);
                 loop {
                     if AttachConsole(child_pid) != 0 {
+                        let _ = windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
                         return true;
                     }
                     let err = GetLastError();
