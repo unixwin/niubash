@@ -326,6 +326,20 @@ fn launch_refresh(worktree: PathBuf, fingerprint: RepoFingerprint, cycles: u64) 
                     name
                 }
             });
+            // The refresh proper ends at the store below: in test
+            // builds the live-refresh gauge stops counting here, so
+            // the niubash#643 no-leak pin measures recompute threads
+            // exactly as it did before the landing publication
+            // existed. The gauge guard is dropped BEFORE the store
+            // and notify, so wait_for_segment_cache_idle returning
+            // implies the gauge is already back at zero - dropping
+            // after the notify let the waiter read the gauge before
+            // this thread's drop ran (a contention-only flake on
+            // loaded runners). The publication below is host-channel
+            // work on this same thread and exits with it; nothing is
+            // parked.
+            #[cfg(test)]
+            drop(_live);
             let landed = {
                 let mut cache = segment_cache_lock();
                 let mut landed = None;
@@ -339,14 +353,6 @@ fn launch_refresh(worktree: PathBuf, fingerprint: RepoFingerprint, cycles: u64) 
                 SEGMENT_CACHE.1.notify_all();
                 landed
             };
-            // The refresh proper ends at the store above: in test
-            // builds the live-refresh gauge stops counting here, so
-            // the niubash#643 no-leak pin measures recompute threads
-            // exactly as it did before the landing publication
-            // existed. The publication below is host-channel work on
-            // this same thread and exits with it; nothing is parked.
-            #[cfg(test)]
-            drop(_live);
             // niubash#787: a landing is published to the registered
             // observers (the interactive host's idle-repaint channel)
             // after the value is stored and the cache lock released:
