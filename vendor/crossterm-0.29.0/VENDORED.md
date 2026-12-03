@@ -33,6 +33,33 @@ A registry dependency gets its lints capped by cargo, but a
 niubash workspace builds with `-D warnings`, so this upstream lint
 broke the build. Pure syntax change; no behavior difference.
 
+### Delta 3 — `src/event/sys/windows/parse.rs` (niubash#1129 fix)
+
+In `parse_key_event_record`, the `u_char` C0 arm (`0x00..=0x1f`) no
+longer sends every record through `get_char_for_key`
+(`ToUnicodeEx` under the foreground window's keyboard layout):
+
+- A Ctrl+letter chord whose control unit matches its letter virtual
+  key (`VK 'A'..'Z'`, unit `vk - 0x40` — the pair the console host
+  itself derives) decodes by that key identity (`control_chord_letter`):
+  Ctrl+D is `Char('d') + CONTROL` under every layout, not Ctrl+'в' under
+  a Cyrillic one. Case still follows Shift/CapsLock; on Latin layouts
+  the result is identical to upstream's.
+- A record with NO virtual key (`wVirtualKeyCode == 0` — the console
+  host's `ENABLE_VIRTUAL_TERMINAL_INPUT` re-encoding, and plain
+  `WriteConsoleInputW` injectors) decodes its unit with the byte table
+  the Unix parser applies to terminal bytes (`vk_less_byte_key`):
+  ESC/CR/TAB as their keys, `0x01..=0x1A` as Ctrl+letter, `0x1C..=0x1F`
+  as Ctrl+`4`..`7`. Upstream dropped these records, so once a child
+  left the console in VT input mode Ctrl+D (and every control chord)
+  vanished at the prompt — and under ConPTY, which re-encodes Enter
+  too, a typed line was displayed but never submitted. A
+  virtual-key-less NUL keeps the drop.
+- A virtual-key-less DEL (`0x7F`, the VT encoding of Backspace) decodes
+  as Backspace instead of inserting a literal DEL character.
+
+Records carrying any other virtual key take upstream's path unchanged.
+
 Remove this directory and the `[patch.crates-io]` entry in the
-niubash root Cargo.toml once upstream crossterm ships an equivalent
-fix for delta 1.
+niubash root Cargo.toml once upstream crossterm ships equivalent
+fixes for deltas 1 and 3.
