@@ -109,8 +109,9 @@ Explorer instead and `$SHELL` is empty, so the same agent falls through to
 | 4 | Bare name, a table, or PowerShell by default | `PATH`, `ComSpec`, `PATHEXT` | partly |
 
 Mechanism 3's hardcoded `C:\Program Files\Git` candidates are **deliberately
-not claimed** by the niubash installer (the niubash#398 ruling: a per-user
-install never writes an admin-walled foreign directory — see
+not claimed** by the niubash installer (the niubash#398 ruling: the installer
+never writes an admin-walled foreign directory — not even the elevated
+all-users install of niubash#1144 — see
 [the installer contract](installer.md#the-git-bash-slot-is-never-claimed)).
 What hits niu today is the probe's second arm — the `bash.exe` derived from
 the `git` found on `PATH` — plus explicit settings (mechanism 2). But the
@@ -259,6 +260,8 @@ Interpreting the result:
   `C:\Program Files\Niubash\niu.exe`, `C:\Program Files (x86)\Niubash\niu.exe`,
   `%LOCALAPPDATA%\Programs\Niubash\niu.exe` and a `niu` lookup on `PATH`; the
   exec policy also whitelists `niu.exe -C`, `-c`, `-lc`, `--repl-command`.
+  The first and third candidates are the default directories of the
+  installer's all-users and per-user modes (niubash#1144).
   Zero configuration: install the fork and niubash and it is selected. This
   is the shape the other agents need.
 - **Source:** `codex-rs/shell-command/src/shell_detect.rs`, read locally.

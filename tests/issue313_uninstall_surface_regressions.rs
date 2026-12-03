@@ -7,7 +7,9 @@
 //! directory alive. The fix sweeps the known retired shapes through
 //! [InstallDelete] (before extraction, on upgrade) and
 //! [UninstallDelete] (after the uninstall log replay), and removes
-//! both install dirs from the user PATH in the post-uninstall step.
+//! both install dirs from the user PATH in the post-uninstall step
+//! (since niubash#1144 also from the system PATH when the uninstaller
+//! is elevated — the routine is scope-aware).
 //! These static guards pin that surface in installer/niubash.iss so
 //! a future edit cannot silently drop a sweep.
 
@@ -68,23 +70,36 @@ fn uninstall_delete_sweeps_retired_shapes() {
     }
 }
 
+/// The `[Code]` routine starting at `header`, through its closing
+/// column-0 `end;` (nested blocks close indented).
+fn routine<'a>(text: &'a str, header: &str) -> &'a str {
+    let start = text
+        .find(header)
+        .unwrap_or_else(|| panic!("`{header}` missing from niubash.iss"));
+    let body = &text[start..];
+    match body.find("\nend;") {
+        Some(end) => &body[..end + "\nend;".len()],
+        None => body,
+    }
+}
+
 #[test]
 fn post_uninstall_removes_app_dirs_from_user_path() {
     let text = iss();
+    // niubash#1144 made the sweep scope-aware: one routine serves the user
+    // PATH (MachineScope = False) and the system PATH (True).
+    let sweep = routine(&text, "procedure RemoveInstallDirsFromPath(");
     assert!(
-        text.contains("procedure RemoveAppDirFromUserPath"),
-        "the PATH cleanup procedure must exist"
+        sweep.contains("'\\winuxcmd\\bin'"),
+        "the winuxcmd bin dir must be part of the PATH sweep:\n{sweep}"
     );
+    let handler = routine(&text, "procedure CurUninstallStepChanged(");
+    let post_uninstall = handler
+        .find("usPostUninstall")
+        .map(|at| &handler[at..])
+        .expect("the cleanup must be wired to the post-uninstall step");
     assert!(
-        text.contains("RemoveAppDirFromUserPath();"),
-        "the PATH cleanup must actually be called"
-    );
-    assert!(
-        text.contains("usPostUninstall"),
-        "the cleanup must be wired to the post-uninstall step"
-    );
-    assert!(
-        text.contains("WinuxCmdBinDir"),
-        "the winuxcmd bin dir must be part of the PATH sweep"
+        post_uninstall.contains("RemoveInstallDirsFromPath(False);"),
+        "the user PATH cleanup must actually be called after uninstall:\n{handler}"
     );
 }

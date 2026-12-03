@@ -353,6 +353,21 @@ pub fn run_doctor(skill_files: &[crate::skill::SkillFile]) -> anyhow::Result<()>
         _ => {}
     }
 
+    // ── Advisory: install scope (niubash#1144) ────────────────────────────
+    // Per-user is the installer's default; an all-users tree is
+    // administrator-owned, so self-update asks for administrator approval
+    // and changes inside the tree need an elevated shell. Naming the scope
+    // makes that prompt (or an access-denied change) expected rather than a
+    // surprise. The scope comes from the installer's own registration, not
+    // from where the tree happens to sit. Windows-only layer (#194).
+    if platform.checks_windows_command_layer() {
+        if let Ok(exe) = std::env::current_exe() {
+            let root = crate::shell_links::find_installation_root(&exe);
+            let scope = crate::install_scope::InstallScope::of(&root);
+            writeln!(out, "  {info}{}", install_scope_row(scope, &root))?;
+        }
+    }
+
     // ── Advisory rows ───────────────────────────────────────────────────────
     if crate::fonts::nerd_font_installed() {
         writeln!(
@@ -750,6 +765,27 @@ pub fn run_doctor(skill_files: &[crate::skill::SkillFile]) -> anyhow::Result<()>
 
 fn display(path: &std::path::Path) -> String {
     path.to_string_lossy().replace('\\', "/")
+}
+
+/// The `niu doctor` install-scope row (niubash#1144). Shared with the tests
+/// so the wording each scope prints stays pinned.
+fn install_scope_row(scope: crate::install_scope::InstallScope, root: &Path) -> String {
+    use crate::install_scope::InstallScope;
+    match scope {
+        InstallScope::AllUsers => format!(
+            " install scope       all users — {}; self-update asks for administrator \
+             approval, and changes inside this tree need an elevated shell",
+            display(root)
+        ),
+        InstallScope::CurrentUser => {
+            format!(" install scope       current user — {}", display(root))
+        }
+        InstallScope::Unregistered => format!(
+            " install scope       not installer-registered — {} (portable archive, Scoop, \
+             Microsoft Store, or a development build)",
+            display(root)
+        ),
+    }
 }
 
 /// One `niu doctor` advisory row for a bundled-shim shape violation
@@ -1508,6 +1544,37 @@ mod tests {
         let row = bundled_tools_row(&[], Platform::Windows);
         assert!(row.contains("none"), "{row}");
         assert!(!row.contains("shipped"), "{row}");
+    }
+
+    /// niubash#1144: each scope names itself, and only the all-users row
+    /// warns that updating the tree needs administrator approval.
+    #[test]
+    fn install_scope_rows_name_the_scope_and_its_update_rights() {
+        use crate::install_scope::InstallScope;
+        let all = install_scope_row(
+            InstallScope::AllUsers,
+            Path::new(r"C:\Program Files\Niubash"),
+        );
+        assert!(all.contains("all users"), "{all}");
+        assert!(all.contains("C:/Program Files/Niubash"), "{all}");
+        assert!(all.contains("administrator approval"), "{all}");
+        assert!(all.contains("elevated shell"), "{all}");
+
+        let user = install_scope_row(
+            InstallScope::CurrentUser,
+            Path::new(r"C:\Users\me\AppData\Local\Programs\Niubash"),
+        );
+        assert!(user.contains("current user"), "{user}");
+        assert!(!user.contains("administrator"), "{user}");
+
+        let loose = install_scope_row(InstallScope::Unregistered, Path::new(r"D:\tools\niubash"));
+        assert!(loose.contains("not installer-registered"), "{loose}");
+        assert!(loose.contains("D:/tools/niubash"), "{loose}");
+
+        // Every row keeps the doctor's label column.
+        for row in [&all, &user, &loose] {
+            assert!(row.starts_with(" install scope       "), "{row}");
+        }
     }
 
     // ── niubash#194: platform gating of the Windows command layer ──────────
