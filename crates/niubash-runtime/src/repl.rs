@@ -383,10 +383,26 @@ fn classify_self_update_exit(code: Option<i32>) -> SelfUpdateHandoff {
 /// that itself exited).
 #[cfg(unix)]
 fn end_repl_session_on_hangup(shell: &mut Shell, status: i32) -> ! {
+    let die_by_hup = shell.hangup_death_pending();
     shell.refresh_history_settings();
     shell.flush_session_history();
     let code = shell.finish_session_on_hangup(status);
     flush_repl_output();
+    if die_by_hup {
+        // rubash#4211 leaves process-level signal death to the host when
+        // process_replacement_enabled() is off (niu embeds Session without
+        // arming engine process replacement). Restore SIG_DFL, unblock
+        // SIGHUP, and re-raise so the wait status reports death BY SIGHUP
+        // (GNU sig.c:649-667 kill_shell).
+        unsafe {
+            libc::signal(libc::SIGHUP, libc::SIG_DFL);
+            let mut set: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut set);
+            libc::sigaddset(&mut set, libc::SIGHUP);
+            libc::sigprocmask(libc::SIG_UNBLOCK, &set, std::ptr::null_mut());
+            libc::raise(libc::SIGHUP);
+        }
+    }
     std::process::exit(code);
 }
 
