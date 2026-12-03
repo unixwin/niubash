@@ -34,7 +34,9 @@ use crate::config::{
     MenuConfig, NativeWidgetBinding, NativeWidgetConfig, SyntaxHighlightConfig,
 };
 use crate::path_utils::{shell_home_dir, shell_path_to_host_path, split_shell_path_list};
-use crate::prompt::{BashPrompt, NiubashPrompt, PromptBackend};
+use crate::prompt::{
+    strip_readline_ignore_markers, BashPrompt, FloorDecoration, NiubashPrompt, PromptBackend,
+};
 use crate::prompt_segments::{
     SegmentId, SegmentPreset, SegmentPrompt, SegmentPromptAdapter, SegmentPromptConfig,
 };
@@ -57,6 +59,26 @@ const BASH_ENV_VAR: &str = "BASH_ENV";
 /// the GNU 5.3.20 oracle: an interactive shell started with PS1 unset
 /// reports `PS1=[\s-\v\$ ]` (and renders `bash-5.3$ ` / `bash-5.3# `).
 const GNU_DEFAULT_PS1: &str = "\\s-\\v\\$ ";
+
+/// Split a PS1 value around the seeded GNU default (niubash#1125):
+/// `Some((prefix, suffix))` when the value carries the skeleton exactly
+/// once — verbatim (`("", "")`), or with additive wrapper text around it,
+/// the shape a Python venv `activate` (`PS1="(env) ${PS1:-}"`) or VS Code
+/// shell integration (`PS1="\[<OSC 633;A>\]$PS1\[<OSC 633;B>\]"`) leaves
+/// behind. `None` when the skeleton is absent, when it appears twice
+/// (`PS1="$PS1$PS1"` composes, it does not wrap), or when the match is
+/// not a real escape run: an odd backslash run right before it makes the
+/// skeleton's leading backslash the second half of an escaped `\\`.
+fn split_seeded_ps1(value: &str) -> Option<(&str, &str)> {
+    let start = value.find(GNU_DEFAULT_PS1)?;
+    let (prefix, rest) = value.split_at(start);
+    let suffix = &rest[GNU_DEFAULT_PS1.len()..];
+    let backslashes_before = prefix.bytes().rev().take_while(|b| *b == b'\\').count();
+    if backslashes_before % 2 == 1 || suffix.contains(GNU_DEFAULT_PS1) {
+        return None;
+    }
+    Some((prefix, suffix))
+}
 
 /// Editor outcome produced by a shell-function widget.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -236,6 +258,12 @@ pub struct Shell {
     /// the ordinary path; a user who deliberately assigns the default
     /// string verbatim keeps the floor (accepted, documented edge —
     /// the value alone cannot distinguish the two authors).
+    /// niubash#1125 widens the unclaimed shapes to the skeleton wrapped
+    /// by additive text (`split_seeded_ps1`): a venv/conda prefix or VS
+    /// Code's OSC 633 marks render around the floor instead of
+    /// displacing it. The same edge applies — a hand-written PS1 that
+    /// embeds the default verbatim (`PS1='[\t] \s-\v\$ '`) decorates the
+    /// floor rather than claiming the slot.
     ps1_seeded_default: bool,
     pub home_dir: PathBuf,
     pub shell_root: Option<PathBuf>,
@@ -3135,13 +3163,46 @@ impl Shell {
     fn prompt_slot_claimed(&self) -> bool {
         match self.session().variable_value("PS1") {
             Some(value) if !value.is_empty() => {
-                // niubash#672: the host-seeded GNU default is not a
-                // claim while the variable still holds the seeded
-                // value verbatim.
-                !(self.ps1_seeded_default && value == GNU_DEFAULT_PS1)
+                // niubash#672: the host-seeded GNU default is not a claim
+                // while the variable still carries the seeded skeleton —
+                // verbatim, or (niubash#1125) wrapped by additive text
+                // that left it intact (a venv `(env) ` prefix, VS Code's
+                // OSC 633 marks); the floor then renders inside the
+                // wrapper, see `floor_decoration`.
+                !(self.ps1_seeded_default && split_seeded_ps1(&value).is_some())
             }
             _ => false,
         }
+    }
+
+    /// The wrapper text around the seeded skeleton in the current PS1,
+    /// prompt-expanded for this pass (niubash#1125): `None` when PS1 is
+    /// the bare seed, unset/empty, or a claim. Each half is expanded
+    /// exactly once per call and the single production caller is the
+    /// pre-prompt sync, so a wrapper's `$(...)`/`$((...))` runs once per
+    /// prompt, as GNU's one decode of the whole PS1 per prompt does
+    /// (parse.y prompt_again). The readline ignore markers come off here:
+    /// the floor faces print the halves straight to the editor.
+    fn floor_decoration(&mut self) -> Option<FloorDecoration> {
+        if !self.ps1_seeded_default {
+            return None;
+        }
+        let value = self.session().variable_value("PS1")?;
+        let (prefix, suffix) = split_seeded_ps1(&value)?;
+        if prefix.is_empty() && suffix.is_empty() {
+            return None;
+        }
+        let mut expand = |text: &str| {
+            if text.is_empty() {
+                String::new()
+            } else {
+                strip_readline_ignore_markers(&self.session_mut().expand_prompt(text))
+            }
+        };
+        Some(FloorDecoration {
+            prefix: expand(prefix),
+            suffix: expand(suffix),
+        })
     }
 
     /// Execute `PROMPT_COMMAND` through the engine and report whether the
@@ -3237,7 +3298,15 @@ impl Shell {
                     }),
                 );
             }
-            self.prompt = PromptBackend::Bash(prompt);
+            // niubash#1125: the rebuilt face keeps the wrapper text this
+            // pass's `sync_bash_prompt_from_env` already expanded (a venv
+            // prefix, VS Code's OSC 633 marks) — carried over, never
+            // re-expanded here, so the wrapper's expansions run once per
+            // prompt.
+            let decoration = self.prompt.floor_decoration().cloned();
+            let mut rebuilt = PromptBackend::Bash(prompt);
+            rebuilt.set_floor_decoration(decoration);
+            self.prompt = rebuilt;
         }
         let mut prompt = self.prompt.clone();
         #[cfg(windows)]
@@ -3284,17 +3353,29 @@ impl Shell {
             let left = self.session_mut().expand_prompt(&ps1);
             let multiline = self.session_mut().expand_prompt(&ps2);
             self.prompt = PromptBackend::Bash(BashPrompt::new(left, multiline));
-        } else if !matches!(
-            self.prompt,
-            PromptBackend::Template(_) | PromptBackend::Segments(_)
-        ) {
-            // Claim released (PS1 unset/emptied — framework disabled, theme
-            // switched off, plain `unset PS1`): the product floor renders
-            // again. GNU renders an empty prompt in this case (parse.y:6150
-            // maps a missing PS1 to ""); niubash's contract is stronger —
-            // the native floor is the floor (§14.5), so releasing the slot
-            // restores it instead of freezing the last claimed face.
-            self.prompt = self.floor_prompt.clone();
+        } else {
+            if !matches!(
+                self.prompt,
+                PromptBackend::Template(_) | PromptBackend::Segments(_)
+            ) {
+                // Claim released (PS1 unset/emptied — framework disabled, theme
+                // switched off, plain `unset PS1`): the product floor renders
+                // again. GNU renders an empty prompt in this case (parse.y:6150
+                // maps a missing PS1 to ""); niubash's contract is stronger —
+                // the native floor is the floor (§14.5), so releasing the slot
+                // restores it instead of freezing the last claimed face.
+                self.prompt = self.floor_prompt.clone();
+            }
+            // niubash#1125: an additive wrapper around the seeded default
+            // (venv/conda prefix, VS Code's OSC 633 marks) renders around
+            // the floor. Expanded here — once per pre-prompt pass, after
+            // PROMPT_COMMAND, like a claimed PS1 above — and carried on
+            // `self.prompt`, which the no-editing reader renders directly
+            // and `prompt_for_display` hands out (its per-pass gitbash
+            // rebuild carries the decoration over). A cleared wrapper
+            // (`deactivate` restores the bare seed) clears it here too.
+            let decoration = self.floor_decoration();
+            self.prompt.set_floor_decoration(decoration);
         }
     }
 
@@ -10813,6 +10894,183 @@ complete -F _envtooldyn_hook envtooldyn
         assert!(shell.prompt_slot_claimed());
         shell.run_precmd_hooks();
         assert!(matches!(shell.prompt, PromptBackend::Bash(_)));
+    }
+
+    /// The left prompt the REPL's next editor read renders (one
+    /// `prompt_for_display` pass).
+    fn issue1125_display_left(shell: &mut Shell) -> String {
+        ruline::Prompt::render_prompt_left(&shell.prompt_for_display()).into_owned()
+    }
+
+    /// niubash#1125: only a PS1 that still carries the seeded skeleton
+    /// once, as a real escape run, splits into floor-decoration halves.
+    #[test]
+    fn issue1125_split_seeded_ps1_accepts_one_intact_skeleton() {
+        assert_eq!(split_seeded_ps1(GNU_DEFAULT_PS1), Some(("", "")));
+        assert_eq!(split_seeded_ps1(r"(src9) \s-\v\$ "), Some(("(src9) ", "")));
+        // VS Code's wrapper, with the literal ESC/BEL bytes its
+        // `$(__vsc_prompt_start)` substitution leaves in the value.
+        assert_eq!(
+            split_seeded_ps1("\\[\x1b]633;A\x07\\]\\s-\\v\\$ \\[\x1b]633;B\x07\\]"),
+            Some(("\\[\x1b]633;A\x07\\]", "\\[\x1b]633;B\x07\\]"))
+        );
+        // An odd backslash run before the match: `\\` then literal `s-...`.
+        assert_eq!(split_seeded_ps1(r"x\\s-\v\$ "), None);
+        // An even run is a literal backslash, then the real skeleton.
+        assert_eq!(split_seeded_ps1(r"x\\\s-\v\$ "), Some((r"x\\", "")));
+        // Two copies compose; they do not wrap.
+        assert_eq!(split_seeded_ps1(r"\s-\v\$ \s-\v\$ "), None);
+        // No skeleton: an ordinary claim, whatever its prefix looks like.
+        assert_eq!(split_seeded_ps1(r"(env) \u@\h:\w\$ "), None);
+        assert_eq!(split_seeded_ps1(""), None);
+    }
+
+    /// niubash#1125: an additive wrapper around the seeded default — a
+    /// Python venv `activate`, then VS Code shell integration's OSC 633
+    /// marks around that — keeps the slot unclaimed, and the floor renders
+    /// inside the wrapper on both surfaces: the editor's per-pass display
+    /// prompt and `self.prompt`, which the no-editing reader prints
+    /// directly. Restoring the bare seed (`deactivate`) drops the
+    /// decoration; a wrapper-shaped PS1 without the skeleton still claims.
+    #[test]
+    fn issue1125_venv_and_vscode_wrappers_decorate_floor_prompt() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let history_dir = tempfile::tempdir().unwrap();
+        let mut shell = test_shell(HookConfig::default());
+        shell.history_path = history_dir.path().join("history");
+        shell.session_mut().variables().unset("PS1");
+
+        shell.enter_interactive();
+        assert!(!shell.prompt_slot_claimed());
+        shell.run_precmd_hooks();
+        let bare = issue1125_display_left(&mut shell);
+
+        // 1. Python venv activation wraps the seeded PS1.
+        shell
+            .execute_interactive_line(r#"PS1="(src9) ${PS1:-}""#)
+            .unwrap();
+        assert!(
+            !shell.prompt_slot_claimed(),
+            "a venv prefix around the seeded default must keep the floor"
+        );
+        shell.run_precmd_hooks();
+        assert!(matches!(shell.prompt, PromptBackend::Template(_)));
+        let rendered = issue1125_display_left(&mut shell);
+        assert_eq!(rendered, format!("(src9) {bare}"));
+        let direct = ruline::Prompt::render_prompt_left(&shell.prompt).into_owned();
+        assert_eq!(direct, rendered, "the no-editing reader's surface");
+
+        // 2. VS Code shell integration wraps the prefixed PS1 in OSC 633 A/B.
+        shell
+            .execute_interactive_line(r#"PS1='\[\e]633;A\a\]'"$PS1"'\[\e]633;B\a\]'"#)
+            .unwrap();
+        assert!(
+            !shell.prompt_slot_claimed(),
+            "OSC 633 marks around the venv-wrapped default must keep the floor"
+        );
+        shell.run_precmd_hooks();
+        let rendered = issue1125_display_left(&mut shell);
+        assert_eq!(
+            rendered,
+            format!("\x1b]633;A\x07(src9) {bare}\x1b]633;B\x07"),
+            "the marks wrap the floor, readline ignore markers stripped"
+        );
+
+        // 3. `deactivate` restores the bare seed: the decoration is gone.
+        shell.session_mut().variables().set("PS1", GNU_DEFAULT_PS1);
+        assert!(!shell.prompt_slot_claimed());
+        shell.run_precmd_hooks();
+        assert_eq!(issue1125_display_left(&mut shell), bare);
+        let direct = ruline::Prompt::render_prompt_left(&shell.prompt).into_owned();
+        assert_eq!(direct, bare);
+
+        // 4. A prefix on a PS1 that dropped the skeleton is a claim.
+        shell.session_mut().variables().set("PS1", "(src9) mine> ");
+        assert!(shell.prompt_slot_claimed());
+        shell.run_precmd_hooks();
+        assert!(matches!(shell.prompt, PromptBackend::Bash(_)));
+        assert_eq!(issue1125_display_left(&mut shell), "(src9) mine> ");
+    }
+
+    /// niubash#1125: the wrapper text is expanded once per prompt pass,
+    /// as GNU decodes the whole PS1 once per prompt — a wrapper's
+    /// `$((...))`/`$(...)` side effects must not run again when the REPL
+    /// takes the pass's display prompt.
+    #[test]
+    fn issue1125_floor_decoration_expands_once_per_prompt_pass() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let history_dir = tempfile::tempdir().unwrap();
+        let mut shell = test_shell(HookConfig::default());
+        shell.history_path = history_dir.path().join("history");
+        shell.session_mut().variables().unset("PS1");
+        shell.enter_interactive();
+
+        shell
+            .execute_interactive_line(r#"n=0; PS1='[$((n+=1))] '"$PS1""#)
+            .unwrap();
+        assert!(!shell.prompt_slot_claimed());
+        for pass in 1..=2 {
+            shell.run_precmd_hooks();
+            let rendered = issue1125_display_left(&mut shell);
+            assert!(
+                rendered.starts_with(&format!("[{pass}] ")),
+                "pass {pass}: {rendered:?}"
+            );
+            assert_eq!(
+                shell.session().variable_value("n"),
+                Some(pass.to_string()),
+                "pass {pass}: the wrapper must expand exactly once"
+            );
+        }
+    }
+
+    /// niubash#1125 on the Windows factory face: `prompt_for_display`
+    /// rebuilds the gitbash floor every pass, and the rebuild must carry
+    /// the decoration the pass's pre-prompt sync expanded.
+    #[cfg(windows)]
+    #[test]
+    fn issue1125_gitbash_rebuild_carries_the_floor_decoration() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // Outside any worktree: the factory face renders without a branch
+        // segment and starts no background segment refresh. The guard is
+        // declared after the directory so the cwd is restored before the
+        // directory is removed.
+        let work = tempfile::tempdir().unwrap();
+        let _cwd_guard = CwdGuard::capture();
+        std::env::set_current_dir(work.path()).unwrap();
+        let mut shell = test_shell(HookConfig::default());
+        shell.history_path = work.path().join("history");
+        let factory = PromptBackend::Bash(BashPrompt::new(String::new(), String::new()));
+        shell.floor_prompt = factory.clone();
+        shell.prompt = factory;
+        shell.gitbash_prompt_active = true;
+        shell.session_mut().variables().unset("PS1");
+        shell.enter_interactive();
+        shell.run_precmd_hooks();
+        let bare = issue1125_display_left(&mut shell);
+        assert!(
+            bare.ends_with("$ ") && !bare.starts_with("(src9)"),
+            "the undecorated factory face renders: {bare:?}"
+        );
+
+        shell
+            .execute_interactive_line(r#"PS1="(src9) ${PS1:-}""#)
+            .unwrap();
+        shell.run_precmd_hooks();
+        let display = shell.prompt_for_display();
+        assert!(matches!(display, PromptBackend::Bash(_)));
+        let rendered = ruline::Prompt::render_prompt_left(&display).into_owned();
+        assert!(
+            rendered.starts_with("(src9) ") && rendered.ends_with("$ "),
+            "the rebuilt factory face renders inside the wrapper: {rendered:?}"
+        );
+
+        shell.session_mut().variables().set("PS1", GNU_DEFAULT_PS1);
+        shell.run_precmd_hooks();
+        let rendered = issue1125_display_left(&mut shell);
+        assert!(!rendered.starts_with("(src9)"), "{rendered:?}");
     }
 
     /// Defaults-as-floor (design §14.5): a PS1 written *after* interactive
