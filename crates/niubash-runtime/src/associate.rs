@@ -203,10 +203,25 @@ pub fn normalize_install_root(path: &str) -> String {
     trimmed.replace('/', "\\")
 }
 
+/// Whether two install-root spellings name the same installation: equal
+/// after normalization, or — when both exist on disk — the same physical
+/// directory. The second arm is Scoop's shape: `niu associate` run through
+/// the shim records `apps\niubash\current` (a junction), while the
+/// manifest's `pre_uninstall` hook runs `niu.exe` from the version
+/// directory the junction points at.
 pub fn same_install_root(left: &str, right: &str) -> bool {
     let l = normalize_install_root(left);
     let r = normalize_install_root(right);
-    !l.is_empty() && l.eq_ignore_ascii_case(&r)
+    if l.is_empty() || r.is_empty() {
+        return false;
+    }
+    if l.eq_ignore_ascii_case(&r) {
+        return true;
+    }
+    match (std::fs::canonicalize(&l), std::fs::canonicalize(&r)) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => false,
+    }
 }
 
 pub fn install_root_for_exe(exe_path: &Path) -> PathBuf {
@@ -697,11 +712,34 @@ impl AssociationStore for HkcuAssociationStore {
     }
 }
 
+/// Tell the shell its file-association cache is stale. Microsoft's
+/// association guidance requires `SHChangeNotify(SHCNE_ASSOCCHANGED)`
+/// after any association write; without it Explorer can keep serving the
+/// previous Open-with list and `.sh` default until it restarts. (Inno only
+/// does this itself for `ChangesAssociations=yes` [Registry] writes; the
+/// installer routes through this CLI instead.)
+#[cfg(windows)]
+fn notify_association_change() {
+    use windows_sys::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
+    // SAFETY: SHCNE_ASSOCCHANGED takes no items; both item pointers are
+    // documented to be NULL for this event.
+    unsafe {
+        SHChangeNotify(
+            SHCNE_ASSOCCHANGED as i32,
+            SHCNF_IDLIST,
+            std::ptr::null(),
+            std::ptr::null(),
+        );
+    }
+}
+
 #[cfg(windows)]
 pub fn register_current_exe(set_default: bool) -> anyhow::Result<AssociationRegisterSummary> {
     let exe = std::env::current_exe()?;
     let mut store = HkcuAssociationStore::user_classes();
-    register_in_store(&mut store, &exe, set_default)
+    let summary = register_in_store(&mut store, &exe, set_default)?;
+    notify_association_change();
+    Ok(summary)
 }
 
 #[cfg(not(windows))]
@@ -713,7 +751,11 @@ pub fn register_current_exe(_set_default: bool) -> anyhow::Result<AssociationReg
 pub fn remove_current_exe() -> anyhow::Result<AssociationRemoveOutcome> {
     let exe = std::env::current_exe()?;
     let mut store = HkcuAssociationStore::user_classes();
-    remove_in_store(&mut store, &exe)
+    let outcome = remove_in_store(&mut store, &exe)?;
+    if matches!(outcome, AssociationRemoveOutcome::Removed { .. }) {
+        notify_association_change();
+    }
+    Ok(outcome)
 }
 
 #[cfg(not(windows))]
@@ -838,11 +880,42 @@ mod tests {
         assert!(rendered.contains("this install registered  : yes"));
     }
 
+    /// The Scoop shape: the shim registers the `current` junction while the
+    /// uninstall hook runs from the version directory behind it. Two
+    /// spellings of one existing directory are the same install; distinct
+    /// directories (or paths that do not exist) are not.
+    #[cfg(windows)]
+    #[test]
+    fn same_install_root_matches_spellings_of_one_directory() {
+        let base = tempfile::tempdir().unwrap();
+        let version_dir = base.path().join("1.5.3");
+        std::fs::create_dir_all(version_dir.join("sub")).unwrap();
+        let other_dir = base.path().join("other");
+        std::fs::create_dir_all(&other_dir).unwrap();
+        let version = version_dir.to_string_lossy().into_owned();
+        let detour = version_dir.join("sub").join("..");
+        let detour = detour.to_string_lossy().into_owned();
+
+        assert!(same_install_root(&version, &format!("{version}\\")));
+        assert!(same_install_root(&version, &version.to_uppercase()));
+        assert!(same_install_root(&version, &detour));
+        assert!(!same_install_root(&version, &other_dir.to_string_lossy()));
+        assert!(!same_install_root(
+            &version,
+            r"C:\definitely\missing\niubash"
+        ));
+        assert!(!same_install_root(&version, ""));
+        assert!(!same_install_root("", ""));
+    }
+
     #[cfg(windows)]
     #[test]
     fn hkcu_store_roundtrips_under_isolated_test_prefix() {
+        // Rooted under HKCU\Software, not Software\Classes: a run that
+        // panics before the cleanup below must not leave a bogus class
+        // registration in the developer's merged HKCR view.
         let prefix = format!(
-            "Software\\Classes\\NiubashAssocTest_{}_{}",
+            "Software\\NiubashAssocTest_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
