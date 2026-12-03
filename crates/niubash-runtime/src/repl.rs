@@ -16,6 +16,7 @@ use crate::config::{
     CompletionInteraction, CompletionStyle, EditorMode, MenuConfig, NativeWidgetBinding,
     NativeWidgetConfig,
 };
+use crate::engine_seam::bind;
 use crate::history::LiveFileBackedHistory;
 use crate::shell::Shell;
 use crate::syntax_highlighting::NiubashSyntaxHighlighter;
@@ -1090,7 +1091,7 @@ fn remove_keyseq(by_name: &mut [(String, Vec<String>)], seq: &str) {
 /// which carries no prefix argument.
 fn dump_function_lines(entries: &[rubash::api::BindEntryView]) -> Vec<String> {
     let mut by_name: Vec<(String, Vec<String>)> = Vec::new();
-    for (seq, name) in rubash::builtins::bind::DEFAULT_FUNCTION_BINDINGS {
+    for (seq, name) in bind::DEFAULT_FUNCTION_BINDINGS {
         push_keyseq(&mut by_name, name, seq.to_string());
     }
     for (seq, name) in crate::readline_commands::GNU_DEFAULT_COMMAND_BINDINGS {
@@ -1313,10 +1314,7 @@ fn run_readline_command(
                     continue;
                 }
                 if let rubash::api::BindKindView::Macro { text } = &entry.kind {
-                    out.push_str(&rubash::builtins::bind::format_macro_plain(
-                        &entry.keyseq,
-                        text,
-                    ));
+                    out.push_str(&bind::format_macro_plain(&entry.keyseq, text));
                     out.push('\n');
                 }
             }
@@ -1328,7 +1326,7 @@ fn run_readline_command(
             let variables = shell.borrow().session().bind_view().variables;
             let mut out = String::from("\n");
             for (name, value) in &variables {
-                out.push_str(&rubash::builtins::bind::format_variable_plain(name, value));
+                out.push_str(&bind::format_variable_plain(name, value));
                 out.push('\n');
             }
             print_suspended_output(&out);
@@ -6523,37 +6521,35 @@ pub(crate) fn parse_keymap_bind_rule(
     }
     if let Some(name) = &keymap {
         if !session.is_known_keymap(name) {
-            return Err(rubash::builtins::bind::format_invalid_keymap(name));
+            return Err(bind::format_invalid_keymap(name));
         }
     }
     // The engine's errors carry, for the positional channel, the
     // `readline: …` text GNU itself prints; prefer it when present —
     // it names the defect in the rule author's own spelling.
-    let reason =
-        |err: rubash::builtins::bind::BindSpecError| err.readline_message.unwrap_or(err.message);
+    let reason = |err: bind::BindSpecError| err.readline_message.unwrap_or(err.message);
     if execute {
-        let (keyseq, command) =
-            rubash::builtins::bind::parse_unix_command_spec(rest).map_err(reason)?;
+        let (keyseq, command) = bind::parse_unix_command_spec(rest).map_err(reason)?;
         return Ok(KeymapBindRule {
             keyseq,
             kind: BindKindView::Execute { command },
             keymap,
         });
     }
-    if rubash::builtins::bind::strip_set_keyword(rest).is_some() {
+    if bind::strip_set_keyword(rest).is_some() {
         return Err(
             "`set …` rules set readline variables; [keymap] carries key bindings only".to_string(),
         );
     }
-    let parsed = rubash::builtins::bind::parse_positional_binding(rest).map_err(reason)?;
+    let parsed = bind::parse_positional_binding(rest).map_err(reason)?;
     let kind = match parsed.spec {
-        rubash::builtins::bind::BindingSpec::Function { name } => BindKindView::Function { name },
-        rubash::builtins::bind::BindingSpec::Macro { text } => BindKindView::Macro { text },
+        bind::BindingSpec::Function { name } => BindKindView::Function { name },
+        bind::BindingSpec::Macro { text } => BindKindView::Macro { text },
         // `BindingSpec::Keymap` (rubash#2993): a key bound to a whole
         // keymap (GNU bind.c:1845 ISKMAP). rubash#3013's
         // `BindKindView::Keymap` now carries the target map, so the rule
         // records the real kind instead of the `prefix-meta` shim.
-        rubash::builtins::bind::BindingSpec::Keymap { name } => BindKindView::Keymap { name },
+        bind::BindingSpec::Keymap { name } => BindKindView::Keymap { name },
     };
     Ok(KeymapBindRule {
         keyseq: parsed.keyseq,
@@ -9172,10 +9168,10 @@ mod tests {
     ];
 
     /// niubash#630 gap list: the **whole GNU default bind table** must
-    /// mirror. rust line: `rubash::builtins::bind::DEFAULT_FUNCTION_BINDINGS`
-    /// is the table `bind -p` prints for a fresh bash 5.3, so feeding it
-    /// through the bridge is the compatibility gate for "GNU habits as the
-    /// default".
+    /// mirror. rust line: the engine's `DEFAULT_FUNCTION_BINDINGS` (read
+    /// through `engine_seam::bind`) is the table `bind -p` prints for a
+    /// fresh bash 5.3, so feeding it through the bridge is the
+    /// compatibility gate for "GNU habits as the default".
     ///
     /// Everything deliverable must land — Home/End/Delete spellings,
     /// `\C-r` reverse-search, `\C-t` transpose, the PgUp/PgDn history
@@ -9185,7 +9181,7 @@ mod tests {
     #[test]
     fn gnu_default_bind_table_mirrors_except_known_gaps() {
         let entries: Vec<rubash::api::BindEntryView> =
-            rubash::builtins::bind::DEFAULT_FUNCTION_BINDINGS
+            crate::engine_seam::bind::DEFAULT_FUNCTION_BINDINGS
                 .iter()
                 .map(|(keyseq, name)| rubash::api::BindEntryView {
                     keyseq: (*keyseq).to_string(),
