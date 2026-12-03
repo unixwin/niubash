@@ -39,9 +39,20 @@ fn niu_binary() -> PathBuf {
 
 /// Runs a script body through the built niu binary and returns trimmed
 /// stdout, mirroring the oracle probe style (script file, LF endings).
-fn run_script(body: &str) -> String {
-    let dir = std::env::temp_dir().join("niubash-issue204");
+fn unique_test_dir() -> PathBuf {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static SEQ: AtomicUsize = AtomicUsize::new(0);
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "niubash-issue204-{}-{seq}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn run_script(body: &str) -> String {
+    let dir = unique_test_dir();
     let script = dir.join("probe.sh");
     std::fs::write(&script, format!("{body}\n")).unwrap();
     let output = Command::new(niu_binary())
@@ -49,6 +60,7 @@ fn run_script(body: &str) -> String {
         .stdin(Stdio::null())
         .output()
         .expect("spawn niu");
+    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         output.status.success(),
         "niu failed: {}",
@@ -63,14 +75,14 @@ fn run_script(body: &str) -> String {
 /// RETURN trap (no regression on the pre-existing path).
 #[test]
 fn return_trap_fires_when_source_completes() {
-    let dir = std::env::temp_dir().join("niubash-issue204");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = unique_test_dir();
     let sourced = dir.join("sourced_204.sh");
     std::fs::write(&sourced, "true\n").unwrap();
-    let sourced = sourced.to_string_lossy().replace('\\', "/");
+    let sourced_str = sourced.to_string_lossy().replace('\\', "/");
     let out = run_script(&format!(
-        "trap 'echo T-SRC' RETURN\n. '{sourced}'\necho done"
+        "trap 'echo T-SRC' RETURN\n. '{sourced_str}'\necho done"
     ));
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(out, "T-SRC\ndone");
 }
 

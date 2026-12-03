@@ -1912,11 +1912,11 @@ impl Shell {
     pub fn finish_session_on_hangup(&mut self, status: i32) -> i32 {
         self.run_zshexit_hooks();
         let mut finish = self.session_mut().begin_finish(status);
-        let code = finish.run_exit_trap();
+        let _ = finish.run_exit_trap();
         finish.run_stream_end_duties(FinishDuties {
             history: SessionHistoryWrite::Skip,
         });
-        code
+        finish.finish_all().status
     }
 
     fn execute_line_with_options(
