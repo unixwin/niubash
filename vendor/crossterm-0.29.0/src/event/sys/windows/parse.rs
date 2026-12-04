@@ -201,8 +201,64 @@ fn get_char_for_key(key_event: &KeyEventRecord) -> Option<char> {
     Some(ch)
 }
 
+// niubash#1129 (vendored delta 3): the letter of a Ctrl+letter chord, read
+// from the key's identity instead of the active keyboard layout. The console
+// derives a chord's C0 unit from the same virtual key (VK 'D' + Ctrl -> 0x04),
+// so a record whose unit matches its letter VK names the key exactly — the
+// identity GNU readline (the tty's control byte) and PSReadLine (the
+// ConsoleKey) dispatch on. `get_char_for_key` instead asks ToUnicodeEx under
+// the FOREGROUND window's layout: under a non-Latin layout Ctrl+D decoded as
+// Ctrl+'в', which no binding knows, and the answer could change with whatever
+// window held the foreground when the record was decoded. Case follows
+// Shift/CapsLock exactly as in `get_char_for_key`.
+fn control_chord_letter(key_event: &KeyEventRecord) -> Option<char> {
+    let vk = key_event.virtual_key_code;
+    if !(0x41..=0x5A).contains(&vk) || key_event.u_char != vk - 0x40 {
+        return None;
+    }
+    let letter = char::from(vk as u8);
+    let is_shift_pressed = key_event.control_key_state.has_state(SHIFT_PRESSED);
+    let is_capslock_on = key_event.control_key_state.has_state(CAPSLOCK_ON);
+    Some(if is_shift_pressed ^ is_capslock_on {
+        letter
+    } else {
+        letter.to_ascii_lowercase()
+    })
+}
+
+// niubash#1129 (vendored delta 3): decode a C0 unit carried by a key record
+// with NO virtual key — the shape the console host produces in
+// ENABLE_VIRTUAL_TERMINAL_INPUT mode (every key re-encoded at write time into
+// its VT bytes, one record per byte, `wVirtualKeyCode == 0`, no control-key
+// state; measured: Ctrl+D `vk=0x44 uc=0x04 LEFT_CTRL` -> `vk=0 uc=0x04 0`)
+// and the shape plain WriteConsoleInputW injectors write. Such a record IS a
+// terminal byte, so it decodes with the byte table the Unix parser applies to
+// terminal input (`unix/parse.rs` `parse_event`); `get_char_for_key` has no
+// key to ask the layout about, and the record used to be dropped — Ctrl+D at
+// an empty prompt did nothing once a child left the console in VT input mode
+// (and under ConPTY, where Enter is re-encoded too, a typed line never ran).
+// NUL keeps upstream's drop: a virtual-key-less NUL is also what injectors
+// write as a placeholder record, and the Unix table's Ctrl+Space reading of
+// it would set the mark on every such placeholder.
+fn vk_less_byte_key(byte: u16) -> Option<(KeyCode, KeyModifiers)> {
+    match byte {
+        0x1B => Some((KeyCode::Esc, KeyModifiers::NONE)),
+        0x0D => Some((KeyCode::Enter, KeyModifiers::NONE)),
+        0x09 => Some((KeyCode::Tab, KeyModifiers::NONE)),
+        c @ 0x01..=0x1A => Some((
+            KeyCode::Char(char::from(c as u8 - 0x1 + b'a')),
+            KeyModifiers::CONTROL,
+        )),
+        c @ 0x1C..=0x1F => Some((
+            KeyCode::Char(char::from(c as u8 - 0x1C + b'4')),
+            KeyModifiers::CONTROL,
+        )),
+        _ => None,
+    }
+}
+
 fn parse_key_event_record(key_event: &KeyEventRecord) -> Option<WindowsKeyEvent> {
-    let modifiers = KeyModifiers::from(&key_event.control_key_state);
+    let mut modifiers = KeyModifiers::from(&key_event.control_key_state);
     let virtual_key_code = key_event.virtual_key_code as i32;
 
     // We normally ignore all key release events, but we will make an exception for an Alt key
@@ -261,13 +317,32 @@ fn parse_key_event_record(key_event: &KeyEventRecord) -> Option<WindowsKeyEvent>
             let utf16 = key_event.u_char;
             match utf16 {
                 0x00..=0x1f => {
-                    // Some key combinations generate either no u_char value or generate control
-                    // codes. To deliver back a KeyCode::Char(...) event we want to know which
-                    // character the key normally maps to on the user's keyboard layout.
-                    // The keys that intentionally generate control codes (ESC, ENTER, TAB, etc.)
-                    // are handled by their virtual key codes above.
-                    get_char_for_key(key_event).map(KeyCode::Char)
+                    if let Some(letter) = control_chord_letter(key_event) {
+                        // niubash#1129: a Ctrl+letter chord decodes by key
+                        // identity (see `control_chord_letter`). The unit
+                        // only exists with Ctrl held, so the modifier is
+                        // implied even when an injector left the state out.
+                        modifiers |= KeyModifiers::CONTROL;
+                        Some(KeyCode::Char(letter))
+                    } else if virtual_key_code == 0 {
+                        // niubash#1129: a terminal byte without a key (see
+                        // `vk_less_byte_key`).
+                        vk_less_byte_key(utf16).map(|(code, implied)| {
+                            modifiers |= implied;
+                            code
+                        })
+                    } else {
+                        // Some key combinations generate either no u_char value or generate
+                        // control codes. To deliver back a KeyCode::Char(...) event we want to
+                        // know which character the key normally maps to on the user's keyboard
+                        // layout. The keys that intentionally generate control codes (ESC,
+                        // ENTER, TAB, etc.) are handled by their virtual key codes above.
+                        get_char_for_key(key_event).map(KeyCode::Char)
+                    }
                 }
+                // niubash#1129: DEL without a virtual key is the VT
+                // encoding of the Backspace key (the Unix table's 0x7F).
+                0x7F if virtual_key_code == 0 => Some(KeyCode::Backspace),
                 surrogate @ 0xD800..=0xDFFF => {
                     return Some(WindowsKeyEvent::Surrogate(surrogate));
                 }

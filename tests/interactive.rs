@@ -632,6 +632,297 @@ fn issue684_ctrld_midline_flushes_read_line() {
     s.expect_prompt();
 }
 
+// ---------------------------------------------------------------------------
+// niubash#1129: Ctrl-D at an empty prompt must end the session — whatever a
+// child left in the console input mode, whatever Ctrl-D is bound to, and in
+// the --noediting loop too.
+// ---------------------------------------------------------------------------
+
+/// A dependency-free console-mode helper, built with `rustc` at test time
+/// (the tests/keyevent_record_probe.rs pattern). `vt-on` sets
+/// ENABLE_VIRTUAL_TERMINAL_INPUT on the console input and exits WITHOUT
+/// restoring it — an aborted agent CLI or a killed TUI; `vt-on-after MS`
+/// does the same after a delay — a background job flipping the mode while
+/// the prompt read is parked; `mode` prints `VTIN=<0|1>`, the bit's state
+/// as the command finds it; `exec PROGRAM ARGS...` sets the bit, runs
+/// PROGRAM on the same console and exits with its status — a parent that
+/// launched niu with the bit already set.
+const CONSOLE_MODE_HELPER_SRC: &str = r#"
+const ENABLE_VIRTUAL_TERMINAL_INPUT: u32 = 0x0200;
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateFileW(
+        name: *const u16,
+        access: u32,
+        share: u32,
+        security: *mut u8,
+        disposition: u32,
+        flags: u32,
+        template: isize,
+    ) -> isize;
+    fn GetConsoleMode(handle: isize, mode: *mut u32) -> i32;
+    fn SetConsoleMode(handle: isize, mode: u32) -> i32;
+}
+
+fn console_input() -> isize {
+    let name: Vec<u16> = "CONIN$\0".encode_utf16().collect();
+    // GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING.
+    unsafe { CreateFileW(name.as_ptr(), 0xC000_0000, 3, std::ptr::null_mut(), 3, 0, 0) }
+}
+
+fn mode(handle: isize) -> u32 {
+    let mut mode = 0u32;
+    unsafe { GetConsoleMode(handle, &mut mode) };
+    mode
+}
+
+fn vt_input_on(handle: isize) {
+    unsafe { SetConsoleMode(handle, mode(handle) | ENABLE_VIRTUAL_TERMINAL_INPUT) };
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let handle = console_input();
+    match args.first().map(String::as_str) {
+        Some("vt-on") => vt_input_on(handle),
+        Some("vt-on-after") => {
+            let ms = args.get(1).and_then(|value| value.parse().ok()).unwrap_or(500);
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            vt_input_on(handle);
+        }
+        Some("mode") => {
+            let on = mode(handle) & ENABLE_VIRTUAL_TERMINAL_INPUT != 0;
+            println!("VTIN={}", u32::from(on));
+        }
+        Some("exec") if args.len() > 1 => {
+            vt_input_on(handle);
+            let status = std::process::Command::new(&args[1]).args(&args[2..]).status();
+            std::process::exit(status.ok().and_then(|status| status.code()).unwrap_or(127));
+        }
+        _ => std::process::exit(2),
+    }
+}
+"#;
+
+/// Build the console-mode helper once per test process. The exe lives in
+/// cargo's per-target scratch (`CARGO_TARGET_TMPDIR`) under a per-process
+/// name, so a helper a previous run left alive cannot lock the link.
+fn console_mode_helper() -> &'static std::path::Path {
+    static HELPER: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    HELPER.get_or_init(|| {
+        let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("niu1129-console-mode");
+        std::fs::create_dir_all(&dir).expect("create the console-mode helper dir");
+        let src = dir.join("console_mode_helper.rs");
+        std::fs::write(&src, CONSOLE_MODE_HELPER_SRC).expect("write the helper source");
+        let exe = dir.join(format!("console_mode_helper_{}.exe", std::process::id()));
+        let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let status = std::process::Command::new(rustc)
+            .args(["-O", "--edition", "2021", "-o"])
+            .arg(&exe)
+            .arg(&src)
+            .status()
+            .expect("run rustc for the console-mode helper");
+        assert!(status.success(), "console-mode helper build failed");
+        exe
+    })
+}
+
+/// The helper as a shell word: forward slashes, single-quoted.
+fn console_mode_helper_word() -> String {
+    format!(
+        "'{}'",
+        console_mode_helper().to_string_lossy().replace('\\', "/")
+    )
+}
+
+/// niubash#1129, read-boundary face: a PROMPT_COMMAND child runs AFTER the
+/// loop-top console restore and leaves the console in VT input mode — the
+/// console host then re-encodes Ctrl-D into a virtual-key-less `0x04`
+/// record that the editor dropped (under ConPTY Enter too: before the fix
+/// this very `mode` line was displayed and never executed, the face the
+/// issue's ConPTY harness reproduced). The read must start from the
+/// baseline anyway: a command run from that read sees the bit clear (the
+/// mode the editor read with), and Ctrl-D ends the session.
+#[test]
+fn issue1129_ctrl_d_exits_after_prompt_hook_leaves_vt_input_on() {
+    if !require_pty_or_skip("issue1129_ctrl_d_exits_after_prompt_hook_leaves_vt_input_on") {
+        return;
+    }
+    let helper = console_mode_helper_word();
+    let rc = format!(
+        "{}PROMPT_COMMAND=\"{helper} vt-on\"\n",
+        driver::default_rc()
+    );
+    let mut s = NiuSession::spawn_custom("ctrld-1129-hook", &rc, &[], (120, 30), HEAVY_TIMEOUT);
+    s.wait_ready();
+    s.send_line(&format!("{helper} mode"));
+    s.expect("VTIN=0");
+    s.expect_prompt();
+    s.send(CTRL_D);
+    assert_eq!(
+        s.wait_exit(),
+        0,
+        "Ctrl-D at an empty prompt must exit after a prompt hook dirtied the console"
+    );
+}
+
+/// niubash#1129, baseline face: niu launched by a parent that left the
+/// console in VT input mode captured the dirty mode as its baseline, and
+/// the loop-top restore then re-dirtied every prompt. The captured stdin
+/// baseline is sanitized, so the first prompt already reads cleanly.
+#[test]
+fn issue1129_ctrl_d_exits_when_niu_starts_with_vt_input_on() {
+    if !require_pty_or_skip("issue1129_ctrl_d_exits_when_niu_starts_with_vt_input_on") {
+        return;
+    }
+    let helper = console_mode_helper();
+    let niu = driver::niu_binary();
+    let niu = niu.to_string_lossy().into_owned();
+    let mut s = NiuSession::spawn_program_with_args(
+        "ctrld-1129-baseline",
+        helper,
+        &driver::default_rc(),
+        &["exec", niu.as_str()],
+        &[],
+        (120, 30),
+        HEAVY_TIMEOUT,
+    );
+    s.wait_ready();
+    s.send_line(&format!("{} mode", console_mode_helper_word()));
+    s.expect("VTIN=0");
+    s.expect_prompt();
+    s.send(CTRL_D);
+    assert_eq!(
+        s.wait_exit(),
+        0,
+        "Ctrl-D at an empty prompt must exit when niu started under a dirtied console"
+    );
+}
+
+/// niubash#1129, decoder face: a background job flips the console into VT
+/// input mode while the prompt read is parked — no read boundary runs in
+/// between, so the Ctrl-D record arrives re-encoded (`vk=0 uc=0x04`). The
+/// editor's console reader (vendored crossterm, delta 3) decodes such a
+/// virtual-key-less record as the terminal byte it is: Ctrl-D still exits.
+#[test]
+fn issue1129_ctrl_d_exits_after_background_job_flips_vt_input_mid_read() {
+    if !require_pty_or_skip("issue1129_ctrl_d_exits_after_background_job_flips_vt_input_mid_read") {
+        return;
+    }
+    let helper = console_mode_helper_word();
+    let mut s = NiuSession::spawn_custom(
+        "ctrld-1129-bg",
+        &driver::default_rc(),
+        &[],
+        (120, 30),
+        HEAVY_TIMEOUT,
+    );
+    s.wait_ready();
+    s.send_line(&format!("{helper} vt-on-after 600 &"));
+    s.expect_prompt();
+    // The job flips the mode while this prompt's read is parked.
+    std::thread::sleep(Duration::from_millis(2000));
+    s.send(CTRL_D);
+    assert_eq!(
+        s.wait_exit(),
+        0,
+        "Ctrl-D must exit even when the console went into VT input mode mid-read"
+    );
+}
+
+/// niubash#1129, binding face: GNU readline tests the EOF character on an
+/// empty line BEFORE dispatching the key (readline.c:677), so restating the
+/// emacs default `"\C-d": delete-char` — a line of every `bind -p` dump,
+/// which is how many ~/.inputrc files start — keeps Ctrl-D's EOF. It used
+/// to replace the editor's EOF event with a plain delete: Ctrl-D did nothing
+/// at an empty prompt. Mid-line the key is still delete-char.
+///
+/// Echo-proofing (niubash#367/#368): `D42` only appears if the `Z` under
+/// the cursor was deleted (`$((4Z0+2))` is an arithmetic error), and the
+/// typed text never contains it.
+#[test]
+fn issue1129_ctrl_d_exits_with_delete_char_restated_on_the_key() {
+    if !require_pty_or_skip("issue1129_ctrl_d_exits_with_delete_char_restated_on_the_key") {
+        return;
+    }
+    let rc = format!("{}bind '\"\\C-d\": delete-char'\n", driver::default_rc());
+    let mut s = NiuSession::spawn_custom("ctrld-1129-bind", &rc, &[], (120, 30), DEFAULT_TIMEOUT);
+    s.wait_ready();
+    s.send("echo D$((4Z0+2))");
+    // Six Lefts park the cursor on the `Z`; delete-char removes it.
+    for _ in 0..6 {
+        s.send("\u{1b}[D");
+    }
+    s.send(CTRL_D);
+    s.send("\r");
+    s.expect("D42");
+    s.expect_prompt();
+    s.send(CTRL_D);
+    assert_eq!(
+        s.wait_exit(),
+        0,
+        "Ctrl-D at an empty prompt must exit with delete-char restated on the key"
+    );
+}
+
+/// niubash#1129, binding face, host-routed: a `bind -x` widget on Ctrl-D
+/// runs on a non-empty line, but on an empty line GNU's pre-dispatch VEOF
+/// check wins and the session ends.
+#[test]
+fn issue1129_ctrl_d_bind_x_widget_runs_midline_and_exits_on_empty_line() {
+    if !require_pty_or_skip("issue1129_ctrl_d_bind_x_widget_runs_midline_and_exits_on_empty_line") {
+        return;
+    }
+    let rc = format!(
+        "{}bind -x '\"\\C-d\": echo W$((11*3))'\n",
+        driver::default_rc()
+    );
+    let mut s = NiuSession::spawn_custom("ctrld-1129-bindx", &rc, &[], (120, 30), DEFAULT_TIMEOUT);
+    s.wait_ready();
+    s.send("x");
+    s.send(CTRL_D);
+    s.expect("W33");
+    // Erase the line, then Ctrl-D on the empty line is EOF.
+    s.send("\u{7f}");
+    std::thread::sleep(Duration::from_millis(300));
+    s.send(CTRL_D);
+    assert_eq!(
+        s.wait_exit(),
+        0,
+        "Ctrl-D at an empty prompt must exit even with a bind -x widget on the key"
+    );
+}
+
+/// niubash#1129, `--noediting` face: a cooked Windows console has no line
+/// discipline, so Ctrl-D arrived as a `0x04` data unit at the start of the
+/// line and was run as a command — Ctrl-D never ended a `--noediting`
+/// session. The fallback reader applies the canonical VEOF rule (the same
+/// translation rubash#4149 gave the engine's read transports): a line that
+/// starts with Ctrl-D is EOF.
+#[test]
+fn issue1129_noediting_ctrl_d_line_is_eof() {
+    if !require_pty_or_skip("issue1129_noediting_ctrl_d_line_is_eof") {
+        return;
+    }
+    let mut s = NiuSession::spawn_custom_with_args(
+        "ctrld-1129-noedit",
+        &driver::default_rc(),
+        &["--noediting"],
+        &[],
+        (120, 30),
+        DEFAULT_TIMEOUT,
+    );
+    s.wait_ready();
+    s.send(CTRL_D);
+    s.send("\r");
+    assert_eq!(
+        s.wait_exit(),
+        0,
+        "Ctrl-D (then Enter, the cooked console's line end) must end a --noediting session"
+    );
+}
+
 /// Ctrl-Z at the prompt is a documented gap: reedline's `Signal` has no
 /// suspend variant and the REPL ignores unknown signals, so there is no
 /// job-control suspend (and therefore no "there are stopped jobs" warning

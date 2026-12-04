@@ -680,6 +680,42 @@ impl NiuSession {
         })
     }
 
+    /// Spawn an arbitrary `program` — not the niu binary — under a pseudo
+    /// terminal with the session's deterministic environment and `rc`
+    /// staged in its HOME, for wrappers that must own the console before
+    /// niu starts (niubash#1129: a helper that leaves the console in VT
+    /// input mode and then runs niu on it — the "parent left it set"
+    /// face). The wrapper is expected to run niu itself (inheriting this
+    /// environment) and to exit with niu's status. The root is removed
+    /// on drop, like every session's.
+    pub fn spawn_program_with_args(
+        prefix: &str,
+        program: &Path,
+        rc: &str,
+        args: &[&str],
+        extra_env: &[(String, String)],
+        size: (u16, u16),
+        timeout: Duration,
+    ) -> NiuSession {
+        let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        try_spawn_in_root(
+            unique_temp_dir(prefix),
+            program,
+            Some(rc),
+            &args,
+            extra_env,
+            &[],
+            size,
+            timeout,
+        )
+        .unwrap_or_else(|| {
+            panic!(
+                "{program:?} {args:?} could not be spawned under a pseudo terminal \
+                 after a successful probe"
+            )
+        })
+    }
+
     /// Spawn `niu <args>` over a home the test staged beforehand, like
     /// [`spawn_shared_home`] with the argv the login/startup tests need:
     /// the niubash#399 cases stage `.bash_profile`/`.bash_login`/`.profile`
