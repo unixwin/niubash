@@ -170,7 +170,7 @@ jobs:
       # --nocapture surfaces them. This step fails unless every gated
       # pin (7 in issue1067 + 1 in issue1002) left its line in the log.
       - name: Run winuxcmd-staged pins (niubash#1104)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.winuxcmd-stage.outcome == 'success' }}
         shell: bash
         env:
           WINUXCMD_PATH: ${{ steps.winuxcmd-stage.outputs.exe }}
@@ -209,7 +209,7 @@ jobs:
           links="$(dirname "$(cygpath -u "$WINUXCMD_PATH")")"
           export PATH="$links:$PATH"
           status=0
-          cargo test --locked --test compat -- --ignored --skip string_param || status=1
+          cargo test --locked --test compat -- --ignored || status=1
           cargo test --locked --test issue156_xargs_option_boundary -- --ignored || status=1
           cargo test --locked --test host_contract -- --ignored --exact native_backslash_drive_paths_work_for_winuxcmd || status=1
           exit "$status"
@@ -758,7 +758,7 @@ jobs:
           links="$(dirname "$(cygpath -u "$WINUXCMD_PATH")")"
           export PATH="$links:$PATH"
           status=0
-          cargo test --locked --test compat -- --ignored --skip string_param || status=1
+          cargo test --locked --test compat -- --ignored || status=1
           cargo test --locked --test issue156_xargs_option_boundary -- --ignored || status=1
           cargo test --locked --test host_contract -- --ignored --exact native_backslash_drive_paths_work_for_winuxcmd || status=1
           exit "$status"

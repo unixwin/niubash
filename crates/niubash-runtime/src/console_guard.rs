@@ -131,8 +131,10 @@ mod platform {
     use windows_sys::Win32::System::Console::{
         AttachConsole, FreeConsole, GetConsoleCP, GetConsoleMode, GetConsoleProcessList,
         GetConsoleWindow, GetStdHandle, SetConsoleCP, SetConsoleMode, SetConsoleOutputCP,
-        SetStdHandle, ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING,
-        ENABLE_WRAP_AT_EOL_OUTPUT, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+        SetStdHandle, ENABLE_ECHO_INPUT, ENABLE_LINE_INPUT, ENABLE_PROCESSED_INPUT,
+        ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_INPUT,
+        ENABLE_VIRTUAL_TERMINAL_PROCESSING, ENABLE_WRAP_AT_EOL_OUTPUT, STD_ERROR_HANDLE,
+        STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
     };
     use windows_sys::Win32::System::Threading::SwitchToThread;
     use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
@@ -141,7 +143,7 @@ mod platform {
 
     pub fn capture() -> ConsoleBaseline {
         ConsoleBaseline {
-            stdin_mode: console_mode(STD_INPUT_HANDLE),
+            stdin_mode: console_mode(STD_INPUT_HANDLE).map(ensure_input_bits),
             stdout_mode: console_mode(STD_OUTPUT_HANDLE).map(ensure_vt_bits),
             stderr_mode: console_mode(STD_ERROR_HANDLE).map(ensure_vt_bits),
         }
@@ -391,13 +393,13 @@ mod platform {
 
     pub fn restore(baseline: &ConsoleBaseline) {
         if let Some(mode) = baseline.stdin_mode {
-            set_console_mode(STD_INPUT_HANDLE, mode);
+            set_console_mode(STD_INPUT_HANDLE, ensure_input_bits(mode));
         }
         if let Some(mode) = baseline.stdout_mode {
-            set_console_mode(STD_OUTPUT_HANDLE, mode);
+            set_console_mode(STD_OUTPUT_HANDLE, ensure_vt_bits(mode));
         }
         if let Some(mode) = baseline.stderr_mode {
-            set_console_mode(STD_ERROR_HANDLE, mode);
+            set_console_mode(STD_ERROR_HANDLE, ensure_vt_bits(mode));
         }
 
         // Cursor commands are ANSI output; only emit them into a real
@@ -405,6 +407,20 @@ mod platform {
         if std::io::stdout().is_terminal() {
             let _ = crossterm::execute!(std::io::stdout(), crossterm::cursor::Show);
         }
+    }
+
+    /// Input modes niubash and its children rely on between interactive reads.
+    /// Forced in addition to whatever the snapshot saw so a baseline taken
+    /// after a parent TUI or child process polluted the console input mode
+    /// still heals (niubash#1129): `ENABLE_PROCESSED_INPUT`,
+    /// `ENABLE_LINE_INPUT`, and `ENABLE_ECHO_INPUT` are forced on, while
+    /// `ENABLE_VIRTUAL_TERMINAL_INPUT` is cleared (`crossterm::terminal`
+    /// `enable_raw_mode` only strips `LINE | ECHO | PROCESSED`, so a stale
+    /// `VT_INPUT` bit otherwise survives into `ReadConsoleInputW` and breaks
+    /// key translation).
+    fn ensure_input_bits(mode: u32) -> u32 {
+        (mode | ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT)
+            & !ENABLE_VIRTUAL_TERMINAL_INPUT
     }
 
     /// Output modes niubash relies on. Forced in addition to whatever the
@@ -443,6 +459,20 @@ mod platform {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn ensure_input_bits_forces_cooked_bits_and_clears_vt_input() {
+            let restored = ensure_input_bits(ENABLE_VIRTUAL_TERMINAL_INPUT);
+            assert_ne!(restored & ENABLE_PROCESSED_INPUT, 0);
+            assert_ne!(restored & ENABLE_LINE_INPUT, 0);
+            assert_ne!(restored & ENABLE_ECHO_INPUT, 0);
+            assert_eq!(restored & ENABLE_VIRTUAL_TERMINAL_INPUT, 0);
+
+            // Existing non-VT bits (e.g. ENABLE_EXTENDED_FLAGS 0x0080) are preserved.
+            let with_extra = ensure_input_bits(0x0080 | ENABLE_VIRTUAL_TERMINAL_INPUT);
+            assert_ne!(with_extra & 0x0080, 0);
+            assert_eq!(with_extra & ENABLE_VIRTUAL_TERMINAL_INPUT, 0);
+        }
 
         #[test]
         fn ensure_vt_bits_forces_output_bits() {
