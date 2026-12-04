@@ -132,9 +132,8 @@ mod platform {
         AttachConsole, FreeConsole, GetConsoleCP, GetConsoleMode, GetConsoleProcessList,
         GetConsoleWindow, GetStdHandle, SetConsoleCP, SetConsoleMode, SetConsoleOutputCP,
         SetStdHandle, ENABLE_ECHO_INPUT, ENABLE_LINE_INPUT, ENABLE_PROCESSED_INPUT,
-        ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_INPUT,
-        ENABLE_VIRTUAL_TERMINAL_PROCESSING, ENABLE_WRAP_AT_EOL_OUTPUT, STD_ERROR_HANDLE,
-        STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+        ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_INPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+        ENABLE_WRAP_AT_EOL_OUTPUT, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
     };
     use windows_sys::Win32::System::Threading::SwitchToThread;
     use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;

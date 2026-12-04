@@ -36,7 +36,7 @@ env:
     | test(seeds_when_foreign_git_on_inherited_path_but_bundled_first)
     | test(appends_to_existing_git_config_count_and_respects_git_askpass)
     | test(env_exe_executes_bash_c_and_shebang_script_with_args)
-    | test(winuxcmd_ls_preserves_unicode_filenames)
+    | test(winuxcmd_ls_preserves_unicode_filenames) | test(native_backslash_drive_paths_work_for_winuxcmd)
     | test(installed_layout_publishes_the_derived_shell_root_to_children)
     | test(installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies))
 
