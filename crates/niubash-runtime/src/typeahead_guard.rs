@@ -241,6 +241,9 @@ mod imp {
             if wait != WAIT_OBJECT_0 {
                 continue; // timeout: the queue is empty
             }
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
             let mut available = 0u32;
             if unsafe { GetNumberOfConsoleInputEvents(conin, &mut available) } == 0
                 || available == 0
@@ -282,13 +285,39 @@ mod imp {
         stopped.store(true, Ordering::SeqCst);
     }
 
-    fn reinject(conin: HANDLE, records: &[INPUT_RECORD]) {
+    pub(crate) fn reinject(conin: HANDLE, records: &[INPUT_RECORD]) {
         if records.is_empty() {
             return;
         }
+        // niubash#1171: any records that landed in the kernel queue during
+        // the last sweep interval or while the sweeper was parking arrived
+        // AFTER `records`. WriteConsoleInputW only appends, so drain the
+        // pending tail first and write [records ++ pending] in one atomic
+        // call to keep chronological arrival order.
+        let mut combined = Vec::with_capacity(records.len());
+        combined.extend_from_slice(records);
+        loop {
+            let mut count = 0u32;
+            if unsafe { GetNumberOfConsoleInputEvents(conin, &mut count) } == 0 || count == 0 {
+                break;
+            }
+            let mut batch: Vec<INPUT_RECORD> = vec![unsafe { std::mem::zeroed() }; count as usize];
+            let mut read = 0u32;
+            let ok = unsafe { ReadConsoleInputW(conin, batch.as_mut_ptr(), count, &mut read) };
+            if ok == 0 || read == 0 {
+                break;
+            }
+            batch.truncate(read as usize);
+            combined.extend(batch);
+        }
         unsafe {
             let mut written = 0u32;
-            WriteConsoleInputW(conin, records.as_ptr(), records.len() as u32, &mut written);
+            WriteConsoleInputW(
+                conin,
+                combined.as_ptr(),
+                combined.len() as u32,
+                &mut written,
+            );
         }
     }
 
@@ -352,50 +381,13 @@ pub(crate) fn stdin_console_handle() -> Option<imp::OwnedHandle> {
 /// boundary that does not exist in production, never corrupted order.
 #[cfg(windows)]
 pub(crate) fn requeue_console_input(records: &[windows_sys::Win32::System::Console::INPUT_RECORD]) {
-    use windows_sys::Win32::System::Console::{
-        GetNumberOfConsoleInputEvents, ReadConsoleInputW, WriteConsoleInputW, INPUT_RECORD,
-    };
-
     if records.is_empty() || !stdin_is_console() {
         return;
     }
     let Some(handle) = stdin_console_handle() else {
         return;
     };
-    // Drain whatever is currently pending: the records we are about to
-    // re-queue were consumed from in FRONT of these (the probe reads the
-    // queue's head), so they must be rewritten behind them.
-    let mut pending = Vec::new();
-    loop {
-        let mut count = 0u32;
-        if unsafe { GetNumberOfConsoleInputEvents(handle.0, &mut count) } == 0 || count == 0 {
-            break;
-        }
-        let mut batch: Vec<INPUT_RECORD> = vec![unsafe { std::mem::zeroed() }; count as usize];
-        let mut read = 0u32;
-        let ok = unsafe { ReadConsoleInputW(handle.0, batch.as_mut_ptr(), count, &mut read) };
-        if ok == 0 || read == 0 {
-            break;
-        }
-        batch.truncate(read as usize);
-        pending.extend(batch);
-    }
-    let write = |records: &[INPUT_RECORD]| {
-        if records.is_empty() {
-            return;
-        }
-        unsafe {
-            let mut written = 0u32;
-            WriteConsoleInputW(
-                handle.0,
-                records.as_ptr(),
-                records.len() as u32,
-                &mut written,
-            );
-        }
-    };
-    write(records);
-    write(&pending);
+    imp::reinject(handle.0, records);
 }
 
 /// Whether the shell's stdin is an interactive console (the only shape
@@ -557,13 +549,15 @@ mod tests {
         // A detached sweeper still has PARK_TIMEOUT to self-heal.
         std::thread::sleep(Duration::from_millis(50));
         let drained = drain_console(handle.0);
-        let probes = drained
+        let probes: Vec<u16> = drained
             .iter()
             .filter(|record| is_probe_press(record))
-            .count();
+            .map(|record| unsafe { record.Event.KeyEvent.uChar.UnicodeChar })
+            .collect();
         assert_eq!(
-            probes, 2,
-            "each swept record must be reinjected exactly once (niubash#287), got {probes}"
+            probes,
+            vec!['a' as u16, 'b' as u16],
+            "each swept record must be reinjected once in chronological order (niubash#287/#1171)"
         );
         // Leave the shared queue clean for whatever runs next.
         drain_console(handle.0);
