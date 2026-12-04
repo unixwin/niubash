@@ -113,6 +113,59 @@ struct CwdMemo {
     display_base: String,
 }
 
+/// Drop the readline prompt-ignore markers `\x01`/`\x02` from an expanded
+/// prompt string. GNU readline display.c:437-463 (expand_prompt): the
+/// markers (RL_PROMPT_START/END_IGNORE, emitted by decode_prompt_string
+/// parse.y:6609-6622 for `\[`/`\]` when line editing is active) are
+/// width-accounting delimiters only — the DISPLAYED prompt is assembled
+/// without them, so the terminal never receives those bytes
+/// (byte-verified WSL GNU bash 5.3.0 piped-`-i`). The editor has no
+/// marker concept: it prints render_prompt_* output verbatim, so every
+/// expanded string headed for an editor surface goes through here
+/// (niubash#431, the wt91-allthemes F9 family). Width accounting is
+/// unchanged: the markers are zero-width (unicode-width control chars)
+/// and the SGR/OSC content they wrap is escape-excluded by the editor's
+/// own strip_ansi math.
+pub(crate) fn strip_readline_ignore_markers(value: &str) -> String {
+    value
+        .chars()
+        .filter(|ch| *ch != '\x01' && *ch != '\x02')
+        .collect()
+}
+
+/// The text an additive `PS1` wrapper put around the host-seeded GNU
+/// default (niubash#1125): a Python venv `activate`
+/// (`PS1="(env) ${PS1:-}"`), conda's equivalent, or VS Code shell
+/// integration (`\[<OSC 633;A>\]$PS1\[<OSC 633;B>\]`). Such a wrapper
+/// keeps the seeded skeleton intact, so it is not a prompt claim
+/// (design §14.5): the product floor keeps rendering, between the two
+/// halves, and the wrapper keeps its effect without displacing the
+/// floor. Both halves are prompt-expanded once per pre-prompt pass by
+/// `Shell::sync_bash_prompt_from_env` and arrive here with the readline
+/// ignore markers already stripped.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FloorDecoration {
+    pub(crate) prefix: String,
+    pub(crate) suffix: String,
+}
+
+impl FloorDecoration {
+    fn is_empty(&self) -> bool {
+        self.prefix.is_empty() && self.suffix.is_empty()
+    }
+}
+
+/// `left` wrapped in the floor decoration, when the face carries one.
+pub(crate) fn decorate_floor_left<'a>(
+    decoration: Option<&FloorDecoration>,
+    left: Cow<'a, str>,
+) -> Cow<'a, str> {
+    match decoration {
+        Some(decoration) => Cow::Owned(format!("{}{left}{}", decoration.prefix, decoration.suffix)),
+        None => left,
+    }
+}
+
 /// A prompt that renders the configured template with ANSI colours.
 #[derive(Clone)]
 pub struct NiubashPrompt {
@@ -127,6 +180,8 @@ pub struct NiubashPrompt {
     /// cwd chain costs several `canonicalize` calls that cannot change
     /// mid-pass (cwd moves only when a command runs, ending the pass).
     cwd_memo: Arc<Mutex<Option<CwdMemo>>>,
+    /// The pass's PS1 wrapper text around this floor (niubash#1125).
+    floor_decoration: Option<FloorDecoration>,
 }
 
 impl NiubashPrompt {
@@ -161,6 +216,7 @@ impl NiubashPrompt {
             prompt_symbol,
             styles: PromptStyles::default(),
             cwd_memo: Arc::new(Mutex::new(None)),
+            floor_decoration: None,
         }
     }
 
@@ -394,7 +450,10 @@ fn paths_equal(left: &Path, right: &Path) -> bool {
 
 impl Prompt for NiubashPrompt {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        Cow::Owned(self.render_prompt_template(&self.template))
+        decorate_floor_left(
+            self.floor_decoration.as_ref(),
+            Cow::Owned(self.render_prompt_template(&self.template)),
+        )
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {
@@ -467,6 +526,10 @@ pub struct BashPrompt {
     /// re-stamps the cell and the next render rebuilds the prompt
     /// from the landed value instead of serving the stale bake.
     live: Option<LiveBashVcs>,
+    /// The pass's PS1 wrapper text around the gitbash factory floor
+    /// (niubash#1125). A claimed PS1 never carries one: the claim's own
+    /// text already holds whatever it wraps.
+    floor_decoration: Option<FloorDecoration>,
 }
 
 /// The gitbash factory face's rebuild closure (niubash#787):
@@ -492,33 +555,19 @@ struct LiveBashVcs {
 
 impl BashPrompt {
     pub fn new(left: String, multiline: String) -> Self {
-        // GNU readline display.c:437-463 (expand_prompt): the \x01/\x02
-        // prompt-ignore markers (RL_PROMPT_START/END_IGNORE, emitted by
-        // decode_prompt_string parse.y:6609-6622 for `\[`/`\]` when line
-        // editing is active) are width-accounting delimiters only — the
-        // DISPLAYED prompt is assembled without them, so the terminal never
-        // receives those bytes (byte-verified WSL GNU bash 5.3.0 piped-`-i`).
-        // Reedline has no marker concept: it prints render_prompt_* output
-        // verbatim, so a `set -o emacs`/`set -o vi` session (themes set
-        // both) leaked the raw bytes to ConPTY and broke strict VT parsers
-        // (niubash#431, the wt91-allthemes F9 family). Strip them once here
-        // — the channel boundary every editor-rendered surface (left,
-        // right-align tail, multiline/PS2 indicator) is built from — instead
-        // of per render site. Width accounting is unchanged: the markers are
-        // zero-width (unicode-width control chars) and the SGR content they
-        // wrap was already escape-excluded by the editor's own strip_ansi
-        // math. PS0 is a DIFFERENT channel and keeps its markers: GNU writes
-        // the decoded string straight to stderr without a readline pass
-        // (eval.c:164-176 fprintf; byte-verified: PS0='\[\e[31mPRE\]' puts
-        // literal \x01 \x1b [31m PRE \x01 \x1b [0m \x02 on stderr).
-        let strip_markers = |value: String| -> String {
-            value
-                .chars()
-                .filter(|ch| *ch != '\x01' && *ch != '\x02')
-                .collect()
-        };
-        let left = strip_markers(left);
-        let multiline = strip_markers(multiline);
+        // niubash#431: a `set -o emacs`/`set -o vi` session (themes set
+        // both) turns on the engine's `\[`/`\]` -> \x01/\x02 emission, and
+        // the raw bytes leaked to ConPTY and broke strict VT parsers (the
+        // wt91-allthemes F9 family). Strip them once here — the channel
+        // boundary every editor-rendered surface (left, right-align tail,
+        // multiline/PS2 indicator) is built from — instead of per render
+        // site; see `strip_readline_ignore_markers`. PS0 is a DIFFERENT
+        // channel and keeps its markers: GNU writes the decoded string
+        // straight to stderr without a readline pass (eval.c:164-176
+        // fprintf; byte-verified: PS0='\[\e[31mPRE\]' puts literal \x01
+        // \x1b [31m PRE \x01 \x1b [0m \x02 on stderr).
+        let left = strip_readline_ignore_markers(&left);
+        let multiline = strip_readline_ignore_markers(&multiline);
         let columns = crate::terminal::terminal_columns();
         let split = crate::prompt_right_align::split_right_align(&left, columns);
         Self {
@@ -530,6 +579,7 @@ impl BashPrompt {
             // have no editor surface to render on.
             multiline,
             live: None,
+            floor_decoration: None,
         }
     }
 
@@ -595,10 +645,11 @@ impl BashPrompt {
 
 impl Prompt for BashPrompt {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        match self.refreshed() {
+        let left = match self.refreshed() {
             Some((left, _, _)) => Cow::Owned(left),
-            None => Cow::Borrowed(&self.left),
-        }
+            None => Cow::Borrowed(self.left.as_str()),
+        };
+        decorate_floor_left(self.floor_decoration.as_ref(), left)
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {
@@ -644,6 +695,31 @@ pub enum PromptBackend {
 }
 
 impl PromptBackend {
+    /// The floor decoration this face renders around its left prompt
+    /// (niubash#1125); `None` on an undecorated floor and on a claimed
+    /// PS1 face.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn floor_decoration(&self) -> Option<&FloorDecoration> {
+        match self {
+            PromptBackend::Template(prompt) => prompt.floor_decoration.as_ref(),
+            PromptBackend::Segments(adapter) => adapter.floor_decoration.as_ref(),
+            PromptBackend::Bash(prompt) => prompt.floor_decoration.as_ref(),
+        }
+    }
+
+    /// Set the floor decoration this face renders around its left prompt
+    /// (niubash#1125); `None` or an empty decoration clears it. Only floor
+    /// faces are decorated: a claimed PS1 is rebuilt as a fresh
+    /// `BashPrompt` every pass, which starts without one.
+    pub(crate) fn set_floor_decoration(&mut self, decoration: Option<FloorDecoration>) {
+        let decoration = decoration.filter(|decoration| !decoration.is_empty());
+        match self {
+            PromptBackend::Template(prompt) => prompt.floor_decoration = decoration,
+            PromptBackend::Segments(adapter) => adapter.floor_decoration = decoration,
+            PromptBackend::Bash(prompt) => prompt.floor_decoration = decoration,
+        }
+    }
+
     /// The live Vcs cell this pass's prompt renders through, if its
     /// face carries one (niubash#787): the stamped Segments face and
     /// the gitbash factory face do; a template prompt has no Vcs

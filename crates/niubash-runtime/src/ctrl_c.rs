@@ -165,7 +165,7 @@ unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> i32 {
         // waiting for it to finish. At the reedline prompt the console is
         // in raw mode so this handler rarely fires; the `0x03` keystroke
         // path is Signal::CtrlC + consume_ctrl_c.
-        rubash::script_driver::inject_console_ctrl_c();
+        crate::engine_seam::inject_console_ctrl_c();
         return 1; // handled — don't terminate the shell
     }
     if classify_console_control_event(ctrl_type) == ConsoleControlAction::RequestSessionEnd {
@@ -348,7 +348,7 @@ fn handle_console_close() {
             // so nothing stays queued for the EXIT trap's first
             // boundary). The foreground child itself receives the
             // close event directly and dies by default.
-            rubash::script_driver::inject_console_ctrl_c();
+            crate::engine_seam::inject_console_ctrl_c();
         }
     }
     if CONSOLE_CLOSE.wait_done(std::time::Duration::from_millis(CLOSE_FLUSH_WAIT_MS)) {
@@ -476,7 +476,7 @@ pub fn queue_prompt_sigint(handler_already_queued: bool) {
     }
     #[cfg(windows)]
     {
-        rubash::script_driver::inject_console_ctrl_c();
+        crate::engine_seam::inject_console_ctrl_c();
     }
     #[cfg(not(windows))]
     {
@@ -871,7 +871,7 @@ mod watch_imp {
         // process, and its handler must not queue a second note or set
         // the prompt flag for an event the watch already accounted.
         mark_self_forwarded_ctrl_c();
-        rubash::script_driver::inject_console_ctrl_c();
+        crate::engine_seam::inject_console_ctrl_c();
         if unsafe { GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0) } == 0 {
             let _ = super::take_self_forwarded_ctrl_c();
         }

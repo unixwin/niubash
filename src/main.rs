@@ -518,7 +518,7 @@ fn invocation_argv0() -> String {
 fn read_script_operand(shell: &niubash_runtime::Shell, name: &str) -> anyhow::Result<String> {
     let mut script = script_arg_to_host_path(name);
     if !script.exists() && !name.contains('/') && !name.contains('\\') {
-        if let Some(found) = shell.executor().find_script_on_path(name) {
+        if let Some(found) = shell.find_script_on_path(name) {
             script = found;
         }
     }
@@ -1510,7 +1510,6 @@ fn run_stdin_script() -> anyhow::Result<()> {
         // fd also avoids StdinLock prefetch stealing bytes from `&`
         // children that inherit fd 0 (redir1.sub, redir.tests heredocs).
         match shell
-            .executor_mut()
             .script_fd0_line(&mut line)
             .map(Ok)
             .unwrap_or_else(|| read_unbuffered_line(&mut line))?
