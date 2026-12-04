@@ -2995,6 +2995,13 @@ struct PasteChunkEditMode {
     /// compensated one. The scripted test queue pushes FRONT: it models
     /// the head slot the production face now guarantees.
     unread: Unread,
+    /// niubash#1171: the bare CR dispatched immediately before the current
+    /// key was a submit. Its LF pair tail — orphaned when the CR→LF slice
+    /// gap outran [`PASTE_LF_PROBE`], so the probe never saw the pair —
+    /// is line-ending noise, not a paste opening. Consumed (cleared) by
+    /// the next dispatched key either way, so only strict adjacency
+    /// identifies the tail.
+    cr_submit_orphan: bool,
 }
 
 /// The lookahead source of [`PasteChunkEditMode`]: yield the next queued
@@ -3388,6 +3395,7 @@ impl PasteChunkEditMode {
             enter_dismisses_menu: matches!(completion_style, CompletionStyle::Gnu),
             cycle_session: None,
             unread,
+            cr_submit_orphan: false,
         }
     }
 
@@ -3434,7 +3442,12 @@ impl PasteChunkEditMode {
         // newline by itself: humans submit with Enter, never Ctrl+J, while
         // every machine-fed line break is a CR, an LF, or the pair — and
         // the LF also catches the slow paste whose CR already slipped
-        // through as a (correct) submit.
+        // through as a (correct) submit. (The catch is carved out in
+        // `translate_event` for the LF that arrives as the VERY NEXT key
+        // after that slipped CR's submit — the pair's own orphaned tail,
+        // niubash#1171; this arm serves the LF that opens a burst on its
+        // own: an LF-only feed, or a tail arriving after other editor
+        // activity.)
         if matches!(enter.modifiers, crossterm29::event::KeyModifiers::CONTROL) {
             self.pending = Some(String::from("\n"));
             return true;
@@ -3768,6 +3781,16 @@ impl PasteChunkEditMode {
             _ => return self.delegate(raw),
         };
 
+        // niubash#1171: take the orphan-LF marker before anything else in
+        // this dispatch: it names the key dispatched immediately before
+        // this one, and only that strict adjacency identifies a pair
+        // tail. (Non-key events and key releases returned above without
+        // touching it — neither can be a pair tail, nor clear one.)
+        let prev_cr_submit = std::mem::take(&mut self.cr_submit_orphan);
+        // Captured before the translation below: `key` borrows `raw`,
+        // which the delegate calls move.
+        let raw_is_bare_cr = is_bare_enter(key)
+            && !matches!(key.modifiers, crossterm29::event::KeyModifiers::CONTROL);
         let now = Instant::now();
         let new_burst = self
             .last_event
@@ -3864,6 +3887,22 @@ impl PasteChunkEditMode {
                         }
                     }
                 }
+            } else if is_lf && prev_cr_submit {
+                // niubash#1171: this bare LF is the orphaned tail of the
+                // CRLF pair whose CR dispatched as a submit immediately
+                // before it (the CR→LF slice gap outran the probe, so
+                // the pair was never seen whole). It is line-ending
+                // noise — the same judgment the probe's no-body path
+                // makes for the LF it consumes (niubash#806). Opening a
+                // chunk on it here would steal the paste's remaining
+                // lines into the edit buffer AFTER the submitted line
+                // already ran: when that line reads stdin, the read
+                // consumes its line from the kernel queue first, and the
+                // stolen tail then strands in the buffer, never
+                // submitted. Drop the LF; the lines behind it dispatch
+                // on their own — typed into the buffer, submitted by
+                // their own CRs — the GNU typeahead shape.
+                ReedlineEvent::None
             } else if self.enter_opens_chunk(key) {
                 // Paste signature confirmed (queued LF partner, or the LF
                 // itself): start absorbing the chunk quietly instead of
@@ -3892,6 +3931,13 @@ impl PasteChunkEditMode {
         match translated {
             ReedlineEvent::Multiple(inner) => events.extend(inner),
             other => events.push(other),
+        }
+        // niubash#1171: a bare CR that reached reedline as an Enter (bare,
+        // or inside the #373 dismissal Multiple) is a submit whose LF
+        // pair tail may still be in flight behind it — remember it for
+        // the next dispatched key (see `cr_submit_orphan`).
+        if raw_is_bare_cr && events.iter().any(|e| matches!(e, ReedlineEvent::Enter)) {
+            self.cr_submit_orphan = true;
         }
         if events.len() == 1 {
             events.pop().expect("len checked")
@@ -13822,6 +13868,68 @@ mod tests {
             requeued.front(),
             Some(crossterm29::event::Event::Key(key)) if is_bare_enter(key)
         ));
+    }
+
+    /// niubash#1171: a CRLF pair sliced WIDER than the probe budget at
+    /// the paste's FIRST break. The CR submits line 1 (its LF partner is
+    /// not yet queued for the probe); the submitted line's engine `read`
+    /// consumes line 2 from the kernel queue; the orphaned LF then
+    /// reaches the editor with the paste's last line still behind it.
+    /// The LF must NOT open a chunk — the tail line dispatches on its
+    /// own and submits with its own CR. (The owner's fruit paste: line 1
+    /// ran, `read` ate line 2, line 3 stranded in the edit buffer.)
+    #[cfg(windows)]
+    #[test]
+    fn paste_chunk_detector_orphan_lf_after_submit_dropped_1171() {
+        let (mut detector, _queue) = paste_detector_and_queue(vec![]);
+        for ch in "read x".chars() {
+            detector.parse_event(paste_key(
+                crossterm29::event::KeyCode::Char(ch),
+                crossterm29::event::KeyModifiers::NONE,
+            ));
+        }
+        assert!(
+            matches!(detector.parse_event(cr()), ReedlineEvent::Enter),
+            "the sliced pair's CR is a typed submit"
+        );
+        // The orphaned LF: dropped as line-ending noise — no chunk, no
+        // park, no requeue.
+        assert!(matches!(detector.parse_event(lf()), ReedlineEvent::None));
+        assert!(
+            detector.pending.is_none(),
+            "the orphan LF must not open a chunk over the paste's tail"
+        );
+        assert!(detector.pushback.is_empty());
+        // The tail line types into the fresh buffer and submits with its
+        // own CR — nothing stranded.
+        for ch in "echo y".chars() {
+            detector.parse_event(paste_key(
+                crossterm29::event::KeyCode::Char(ch),
+                crossterm29::event::KeyModifiers::NONE,
+            ));
+        }
+        assert!(matches!(detector.parse_event(cr()), ReedlineEvent::Enter));
+        assert!(detector.pending.is_none());
+    }
+
+    /// niubash#1171: the orphan drop is strictly adjacent — an LF that
+    /// arrives after any other editor key opens its burst as before (an
+    /// LF-only paste begun right after a typed submit still folds).
+    #[cfg(windows)]
+    #[test]
+    fn paste_chunk_detector_lf_after_other_key_still_opens_chunk_1171() {
+        let (mut detector, _queue) = paste_detector_and_queue(vec![]);
+        assert!(matches!(detector.parse_event(cr()), ReedlineEvent::Enter));
+        detector.parse_event(paste_key(
+            crossterm29::event::KeyCode::Char('x'),
+            crossterm29::event::KeyModifiers::NONE,
+        ));
+        assert!(matches!(detector.parse_event(lf()), ReedlineEvent::None));
+        assert_eq!(
+            detector.pending.as_deref(),
+            Some("\n"),
+            "an LF past the adjacency window opens its chunk as before"
+        );
     }
 
     /// The #341 fold survives where paste evidence exists: a chunk opened
