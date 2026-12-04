@@ -2979,6 +2979,11 @@ struct PasteChunkEditMode {
     /// second Enter submits. `None` under `insert` and for the GNU
     /// style — every #631 path is inert then.
     cycle_session: Option<SharedCycleSession>,
+    /// niubash#1171: true when backed by the live console input queue
+    /// rather than a scripted test queue, enabling the non-consuming
+    /// `PeekConsoleInputW` lookahead so non-partner keys stay in the
+    /// kernel queue untouched without a drain-and-rewrite race.
+    live_console: bool,
     /// niubash#420: put probe-consumed events BACK into the input stream.
     /// The live console cannot unread, so the events are written back into
     /// the kernel input queue (`WriteConsoleInputW`, the #417 reinjection
@@ -3243,14 +3248,152 @@ fn win_unread(events: &[crossterm29::event::Event]) {
     crate::typeahead_guard::requeue_console_input(&records);
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(any(windows, test))]
+enum ConsoleKeyProbe {
+    /// Inert record (key release, modifier-only VK, Alt+numpad, or
+    /// non-special key with NUL char) that crossterm does not emit as a
+    /// Press event.
+    Inert,
+    /// `VK_RETURN` with Ctrl (and no Alt/Shift): the ConPTY LF partner
+    /// (`Enter + CONTROL`).
+    LfPartner,
+    /// `VK_RETURN` with no modifiers: a bare CR (`Enter`).
+    BareCr,
+    /// Plain printable text key (or Shift+text) that belongs to a paste
+    /// body.
+    PlainText,
+    /// Any other key press (control chord, Alt chord, navigation, function
+    /// key).
+    OtherPress,
+}
+
+#[cfg(any(windows, test))]
+fn classify_console_key_record(
+    key_down: bool,
+    vk: u16,
+    uchar: u16,
+    control_key_state: u32,
+) -> ConsoleKeyProbe {
+    const RIGHT_ALT_PRESSED_FLAG: u32 = 0x0001;
+    const RIGHT_CTRL_PRESSED_FLAG: u32 = 0x0004;
+    if !key_down {
+        return ConsoleKeyProbe::Inert;
+    }
+    if matches!(vk, 0x10..=0x12) {
+        return ConsoleKeyProbe::Inert;
+    }
+    let shift = (control_key_state & SHIFT_PRESSED_FLAG) != 0;
+    let ctrl = (control_key_state & (LEFT_CTRL_PRESSED_FLAG | RIGHT_CTRL_PRESSED_FLAG)) != 0;
+    let alt = (control_key_state & (LEFT_ALT_PRESSED_FLAG | RIGHT_ALT_PRESSED_FLAG)) != 0;
+    if alt && !shift && !ctrl && (0x60..=0x69).contains(&vk) {
+        return ConsoleKeyProbe::Inert;
+    }
+    if vk == 0x0D {
+        if ctrl && !alt && !shift {
+            return ConsoleKeyProbe::LfPartner;
+        }
+        if !ctrl && !alt && !shift {
+            return ConsoleKeyProbe::BareCr;
+        }
+        return ConsoleKeyProbe::OtherPress;
+    }
+    let is_special = matches!(
+        vk,
+        0x08 | 0x09 | 0x1B | 0x21..=0x28 | 0x2D | 0x2E | 0x70..=0x87
+    );
+    if is_special {
+        return ConsoleKeyProbe::OtherPress;
+    }
+    if !ctrl && !alt && uchar >= 0x20 {
+        return ConsoleKeyProbe::PlainText;
+    }
+    if uchar == 0 && !ctrl && !alt {
+        return ConsoleKeyProbe::Inert;
+    }
+    ConsoleKeyProbe::OtherPress
+}
+
+#[cfg(windows)]
+fn consume_console_records(conin: windows_sys::Win32::Foundation::HANDLE, count: usize) {
+    use windows_sys::Win32::System::Console::{ReadConsoleInputW, INPUT_RECORD};
+    if count == 0 {
+        return;
+    }
+    let mut discard: Vec<INPUT_RECORD> = vec![unsafe { std::mem::zeroed() }; count];
+    let mut read = 0u32;
+    let _ = unsafe { ReadConsoleInputW(conin, discard.as_mut_ptr(), count as u32, &mut read) };
+}
+
+#[cfg(windows)]
+fn win_peek_next_console_key_press(
+    budget: Duration,
+    consume_match: impl FnOnce(ConsoleKeyProbe) -> bool,
+) -> Option<ConsoleKeyProbe> {
+    use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+    use windows_sys::Win32::System::Console::{
+        GetNumberOfConsoleInputEvents, PeekConsoleInputW, INPUT_RECORD, KEY_EVENT,
+    };
+    use windows_sys::Win32::System::Threading::WaitForSingleObject;
+
+    let handle = crate::typeahead_guard::stdin_console_handle()?;
+    let conin = handle.0;
+    let deadline = Instant::now() + budget;
+    loop {
+        let mut avail = 0u32;
+        if unsafe { GetNumberOfConsoleInputEvents(conin, &mut avail) } != 0 && avail > 0 {
+            let cap = (avail as usize).min(64);
+            let mut buf: Vec<INPUT_RECORD> = vec![unsafe { std::mem::zeroed() }; cap];
+            let mut read = 0u32;
+            let ok = unsafe { PeekConsoleInputW(conin, buf.as_mut_ptr(), cap as u32, &mut read) };
+            if ok == 0 || read == 0 {
+                return None;
+            }
+            buf.truncate(read as usize);
+            for (idx, record) in buf.iter().enumerate() {
+                if record.EventType != KEY_EVENT as u16 {
+                    continue;
+                }
+                let key = unsafe { &record.Event.KeyEvent };
+                let probe = classify_console_key_record(
+                    key.bKeyDown != 0,
+                    key.wVirtualKeyCode,
+                    unsafe { key.uChar.UnicodeChar },
+                    key.dwControlKeyState,
+                );
+                if probe == ConsoleKeyProbe::Inert {
+                    continue;
+                }
+                if consume_match(probe) {
+                    consume_console_records(conin, idx + 1);
+                } else if idx > 0 {
+                    consume_console_records(conin, idx);
+                }
+                return Some(probe);
+            }
+            consume_console_records(conin, buf.len());
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return None;
+        }
+        let wait_ms = (remaining.as_millis() as u32).max(1);
+        if unsafe { WaitForSingleObject(conin, wait_ms) } != WAIT_OBJECT_0 {
+            return None;
+        }
+    }
+}
+
 impl PasteChunkEditMode {
     fn new(inner: Box<dyn EditMode>, completion_style: CompletionStyle) -> Self {
-        Self::with_lookahead(
+        let mut mode = Self::with_lookahead(
             inner,
             Box::new(live_lookahead),
             Box::new(live_unread),
             completion_style,
-        )
+        );
+        mode.live_console = true;
+        mode
     }
 
     /// Attach the cycle interaction's shared session cell
@@ -3387,6 +3530,7 @@ impl PasteChunkEditMode {
             menu_possible: false,
             enter_dismisses_menu: matches!(completion_style, CompletionStyle::Gnu),
             cycle_session: None,
+            live_console: false,
             unread,
         }
     }
@@ -3508,6 +3652,17 @@ impl PasteChunkEditMode {
     /// smaller budget would submit the first line of any sliced paste
     /// whose second slice rides the gap.
     fn paste_body_behind(&mut self) -> bool {
+        #[cfg(windows)]
+        if self.live_console && self.pushback.is_empty() {
+            return matches!(
+                win_peek_next_console_key_press(PASTE_CHUNK_GAP, |_| false),
+                Some(
+                    ConsoleKeyProbe::PlainText
+                        | ConsoleKeyProbe::LfPartner
+                        | ConsoleKeyProbe::BareCr
+                )
+            );
+        }
         let deadline = Instant::now() + PASTE_CHUNK_GAP;
         loop {
             let budget = deadline.saturating_duration_since(Instant::now());
@@ -3554,6 +3709,23 @@ impl PasteChunkEditMode {
     /// 10; then` executing as `_even 10; then`). A CR behind a CR is paste
     /// data — the WT empty line — never "typed submit evidence".
     fn cr_paste_partner(&mut self) -> PastePartner {
+        #[cfg(windows)]
+        if self.live_console && self.pushback.is_empty() {
+            let mid_chunk = self.pending.is_some();
+            return match win_peek_next_console_key_press(PASTE_LF_PROBE, |probe| {
+                probe == ConsoleKeyProbe::LfPartner
+                    || (mid_chunk && probe == ConsoleKeyProbe::BareCr)
+            }) {
+                Some(ConsoleKeyProbe::LfPartner) => PastePartner::LfPartner,
+                Some(ConsoleKeyProbe::BareCr) if mid_chunk => PastePartner::CrPartner(
+                    crossterm29::event::Event::Key(crossterm29::event::KeyEvent::new(
+                        crossterm29::event::KeyCode::Enter,
+                        crossterm29::event::KeyModifiers::NONE,
+                    )),
+                ),
+                _ => PastePartner::None,
+            };
+        }
         let deadline = Instant::now() + PASTE_LF_PROBE;
         loop {
             let budget = deadline.saturating_duration_since(Instant::now());
@@ -14022,6 +14194,45 @@ mod tests {
             ));
             assert!(detector.pending.is_none());
         }
+    }
+
+    #[test]
+    fn console_key_record_classifier_distinguishes_paste_partners_and_typeahead_1171() {
+        // Key releases and bare modifier presses are inert.
+        assert_eq!(
+            classify_console_key_record(false, 0x0D, 0x0D, 0),
+            ConsoleKeyProbe::Inert
+        );
+        assert_eq!(
+            classify_console_key_record(true, 0x11, 0, LEFT_CTRL_PRESSED_FLAG),
+            ConsoleKeyProbe::Inert
+        );
+        // ConPTY LF partner (VK_RETURN + Ctrl) vs Windows Terminal lone CR.
+        assert_eq!(
+            classify_console_key_record(true, 0x0D, 0x0A, LEFT_CTRL_PRESSED_FLAG),
+            ConsoleKeyProbe::LfPartner
+        );
+        assert_eq!(
+            classify_console_key_record(true, 0x0D, 0x0D, 0),
+            ConsoleKeyProbe::BareCr
+        );
+        // Plain text ('e', 'I') vs chords (Ctrl+R) and navigation (VK_UP).
+        assert_eq!(
+            classify_console_key_record(true, b'E' as u16, 'e' as u16, 0),
+            ConsoleKeyProbe::PlainText
+        );
+        assert_eq!(
+            classify_console_key_record(true, b'I' as u16, 'I' as u16, SHIFT_PRESSED_FLAG),
+            ConsoleKeyProbe::PlainText
+        );
+        assert_eq!(
+            classify_console_key_record(true, b'R' as u16, 0x12, LEFT_CTRL_PRESSED_FLAG),
+            ConsoleKeyProbe::OtherPress
+        );
+        assert_eq!(
+            classify_console_key_record(true, 0x26, 0, 0),
+            ConsoleKeyProbe::OtherPress
+        );
     }
 
     #[test]
