@@ -84,7 +84,7 @@ $ niu -c 'echo $BASH_VERSION'
 5.3.20(1)-release
 ```
 
-`--version` names the exact engine and command-layer builds the binary carries, so “which build am I talking to” always has an answer on record — the property an agent's logs depend on ([rubash#488](https://github.com/unixwin/rubash/issues/488)). v1.5.3 pins rubash `851130ce` and WinuxCmd 1.2.4; the release badge above tracks the current release.
+`--version` names the exact engine and command-layer builds the binary carries, so “which build am I talking to” always has an answer on record — the property an agent's logs depend on ([rubash#488](https://github.com/unixwin/rubash/issues/488)). v1.5.3 pins rubash `46ad5f98` (see `scripts/release/rubash-pin.json` or `niu --version`) and WinuxCmd 1.2.4; the release badge above tracks the current release.
 
 ## What niu ships
 
@@ -97,7 +97,7 @@ On Windows, one `niu.exe` carries the whole stack:
 
 The Linux and macOS builds are portable `niu` binaries that use the system's own tools. The full per-platform contract, including the honest status of every target, lives in [platform-support.md](docs/src/platform-support.md).
 
-**The MSYS boundary, stated honestly ([#1126](https://github.com/unixwin/niubash/issues/1126)):** the shell engine, WinuxCmd coreutils, and niu-git themselves contain no MSYS runtime and load no `msys-2.0.dll`. Tools that WinuxCmd does not currently ship — `gzip`, `perl`, `mount`, `tar`, `ssh`, and `xz` — are outside the bundle and resolve through the normal system `PATH`; on a machine with Git for Windows installed, that can mean Git's MSYS or mingw64 trees. That PATH fall-through is deliberate today and explicitly documented as a product-coverage boundary, not hidden by the “no MSYS runtime” claim.
+**The MSYS boundary, stated honestly ([#1126](https://github.com/unixwin/niubash/issues/1126)):** the shell engine, WinuxCmd coreutils, and niu-git themselves contain no MSYS runtime and load no `msys-2.0.dll`. Tools that WinuxCmd does not currently ship — `gzip`, `perl`, `mount`, `tar`, `ssh`, and `xz` — are outside the bundle and resolve through the normal system `PATH`; on a machine with Git for Windows installed, that can mean Git's MSYS or mingw64 trees. That PATH fall-through is the current behavior and is documented here as a product-coverage boundary rather than hidden behind the “no MSYS runtime” claim; whether and how to change it is tracked in [#1126](https://github.com/unixwin/niubash/issues/1126).
 
 ## Git and credentials
 

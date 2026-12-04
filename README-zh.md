@@ -84,7 +84,7 @@ $ niu -c 'echo $BASH_VERSION'
 5.3.20(1)-release
 ```
 
-`--version` 直接报出这个二进制携带的引擎与命令层的确切构建——“我在跟哪个构建说话”永远有案可查，这正是 agent 日志依赖的性质（[rubash#488](https://github.com/unixwin/rubash/issues/488)）。v1.5.3 锁定 rubash `851130ce` 与 WinuxCmd 1.2.4；顶部的 release 徽章自动追踪当前最新版本。
+`--version` 直接报出这个二进制携带的引擎与命令层的确切构建——“我在跟哪个构建说话”永远有案可查，这正是 agent 日志依赖的性质（[rubash#488](https://github.com/unixwin/rubash/issues/488)）。v1.5.3 锁定 rubash `46ad5f98`（详见 `scripts/release/rubash-pin.json` 或 `niu --version` 输出）与 WinuxCmd 1.2.4；顶部的 release 徽章自动追踪当前最新版本。
 
 ## 随包内容
 
@@ -97,7 +97,7 @@ $ niu -c 'echo $BASH_VERSION'
 
 Linux 与 macOS 构建是便携 `niu` 二进制，直接使用系统自带工具。各平台的完整契约（包括每个目标的诚实状态）见 [platform-support.md](docs/src/platform-support.md)。
 
-**诚实说明 MSYS 边界（[#1126](https://github.com/unixwin/niubash/issues/1126)）：** shell 引擎、WinuxCmd coreutils 与 niu-git 本身都不包含任何 MSYS 运行时，也不加载 `msys-2.0.dll`。WinuxCmd 当前未提供的工具——`gzip`、`perl`、`mount`、`tar`、`ssh` 与 `xz`——不在随包范围内，会通过正常的系统 `PATH` 解析；在安装了 Git for Windows 的机器上，这可能落入 Git 的 MSYS 或 mingw64 目录树。这种 PATH 穿透是目前的有意行为，并在此作为产品覆盖边界明确记录，而不是被“无 MSYS 运行时”的说法掩盖。
+**诚实说明 MSYS 边界（[#1126](https://github.com/unixwin/niubash/issues/1126)）：** shell 引擎、WinuxCmd coreutils 与 niu-git 本身都不包含任何 MSYS 运行时，也不加载 `msys-2.0.dll`。WinuxCmd 当前未提供的工具——`gzip`、`perl`、`mount`、`tar`、`ssh` 与 `xz`——不在随包范围内，会通过正常的系统 `PATH` 解析；在安装了 Git for Windows 的机器上，这可能落入 Git 的 MSYS 或 mingw64 目录树。这种 PATH 穿透是当前行为，并在此作为产品覆盖边界明确记录，而不是被“无 MSYS 运行时”的说法掩盖；后续是否以及如何调整见 [#1126](https://github.com/unixwin/niubash/issues/1126)。
 
 ## Git 与凭据
 
