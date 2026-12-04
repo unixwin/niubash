@@ -2732,6 +2732,10 @@ jobs:
               print
             }
           ' CHANGELOG.md > "$section_file"
+          if [ ! -s "$section_file" ]; then
+            echo "::error::CHANGELOG.md is missing a highlights section for ## [$version]"
+            exit 1
+          fi
           {
             echo "section<<HIGHLIGHTS_SECTION_EOF"
             cat "$section_file"
