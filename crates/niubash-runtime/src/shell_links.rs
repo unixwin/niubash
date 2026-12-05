@@ -370,8 +370,22 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     matches!((file_identity(a), file_identity(b)), (Some(x), Some(y)) if x == y)
 }
 
+/// A file's on-volume identity: two paths with equal identities name the
+/// same file (hardlinks share one). Windows: volume serial plus file index;
+/// elsewhere: device plus inode.
 #[cfg(windows)]
-fn file_identity(path: &Path) -> Option<(u32, u32, u32)> {
+pub(crate) type FileIdentity = (u32, u32, u32);
+#[cfg(not(windows))]
+pub(crate) type FileIdentity = (u64, u64);
+
+/// The identity of the file at `path`, following links; `None` when the
+/// path is missing or names a directory. One read per call, so a caller
+/// comparing many names against one image (the per-start command-link gate,
+/// niubash#352) reads the image's identity once instead of once per pair.
+/// On Windows a directory never opens here (no `FILE_FLAG_BACKUP_SEMANTICS`),
+/// which is what makes `Some` double as the `is_file` answer.
+#[cfg(windows)]
+pub(crate) fn file_identity(path: &Path) -> Option<FileIdentity> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::Storage::FileSystem::{
@@ -408,6 +422,13 @@ fn file_identity(path: &Path) -> Option<(u32, u32, u32)> {
             info.nFileIndexLow,
         ))
     }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn file_identity(path: &Path) -> Option<FileIdentity> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(path).ok().filter(|meta| meta.is_file())?;
+    Some((meta.dev(), meta.ino()))
 }
 
 #[cfg(not(windows))]
