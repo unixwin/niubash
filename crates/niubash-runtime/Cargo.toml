@@ -22,7 +22,11 @@ default = ["internals"]
 internals = []
 
 [dependencies]
-rubash = { version = "1.5.3", git = "https://github.com/unixwin/rubash.git", branch = "master" }
+# TEMPORARY SCAFFOLDING (niubash#1139): see the root Cargo.toml — this
+# `rev` pin stands in for `branch = "master"` only until rubash#4390
+# (script_driver::inject_console_ctrl_z() -> bool) merges into rubash
+# master. Revert to `branch = "master"` right after that merge.
+rubash = { version = "1.5.3", git = "https://github.com/unixwin/rubash.git", rev = "3d7494998d2d4ea0b762a55aca39e53cdb751600" }
 # niubash#775: the REPL bridges its live Reedline buffer/point and plugin key
 # registrations to the process-wide GNU readline ABI (`rl_line_buffer`,
 # `rl_point`, the exported keymaps). Same pinned rev as the `niu` binary's

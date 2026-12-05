@@ -28,7 +28,19 @@ resolver = "2"
 
 [dependencies]
 niubash-runtime = { path = "crates/niubash-runtime", version = "1.5.1" }
-rubash = { version = "1.5.3", git = "https://github.com/unixwin/rubash.git", branch = "master" }
+# TEMPORARY SCAFFOLDING (niubash#1139): this is a `rev` pin, not the
+# `branch = "master"` this dependency normally carries. It exists only
+# until rubash#4390 (head 3d7494998, script_driver::inject_console_ctrl_z()
+# -> bool) merges into rubash master; the Ctrl+Z rework here cannot
+# compile against master until then. Revert this line to
+# `branch = "master"` as the first follow-up commit on this PR (or a small
+# PR right after it) once #4390 is merged, and let the normal pin bump land.
+#
+# Note: while the `[patch."https://github.com/unixwin/rubash.git"]` path
+# override below is in force (local cross-repo runs and the CI clone lane),
+# that override wins over this dependency -- `../rubash` is what compiles, not
+# the `rev`. The rev takes effect only on a resolution without the patch.
+rubash = { version = "1.5.3", git = "https://github.com/unixwin/rubash.git", rev = "3d7494998d2d4ea0b762a55aca39e53cdb751600" }
 # niubash#775 / ruline#8: the full GNU readline 8.x C ABI, implemented by
 # ruline. Linked into niu so `enable -f` loadable builtins resolve `rl_*` /
 # `history_*` against this executable; build.rs anchors every exported symbol
