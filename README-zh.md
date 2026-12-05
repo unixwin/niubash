@@ -84,7 +84,7 @@ $ niu -c 'echo $BASH_VERSION'
 5.3.20(1)-release
 ```
 
-`--version` 直接报出这个二进制携带的引擎与命令层的确切构建——“我在跟哪个构建说话”永远有案可查，这正是 agent 日志依赖的性质（[rubash#488](https://github.com/unixwin/rubash/issues/488)）。v1.5.3 锁定 rubash `46ad5f98`（详见 `scripts/release/rubash-pin.json` 或 `niu --version` 输出）与 WinuxCmd 1.2.4；顶部的 release 徽章自动追踪当前最新版本。
+`--version` 直接报出这个二进制携带的引擎与命令层的确切构建——“我在跟哪个构建说话”永远有案可查，这正是 agent 日志依赖的性质（[rubash#488](https://github.com/unixwin/rubash/issues/488)）。每个版本锁定的引擎修订记录在 `scripts/release/rubash-pin.json`，该文件是这一取值的唯一来源；`niu --version` 报出实际运行的构建，WinuxCmd 1.2.4 随同一版本发布。顶部的 release 徽章自动追踪当前最新版本。
 
 ## 随包内容
 

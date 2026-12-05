@@ -84,7 +84,7 @@ $ niu -c 'echo $BASH_VERSION'
 5.3.20(1)-release
 ```
 
-`--version` names the exact engine and command-layer builds the binary carries, so “which build am I talking to” always has an answer on record — the property an agent's logs depend on ([rubash#488](https://github.com/unixwin/rubash/issues/488)). v1.5.3 pins rubash `46ad5f98` (see `scripts/release/rubash-pin.json` or `niu --version`) and WinuxCmd 1.2.4; the release badge above tracks the current release.
+`--version` names the exact engine and command-layer builds the binary carries, so “which build am I talking to” always has an answer on record — the property an agent's logs depend on ([rubash#488](https://github.com/unixwin/rubash/issues/488)). The engine revision each release pins lives in `scripts/release/rubash-pin.json`, which is the single source for that value; `niu --version` reports the build actually running, and WinuxCmd 1.2.4 rides the same release. The release badge above tracks the current release.
 
 ## What niu ships
 
