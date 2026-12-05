@@ -254,7 +254,6 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
-          rustflags: ""
 
       # Same as build-and-test: no `cargo update -p rubash` under the
       # [patch] override -- the sibling clone is already latest master and
@@ -349,7 +348,6 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           target: ${{ matrix.target }}
-          rustflags: ""
 
       # Same as the other jobs: no `cargo update -p rubash` under the
       # [patch] override -- the sibling clone is already latest master.
@@ -427,7 +425,6 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           target: x86_64-unknown-linux-musl
-          rustflags: ""
 
       # No `cargo update -p rubash` under the [patch] override, same as the
       # other jobs: the sibling clone is already latest master.
