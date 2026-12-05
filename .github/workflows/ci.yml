@@ -17,7 +17,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_TOOLCHAIN: stable
-  # niubash#1104/#1106/#1110: the eleven winuxcmd-staging-gated pins, as
+  # niubash#1104/#1106/#1110: the twelve winuxcmd-staging-gated pins, as
   # one nextest filterset shared by every workspace run that has no
   # staged WINUXCMD_PATH. Those pins run for real only in the steps that
   # carry the staged path. Excluding by name stays fail-loud: a renamed
@@ -152,7 +152,7 @@ jobs:
       # fail-fast run hid the whole runtime lib suite behind one early red
       # target); the step fails when any test fails, so the gate loses
       # nothing and keeps full signal.
-      # The eleven winuxcmd-staging-gated pins (niubash#1104/#1106) are
+      # The twelve winuxcmd-staging-gated pins (niubash#1104/#1106) are
       # excluded by the shared STAGED_PINS_FILTERSET and run for real in the
       # dedicated step below, the only step that carries WINUXCMD_PATH.
       - name: cargo nextest run (workspace, bounded 90s per test)
@@ -200,7 +200,7 @@ jobs:
       # (unixwin/rubash#4366; `tr " " "-"` emits 0x11, `tr "a-z" "A-Z"`
       # gives AZZ), a regression this suite caught on its first run.
       - name: Run winuxcmd-linked suites (niubash#955)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.winuxcmd-stage.outcome == 'success' }}
         shell: bash
         env:
           WINUXCMD_PATH: ${{ steps.winuxcmd-stage.outputs.exe }}
@@ -700,7 +700,7 @@ jobs:
       # niubash#1104: same winuxcmd staging as build-and-test (see that
       # job for the route rationale and for why the path is scoped to
       # the pin step instead of exported job-wide). The nextest run
-      # below excludes the eleven gated pins by STAGED_PINS_FILTERSET;
+      # below excludes the twelve gated pins by STAGED_PINS_FILTERSET;
       # they run in the dedicated step with WINUXCMD_PATH scoped to it.
       - name: Stage winuxcmd.exe (pinned WinuxCmd v1.2.2 release)
         id: winuxcmd-stage
@@ -746,7 +746,7 @@ jobs:
       # niubash#955: the winuxcmd-linked suites, same as build-and-test
       # (including its rubash#4366 `string_param` skip).
       - name: Run winuxcmd-linked suites (niubash#955)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.winuxcmd-stage.outcome == 'success' }}
         shell: bash
         env:
           WINUXCMD_PATH: ${{ steps.winuxcmd-stage.outputs.exe }}
