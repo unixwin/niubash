@@ -8,13 +8,26 @@
 //! install tree does NOT claim the slot. That ruling lived only in a GitHub
 //! comment; these tests pin it to the repository so the surface cannot drift
 //! back: every write, delete and run surface of the installer stays inside
-//! the app-owned tree (plus the one HKCU PATH value), and nothing in the
-//! script can even name a foreign absolute location.
+//! the app-owned tree (plus the PATH values), and nothing in the script can
+//! even name a foreign absolute location.
+//!
+//! niubash#1144 added an all-users install mode. Per-user stays the default
+//! and never elevates; elevation happens only when the user opts in (the
+//! installer's install-mode dialog or `/ALLUSERS`). Elevation is exactly what
+//! the #398 ruling relied on being absent, so these guards now pin the
+//! surface itself rather than the privilege level: even elevated, the
+//! installer writes only `{app}` and Inno-managed shell folders, the one
+//! sanctioned use of the auto program-folder constant is its own default
+//! directory, and the only registry writes are the user PATH and — from an
+//! administrative-mode routine only — the system PATH.
 //!
 //! This is the "installer script logic review" leg of the #398 verification;
 //! `scripts/installer-slot-probe.py` is the runtime leg (controlled-directory
-//! install/relink/uninstall replay with byte-identity checks).
+//! install/relink/uninstall replay with byte-identity checks), and
+//! `scripts/installer-path-probe.py` runs the PATH editing functions of the
+//! real `[Code]` section through Inno Setup's own engine (niubash#1144).
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
@@ -239,41 +252,104 @@ fn section_entries(
     found
 }
 
-/// niubash#398 ruling, fact 1: the installer never elevates, so it can never
-/// write an admin-walled foreign slot such as `C:\Program Files\Git\bin`.
+/// Non-comment `[Setup]` directives whose key is exactly `key` (case-
+/// insensitive), as `(line, value)` with the value trimmed. Matching the
+/// whole key keeps `PrivilegesRequired` from also matching
+/// `PrivilegesRequiredOverridesAllowed`.
+fn setup_directives(lines: &[(usize, String)], key: &str) -> Vec<(usize, String)> {
+    let mut in_setup = false;
+    let mut found = Vec::new();
+    for (number, line) in lines {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            in_setup = trimmed.eq_ignore_ascii_case("[Setup]");
+            continue;
+        }
+        if !in_setup || trimmed.starts_with(';') {
+            continue;
+        }
+        if let Some((name, value)) = trimmed.split_once('=') {
+            if name.trim().eq_ignore_ascii_case(key) {
+                found.push((*number, value.trim().to_string()));
+            }
+        }
+    }
+    found
+}
+
+/// niubash#398 ruling, fact 1, as amended by niubash#1144: the installer
+/// runs per user and does not elevate unless the user opts into an
+/// all-users install through Inno's own override channels — the
+/// install-mode dialog or `/ALLUSERS`. Never `PrivilegesRequired=admin`,
+/// and an upgrade keeps the mode of the install it upgrades.
 #[test]
-fn installer_requires_lowest_privileges() {
+fn installer_defaults_to_per_user_and_elevates_only_on_opt_in() {
     let lines = script_lines();
     assert!(
-        check_lowest_privileges(&lines).is_ok(),
+        check_privileges(&lines).is_ok(),
         "{}",
-        check_lowest_privileges(&lines).unwrap_err()
+        check_privileges(&lines).unwrap_err()
     );
 }
 
-fn check_lowest_privileges(lines: &[(usize, String)]) -> Result<(), String> {
-    let declared = lines_matching(lines, "PrivilegesRequired");
+fn check_privileges(lines: &[(usize, String)]) -> Result<(), String> {
+    let declared = setup_directives(lines, "PrivilegesRequired");
     if declared.len() != 1 {
         return Err(format!(
             "exactly one non-comment PrivilegesRequired line expected: {declared:?}"
         ));
     }
-    let normalized = declared[0].1.replace(' ', "").to_lowercase();
-    if normalized != "privilegesrequired=lowest" {
+    if !declared[0].1.eq_ignore_ascii_case("lowest") {
         return Err(format!(
-            "PrivilegesRequired must stay `lowest` — elevation is the only way this \
-             installer could ever touch a foreign slot like C:\\Program Files\\Git\\bin, \
-             and niubash#398's ruling is that it never does: {declared:?}"
+            "PrivilegesRequired must stay `lowest` — per-user is the default install and \
+             it never elevates (niubash#398); an all-users install is an explicit opt-in \
+             through PrivilegesRequiredOverridesAllowed (niubash#1144): {declared:?}"
+        ));
+    }
+
+    let overrides = setup_directives(lines, "PrivilegesRequiredOverridesAllowed");
+    let expected: BTreeSet<String> = ["commandline", "dialog"]
+        .iter()
+        .map(|value| value.to_string())
+        .collect();
+    let allowed: Option<BTreeSet<String>> = match overrides.as_slice() {
+        [(_, value)] => Some(
+            value
+                .split_whitespace()
+                .map(|word| word.to_ascii_lowercase())
+                .collect(),
+        ),
+        _ => None,
+    };
+    if allowed.as_ref() != Some(&expected) {
+        return Err(format!(
+            "PrivilegesRequiredOverridesAllowed must be exactly `dialog commandline` — the \
+             install-mode dialog plus /ALLUSERS and /CURRENTUSER are the only routes into an \
+             all-users install (niubash#1144): {overrides:?}"
+        ));
+    }
+
+    // UsePreviousPrivileges defaults to yes; spelling it out is allowed, but
+    // `no` would put the install-mode dialog in front of every interactive
+    // upgrade and let a stray click move an install into the other mode.
+    let previous = setup_directives(lines, "UsePreviousPrivileges");
+    if previous
+        .iter()
+        .any(|(_, value)| !value.eq_ignore_ascii_case("yes"))
+    {
+        return Err(format!(
+            "UsePreviousPrivileges must stay `yes` so an upgrade keeps the install mode of \
+             the install it upgrades (niubash#1144): {previous:?}"
         ));
     }
     Ok(())
 }
 
 /// niubash#442: `[Registry]`, `[INI]`, and `[UninstallRun]` sections are
-/// forbidden (fail-closed). The one sanctioned HKCU PATH update lives in
-/// `[Code]` (`registry_writes_confine_to_the_user_environment_path_value`);
-/// opening any of these declarative sections would create an unguarded write
-/// or execution surface.
+/// forbidden (fail-closed). The sanctioned PATH updates live in `[Code]`
+/// (`registry_writes_confine_to_the_environment_path_values`); opening any of
+/// these declarative sections would create an unguarded write or execution
+/// surface.
 #[test]
 fn installer_forbids_unguarded_sections() {
     let lines = script_lines();
@@ -303,11 +379,21 @@ fn check_forbidden_sections(lines: &[(usize, String)]) -> Result<(), String> {
     }
 }
 
+/// niubash#1144: the single sanctioned use of an auto program-folder
+/// constant — the installer's own default directory. It resolves to the
+/// per-user program folder in a per-user install and to the machine-wide one
+/// in an all-users install, and in both cases names the app's own folder,
+/// never a foreign one. Any other spelling, and any other line naming a
+/// program-folder constant, still trips the foreign-location scan.
+const SANCTIONED_DEFAULT_DIR: &str = "DefaultDirName={autopf}\\{#AppName}";
+
 /// niubash#398 ruling, fact 2: the script's world is Inno constants and
 /// relative names. No absolute drive path and no `Program Files` reference
 /// may appear anywhere — including comments and constant-folded `{autopf}` /
 /// `{pf}` spellings (niubash#442) — so the Git Bash slot cannot be named, let
-/// alone written, from this surface.
+/// alone written, from this surface. The one exception is
+/// [`SANCTIONED_DEFAULT_DIR`] (niubash#1144), whose `{#AppName}` is pinned to
+/// the product name below.
 #[test]
 fn installer_never_names_an_absolute_foreign_location() {
     let lines = script_lines();
@@ -316,11 +402,32 @@ fn installer_never_names_an_absolute_foreign_location() {
         "{}",
         check_no_foreign_locations(&lines).unwrap_err()
     );
+    assert_eq!(
+        setup_directives(&lines, "DefaultDirName"),
+        vec![(
+            lines
+                .iter()
+                .find(|(_, line)| line.trim() == SANCTIONED_DEFAULT_DIR)
+                .map(|(number, _)| *number)
+                .expect("the sanctioned DefaultDirName line is present"),
+            "{autopf}\\{#AppName}".to_string()
+        )],
+        "exactly one DefaultDirName, the sanctioned app-owned default (niubash#1144)"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|(_, line)| line.trim() == "#define AppName \"Niubash\""),
+        "{{#AppName}} in the sanctioned default directory must stay the product's own name"
+    );
 }
 
 fn check_no_foreign_locations(lines: &[(usize, String)]) -> Result<(), String> {
     let mut offenders = Vec::new();
     for (number, raw_line) in lines {
+        if raw_line.trim() == SANCTIONED_DEFAULT_DIR {
+            continue;
+        }
         let expanded = expand_foreign_inno_constants(raw_line);
         // A drive-letter absolute path: `X:` followed by `\` or `/`, where
         // the letter starts a word (this excludes URL schemes like `https:`).
@@ -356,28 +463,82 @@ fn check_no_foreign_locations(lines: &[(usize, String)]) -> Result<(), String> {
     }
 }
 
-/// Every file the installer writes or deletes lives under `{app}` (or is an
-/// exact retired name under `{app}`), so an uninstall can never leave a
-/// dangling artifact in a directory niu does not own.
+/// Every file or directory the installer writes or deletes lives under
+/// `{app}` (or is an exact retired name under `{app}`), so an uninstall can
+/// never leave a dangling artifact in a directory niu does not own — and an
+/// elevated all-users install (niubash#1144) can never reach one either.
 #[test]
 fn file_write_and_delete_surfaces_stay_under_the_app_directory() {
     let lines = script_lines();
+    assert!(
+        check_app_confined_file_surfaces(&lines).is_ok(),
+        "{}",
+        check_app_confined_file_surfaces(&lines).unwrap_err()
+    );
+}
 
-    for section in ["Files", "InstallDelete", "UninstallDelete"] {
+fn check_app_confined_file_surfaces(lines: &[(usize, String)]) -> Result<(), String> {
+    for section in ["Files", "Dirs", "InstallDelete", "UninstallDelete"] {
         let keyword = if section == "Files" {
             "DestDir"
         } else {
             "Name"
         };
-        for (number, value) in section_entries(&lines, section, keyword) {
+        for (number, value) in section_entries(lines, section, keyword) {
             let bare = value.trim_start_matches('"').trim_end_matches('"');
-            assert!(
-                bare == "{app}" || bare.starts_with("{app}\\"),
-                "[{section}] line {number} writes outside the app tree: {value:?} — \
-                 niubash#398: the installer's filesystem surface is {{app}}-confined"
-            );
+            if !(bare == "{app}" || bare.starts_with("{app}\\")) {
+                return Err(format!(
+                    "[{section}] line {number} writes outside the app tree: {value:?} — \
+                     niubash#398: the installer's filesystem surface is {{app}}-confined"
+                ));
+            }
         }
     }
+    Ok(())
+}
+
+/// niubash#1144: niu prepares its shell-root skeleton under the winuxcmd
+/// root at every start, and an all-users tree is administrator-owned, so
+/// the installer must provision exactly the runtime's list while it holds the
+/// rights. Never with a `Permissions` grant: `usr\local\bin` heads every
+/// session's PATH, and a directory ordinary accounts could write would let
+/// any of them plant commands every other account runs.
+#[test]
+fn dirs_provision_exactly_the_shell_root_skeleton() {
+    let lines = script_lines();
+    assert!(
+        check_dirs(&lines).is_ok(),
+        "{}",
+        check_dirs(&lines).unwrap_err()
+    );
+}
+
+fn check_dirs(lines: &[(usize, String)]) -> Result<(), String> {
+    let expected: BTreeSet<String> = niubash_runtime::shell::SHELL_ROOT_SKELETON
+        .iter()
+        .map(|relative| format!("{{app}}\\winuxcmd\\{}", relative.replace('/', "\\")))
+        .collect();
+    let declared: BTreeSet<String> = section_entries(lines, "Dirs", "Name")
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    if declared != expected {
+        return Err(format!(
+            "[Dirs] must provision exactly the runtime shell-root skeleton \
+             (niubash_runtime::shell::SHELL_ROOT_SKELETON under {{app}}\\winuxcmd); \
+             missing: {:?}, unexpected: {:?}",
+            expected.difference(&declared).collect::<Vec<_>>(),
+            declared.difference(&expected).collect::<Vec<_>>()
+        ));
+    }
+    let grants = section_entries(lines, "Dirs", "Permissions");
+    if !grants.is_empty() {
+        return Err(format!(
+            "[Dirs] entries must not grant Permissions — an all-users tree stays writable \
+             by administrators only (niubash#1144): {grants:?}"
+        ));
+    }
+    Ok(())
 }
 
 /// Inno wildcard match, `*` = any run, case-insensitive — enough for the
@@ -529,40 +690,108 @@ fn check_run_and_sys_binaries(lines: &[(usize, String)]) -> Result<(), String> {
     Ok(())
 }
 
-/// The only registry surface is the user `Environment\Path` value: add on
-/// install (the PATH task), sweep on uninstall. Anything else — an uninstall
-/// that wrote a marker, a repair that poked a foreign registration — would be
-/// a #398-shaped surprise: state left behind that outlives the app tree.
+/// The only registry surface is the two `Environment\Path` values: the user
+/// one (`HKCU\Environment`) for a per-user install and — niubash#1144 — the
+/// system one (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\
+/// Environment`) for an all-users install, added on install (the PATH
+/// tasks) and swept on uninstall. The system value may only be written from
+/// a routine that checks `IsAdminInstallMode` first, and nothing may delete
+/// registry state at all. Anything else — an uninstall that wrote a marker,
+/// a repair that poked a foreign registration — would be a #398-shaped
+/// surprise: state left behind that outlives the app tree.
 #[test]
-fn registry_writes_confine_to_the_user_environment_path_value() {
+fn registry_writes_confine_to_the_environment_path_values() {
     let lines = script_lines();
-    let writes = lines_matching(&lines, "RegWrite");
     assert!(
-        !writes.is_empty(),
-        "the PATH task requires its registry writes; found none — did the \
-         mechanism move? Update this guard with it deliberately"
+        check_registry_writes(&lines).is_ok(),
+        "{}",
+        check_registry_writes(&lines).unwrap_err()
     );
-    for (number, line) in &writes {
-        assert!(
-            line.contains("HKEY_CURRENT_USER"),
-            "line {number}: registry write outside HKEY_CURRENT_USER: {line:?}"
-        );
-        assert!(
-            line.contains("NiubashEnvironmentKey") && line.contains("NiubashPathValueName"),
-            "line {number}: registry write outside the Environment\\Path value: {line:?}"
+}
+
+/// The index (into `lines`) of the `[Code]` routine header — the nearest
+/// `procedure`/`function` line — enclosing `line_index`.
+fn enclosing_routine(lines: &[(usize, String)], line_index: usize) -> Option<usize> {
+    lines[..=line_index].iter().rposition(|(_, line)| {
+        let lower = line.trim_start().to_ascii_lowercase();
+        lower.starts_with("procedure ") || lower.starts_with("function ")
+    })
+}
+
+fn check_registry_writes(lines: &[(usize, String)]) -> Result<(), String> {
+    let writes: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, line))| !line.trim_start().starts_with(';') && line.contains("RegWrite"))
+        .map(|(index, _)| index)
+        .collect();
+    if writes.is_empty() {
+        return Err(
+            "the PATH tasks require their registry writes; found none — did the \
+                    mechanism move? Update this guard with it deliberately"
+                .to_string(),
         );
     }
-    // The constants those writes go through pin the exact key and value.
-    let key_line = lines_matching(&lines, "NiubashEnvironmentKey =");
-    let value_line = lines_matching(&lines, "NiubashPathValueName =");
-    assert!(
-        key_line.iter().any(|(_, l)| l.contains("'Environment'")),
-        "NiubashEnvironmentKey must name the HKCU 'Environment' key: {key_line:?}"
-    );
-    assert!(
-        value_line.iter().any(|(_, l)| l.contains("'Path'")),
-        "NiubashPathValueName must name the 'Path' value: {value_line:?}"
-    );
+    for index in writes {
+        let (number, line) = &lines[index];
+        if !line.contains("NiubashPathValueName") {
+            return Err(format!(
+                "line {number}: registry write outside the Environment\\Path value: {line:?}"
+            ));
+        }
+        let user = line.contains("HKEY_CURRENT_USER") && line.contains("NiubashUserEnvironmentKey");
+        let machine =
+            line.contains("HKEY_LOCAL_MACHINE") && line.contains("NiubashMachineEnvironmentKey");
+        if user == machine {
+            return Err(format!(
+                "line {number}: registry write is neither the user PATH \
+                 (HKEY_CURRENT_USER + NiubashUserEnvironmentKey) nor the system PATH \
+                 (HKEY_LOCAL_MACHINE + NiubashMachineEnvironmentKey): {line:?}"
+            ));
+        }
+        if machine {
+            // niubash#1144: the system value is reachable only from a routine
+            // that checks the administrative install mode before the write
+            // (affirmatively — a negated check guards nothing).
+            let guarded = enclosing_routine(lines, index).is_some_and(|header| {
+                lines[header..index].iter().any(|(_, routine_line)| {
+                    routine_line.contains("IsAdminInstallMode")
+                        && !routine_line.contains("not IsAdminInstallMode")
+                })
+            });
+            if !guarded {
+                return Err(format!(
+                    "line {number}: system PATH write outside an IsAdminInstallMode-guarded \
+                     routine — only an all-users install may touch HKLM: {line:?}"
+                ));
+            }
+        }
+    }
+    if let Some((number, line)) = lines
+        .iter()
+        .find(|(_, line)| !line.trim_start().starts_with(';') && line.contains("RegDelete"))
+    {
+        return Err(format!(
+            "line {number}: the installer never deletes registry state: {line:?}"
+        ));
+    }
+    // The constants those writes go through pin the exact keys and value.
+    for (constant, literal) in [
+        ("NiubashUserEnvironmentKey =", "'Environment'"),
+        (
+            "NiubashMachineEnvironmentKey =",
+            "'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'",
+        ),
+        ("NiubashPathValueName =", "'Path'"),
+    ] {
+        let declared = lines_matching(lines, constant);
+        if declared.len() != 1 || !declared[0].1.contains(literal) {
+            return Err(format!(
+                "{constant} must be declared once as {literal}: {declared:?}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Shortcuts point at the payload in {app}; their locations are Inno-managed
@@ -589,6 +818,220 @@ fn shortcuts_point_into_the_app_tree() {
              folders {SHELL_FOLDER_PREFIXES:?}: {value:?}"
         );
     }
+}
+
+/// niubash#1144: an all-users install puts its links in the shared Start
+/// menu and desktop, so their start directory must resolve per account at
+/// launch — the literal `%USERPROFILE%`, which the shell expands — never a
+/// profile path an Inno constant froze at install time (`{%USERPROFILE}`
+/// would start every account in the profile of whoever ran Setup).
+#[test]
+fn shortcuts_start_in_each_accounts_own_profile() {
+    let lines = script_lines();
+    assert!(
+        check_shortcut_working_dirs(&lines).is_ok(),
+        "{}",
+        check_shortcut_working_dirs(&lines).unwrap_err()
+    );
+}
+
+fn check_shortcut_working_dirs(lines: &[(usize, String)]) -> Result<(), String> {
+    let icons = section_rows(lines, "Icons");
+    if icons.is_empty() {
+        return Err("no [Icons] entries found — update this guard deliberately".to_string());
+    }
+    for (number, row) in icons {
+        match row_value(&row, "WorkingDir") {
+            Some("%USERPROFILE%") => {}
+            other => {
+                return Err(format!(
+                    "[Icons] line {number}: WorkingDir must be the literal %USERPROFILE% \
+                     (expanded per account at launch), got {other:?}"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every non-comment entry of `section` as `(line, [(key, value)])`, keys as
+/// written and values unquoted — the same `;`-separated parameter shape
+/// [`section_entries`] reads one key from.
+fn section_rows(lines: &[(usize, String)], section: &str) -> Vec<(usize, Vec<(String, String)>)> {
+    let header = format!("[{section}]");
+    let mut in_section = false;
+    let mut rows = Vec::new();
+    for (number, line) in lines {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            in_section = trimmed == header;
+            continue;
+        }
+        if !in_section || trimmed.starts_with(';') || trimmed.is_empty() {
+            continue;
+        }
+        let row = trimmed
+            .split(';')
+            .filter_map(|piece| {
+                let (key, value) = piece.split_once(':')?;
+                Some((
+                    key.trim().to_string(),
+                    value.trim().trim_matches('"').to_string(),
+                ))
+            })
+            .collect();
+        rows.push((*number, row));
+    }
+    rows
+}
+
+fn row_value<'a>(row: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    row.iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(key))
+        .map(|(_, value)| value.as_str())
+}
+
+/// niubash#1144: the steps that only make sense in one install mode carry
+/// that mode in the script itself, where a later edit cannot drop it
+/// silently:
+/// - each PATH task exists in its own mode only (`path` writes the user
+///   PATH, `machinepath` the system PATH);
+/// - the Windows Terminal profile is a per-user setting, so its step runs
+///   as the account that started Setup, not the elevated administrator;
+/// - the WT-form shortcut rewrite bakes one account's `wt.exe` alias and
+///   profile into a link, so it runs in per-user installs only — an
+///   all-users install's shared links keep the direct `niu.exe` form.
+#[test]
+fn install_mode_specific_steps_are_gated() {
+    let lines = script_lines();
+    assert!(
+        check_mode_gates(&lines).is_ok(),
+        "{}",
+        check_mode_gates(&lines).unwrap_err()
+    );
+}
+
+fn check_mode_gates(lines: &[(usize, String)]) -> Result<(), String> {
+    let tasks = section_rows(lines, "Tasks");
+    for (task, check) in [
+        ("path", "not IsAdminInstallMode"),
+        ("machinepath", "IsAdminInstallMode"),
+    ] {
+        let found: Vec<_> = tasks
+            .iter()
+            .filter(|(_, row)| row_value(row, "Name") == Some(task))
+            .collect();
+        match found.as_slice() {
+            [(_, row)] if row_value(row, "Check") == Some(check) => {}
+            _ => {
+                return Err(format!(
+                    "[Tasks] must declare `{task}` exactly once with `Check: {check}`: {found:?}"
+                ));
+            }
+        }
+    }
+
+    let run = section_rows(lines, "Run");
+    let step = |needle: &str| -> Result<Vec<(String, String)>, String> {
+        let found: Vec<_> = run
+            .iter()
+            .filter(|(_, row)| row_value(row, "Parameters").is_some_and(|p| p.contains(needle)))
+            .collect();
+        match found.as_slice() {
+            [(_, row)] => Ok(row.clone()),
+            _ => Err(format!(
+                "[Run] must carry exactly one `{needle}` step: {found:?}"
+            )),
+        }
+    };
+
+    let profile = step("--install-wt-profile")?;
+    let flags = row_value(&profile, "Flags").unwrap_or_default();
+    if !flags
+        .split_whitespace()
+        .any(|flag| flag == "runasoriginaluser")
+    {
+        return Err(format!(
+            "the --install-wt-profile step must run as the original user \
+             (runasoriginaluser): {profile:?}"
+        ));
+    }
+
+    let shortcuts = step("--install-wt-shortcuts")?;
+    if row_value(&shortcuts, "Check") != Some("not IsAdminInstallMode") {
+        return Err(format!(
+            "the --install-wt-shortcuts step must be gated `Check: not IsAdminInstallMode` \
+             — all-users links are shared by every account: {shortcuts:?}"
+        ));
+    }
+    Ok(())
+}
+
+/// niubash#1144: the runtime reads the installer's registration — its
+/// uninstall key is named after the AppId — to tell an all-users tree from
+/// a per-user one. The two spellings must name the same id.
+/// niubash#1144 (acceptance #3): Setup must detect an existing installation of
+/// the opposite mode (HKCU when installing all-users, HKLM when installing
+/// per-user) in `InitializeSetup` and refuse silent coexistence.
+#[test]
+fn initialize_setup_detects_opposite_mode_install_in_both_directions() {
+    let lines = script_lines();
+    let header = lines
+        .iter()
+        .position(|(_, line)| line.trim_start().starts_with("function InitializeSetup("))
+        .expect("installer/niubash.iss must define InitializeSetup for cross-mode detection");
+    let end = lines[header + 1..]
+        .iter()
+        .position(|(_, line)| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("procedure ") || trimmed.starts_with("function ")
+        })
+        .map(|offset| header + 1 + offset)
+        .unwrap_or(lines.len());
+    let body: String = lines[header..end]
+        .iter()
+        .map(|(_, line)| line.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        body.contains("IsAdminInstallMode"),
+        "InitializeSetup must branch on IsAdminInstallMode"
+    );
+    assert!(
+        body.contains("HKEY_CURRENT_USER") && body.contains("HKEY_LOCAL_MACHINE"),
+        "InitializeSetup must probe both HKCU and HKLM for opposite-mode installs"
+    );
+    assert!(
+        body.contains("RegKeyExists(") && body.contains("NiubashUninstallSubkey"),
+        "InitializeSetup must check NiubashUninstallSubkey via RegKeyExists"
+    );
+    assert!(
+        body.contains("SuppressibleMsgBox(") && body.contains("Result := False"),
+        "InitializeSetup must prompt the user and abort when the opposite mode is installed"
+    );
+    let expected_subkey = niubash_runtime::install_scope::inno_uninstall_subkey();
+    let subkey_decls = lines_matching(&lines, "NiubashUninstallSubkey =");
+    assert_eq!(
+        subkey_decls.len(),
+        1,
+        "NiubashUninstallSubkey must be declared once"
+    );
+    assert!(
+        subkey_decls[0].1.contains(&expected_subkey),
+        "NiubashUninstallSubkey must match install_scope::inno_uninstall_subkey() ({expected_subkey})"
+    );
+}
+
+#[test]
+fn app_id_matches_the_runtime_registration_probe() {
+    let lines = script_lines();
+    let define = lines
+        .iter()
+        .find_map(|(_, line)| line.trim().strip_prefix("#define AppId "))
+        .expect("installer/niubash.iss defines AppId");
+    // Inno escapes a literal `{` by doubling it.
+    let app_id = define.trim().trim_matches('"').replacen("{{", "{", 1);
+    assert_eq!(app_id, niubash_runtime::install_scope::INNO_APP_ID);
 }
 
 /// niubash#442 adversarial mutation suite: verify that the CR mutation
@@ -675,7 +1118,7 @@ fn cr_adversarial_mutations_are_rejected() {
             }
         })
         .collect();
-    let err = check_lowest_privileges(&m5).unwrap_err();
+    let err = check_privileges(&m5).unwrap_err();
     assert!(
         err.contains("non-comment PrivilegesRequired"),
         "rejection must name the privileges directive: {err}"
@@ -749,4 +1192,221 @@ fn cr_adversarial_mutations_are_rejected() {
         err.contains("absolute path"),
         "folded {{commonappdata}} must surface as a foreign absolute path: {err}"
     );
+}
+
+/// Replace every line for which `matches` holds with `replacement`.
+fn mutate_lines(
+    base: &[(usize, String)],
+    matches: impl Fn(&str) -> bool,
+    replacement: &str,
+) -> Vec<(usize, String)> {
+    let mutated: Vec<(usize, String)> = base
+        .iter()
+        .map(|(number, line)| {
+            if matches(line.as_str()) {
+                (*number, replacement.to_string())
+            } else {
+                (*number, line.clone())
+            }
+        })
+        .collect();
+    assert_ne!(mutated, base, "the mutation must change the script");
+    mutated
+}
+
+/// Insert `line` right after the `header` section line.
+fn insert_after_header(base: &[(usize, String)], header: &str, line: &str) -> Vec<(usize, String)> {
+    let mut mutated = base.to_vec();
+    let index = mutated
+        .iter()
+        .position(|(_, existing)| existing.trim() == header)
+        .unwrap_or_else(|| panic!("{header} section exists"));
+    mutated.insert(index + 1, (999, line.to_string()));
+    mutated
+}
+
+/// niubash#1144 adversarial mutations: the all-users mode widened what the
+/// installer COULD do once elevated, so each guard above must still reject
+/// the edits that would turn that into a foreign write — and name the
+/// surface that tripped it.
+#[test]
+fn issue1144_mutations_are_rejected() {
+    let base = script_lines();
+    type Check = fn(&[(usize, String)]) -> Result<(), String>;
+    let checks: [Check; 7] = [
+        check_privileges,
+        check_no_foreign_locations,
+        check_app_confined_file_surfaces,
+        check_dirs,
+        check_registry_writes,
+        check_shortcut_working_dirs,
+        check_mode_gates,
+    ];
+    for check in checks {
+        check(&base).expect("the shipped script passes every guard");
+    }
+
+    // 1. Unconditional elevation.
+    let m = mutate_lines(
+        &base,
+        |l| l.trim() == "PrivilegesRequired=lowest",
+        "PrivilegesRequired=admin",
+    );
+    let err = check_privileges(&m).unwrap_err();
+    assert!(err.contains("`lowest`"), "{err}");
+
+    // 2. The dialog dropped (or any other override set).
+    let m = mutate_lines(
+        &base,
+        |l| l.trim().starts_with("PrivilegesRequiredOverridesAllowed="),
+        "PrivilegesRequiredOverridesAllowed=commandline",
+    );
+    let err = check_privileges(&m).unwrap_err();
+    assert!(err.contains("PrivilegesRequiredOverridesAllowed"), "{err}");
+
+    // 3. Upgrades that may silently switch install mode.
+    let m = mutate_lines(
+        &base,
+        |l| l.trim().starts_with("UsePreviousPrivileges="),
+        "UsePreviousPrivileges=no",
+    );
+    let err = check_privileges(&m).unwrap_err();
+    assert!(err.contains("UsePreviousPrivileges"), "{err}");
+
+    // 4. The sanctioned default directory re-aimed at a foreign folder.
+    let m = mutate_lines(
+        &base,
+        |l| l.trim() == SANCTIONED_DEFAULT_DIR,
+        r"DefaultDirName={autopf}\Git",
+    );
+    let err = check_no_foreign_locations(&m).unwrap_err();
+    assert!(err.contains("Program Files"), "{err}");
+
+    // 5. A [Dirs] grant that would let any account write a PATH directory.
+    let m = mutate_lines(
+        &base,
+        |l| {
+            l.trim()
+                .starts_with(r#"Name: "{app}\winuxcmd\usr\local\bin""#)
+        },
+        r#"Name: "{app}\winuxcmd\usr\local\bin"; Permissions: users-modify; Flags: uninsalwaysuninstall"#,
+    );
+    let err = check_dirs(&m).unwrap_err();
+    assert!(err.contains("Permissions"), "{err}");
+
+    // 6. A [Dirs] entry outside the app tree.
+    let m = insert_after_header(&base, "[Dirs]", r#"Name: "{autopf}\Git\bin""#);
+    let err = check_app_confined_file_surfaces(&m).unwrap_err();
+    assert!(err.contains("[Dirs]"), "{err}");
+    assert!(check_no_foreign_locations(&m).is_err());
+
+    // 7. The provisioned skeleton drifting from the runtime's list.
+    let m: Vec<(usize, String)> = base
+        .iter()
+        .filter(|(_, l)| !l.contains(r"{app}\winuxcmd\dev\shm"))
+        .cloned()
+        .collect();
+    let err = check_dirs(&m).unwrap_err();
+    assert!(err.contains("missing") && err.contains("shm"), "{err}");
+
+    // 8. A system PATH write from a routine that never checks the mode.
+    let mut m = base.clone();
+    for line in [
+        "procedure SneakyMachineWrite();",
+        "begin",
+        "  RegWriteExpandStringValue(HKEY_LOCAL_MACHINE, NiubashMachineEnvironmentKey, NiubashPathValueName, 'x');",
+        "end;",
+    ] {
+        m.push((999, line.to_string()));
+    }
+    let err = check_registry_writes(&m).unwrap_err();
+    assert!(err.contains("IsAdminInstallMode"), "{err}");
+
+    // 9. A negated mode check guards nothing.
+    let mut m = base.clone();
+    for line in [
+        "procedure SneakyNegatedWrite();",
+        "begin",
+        "  if not IsAdminInstallMode then",
+        "    RegWriteExpandStringValue(HKEY_LOCAL_MACHINE, NiubashMachineEnvironmentKey, NiubashPathValueName, 'x');",
+        "end;",
+    ] {
+        m.push((999, line.to_string()));
+    }
+    let err = check_registry_writes(&m).unwrap_err();
+    assert!(err.contains("IsAdminInstallMode"), "{err}");
+
+    // 10. A mixed root/key pair.
+    let mut m = base.clone();
+    m.push((
+        999,
+        "  RegWriteExpandStringValue(HKEY_LOCAL_MACHINE, NiubashUserEnvironmentKey, NiubashPathValueName, 'x');"
+            .to_string(),
+    ));
+    let err = check_registry_writes(&m).unwrap_err();
+    assert!(err.contains("neither"), "{err}");
+
+    // 11. A foreign registry value.
+    let mut m = base.clone();
+    m.push((
+        999,
+        r"  RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Classes\.sh', '', 'x');".to_string(),
+    ));
+    let err = check_registry_writes(&m).unwrap_err();
+    assert!(err.contains("Environment\\Path"), "{err}");
+
+    // 12. Deleting registry state.
+    let mut m = base.clone();
+    m.push((
+        999,
+        r"  RegDeleteKeyIncludingSubkeys(HKEY_LOCAL_MACHINE, 'Software\GitForWindows');"
+            .to_string(),
+    ));
+    let err = check_registry_writes(&m).unwrap_err();
+    assert!(err.contains("never deletes"), "{err}");
+
+    // 13. The system key constant re-aimed.
+    let m = mutate_lines(
+        &base,
+        |l| l.contains("NiubashMachineEnvironmentKey ="),
+        r"  NiubashMachineEnvironmentKey = 'SOFTWARE\Microsoft\Command Processor';",
+    );
+    let err = check_registry_writes(&m).unwrap_err();
+    assert!(err.contains("NiubashMachineEnvironmentKey"), "{err}");
+
+    // 14. A start directory frozen at install time.
+    let m = mutate_lines(
+        &base,
+        |l| l.trim().starts_with(r#"Name: "{group}\Niubash""#),
+        r#"Name: "{group}\Niubash"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\assets\niubash-icon.ico""#,
+    );
+    let err = check_shortcut_working_dirs(&m).unwrap_err();
+    assert!(err.contains("%USERPROFILE%"), "{err}");
+
+    // 15. The WT profile step written as the elevated account.
+    let m = mutate_lines(
+        &base,
+        |l| l.contains("--install-wt-profile --quiet"),
+        r#"Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; Flags: runhidden waituntilterminated; Tasks: wtprofile"#,
+    );
+    let err = check_mode_gates(&m).unwrap_err();
+    assert!(err.contains("runasoriginaluser"), "{err}");
+
+    // 16. The WT-form rewrite let loose on shared all-users links.
+    let m = mutate_lines(
+        &base,
+        |l| l.contains("--install-wt-shortcuts --quiet"),
+        r#"Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-shortcuts --quiet --update-only"; Flags: runhidden waituntilterminated; Tasks: wtprofile"#,
+    );
+    let err = check_mode_gates(&m).unwrap_err();
+    assert!(err.contains("not IsAdminInstallMode"), "{err}");
+
+    // 17. The system PATH task offered in a per-user install.
+    let m = mutate_lines(
+        &base,
+        |l| l.trim().starts_with(r#"Name: "machinepath""#),
+        r#"Name: "machinepath"; Description: "Add Niubash to the system PATH for all users"; Flags: checkedonce"#,
+    );
+    let err = check_mode_gates(&m).unwrap_err();
+    assert!(err.contains("machinepath"), "{err}");
 }

@@ -6786,6 +6786,30 @@ fn compatible_shell_path_from_env() -> Option<PathBuf> {
     Some(PathBuf::from(path))
 }
 
+/// The directories every shell root carries, relative to the root.
+///
+/// /tmp is intentionally absent: it is backed by the real Windows temp
+/// directory (unixwin/niubash#94), never by the install tree. dev/shm is
+/// provisioned with the tree (niubash#758): scripts use it as the POSIX
+/// shared-memory scratch directory, and on the payload root it is simply a
+/// real directory — the MSYS2/Cygwin arrangement, where /dev/shm is likewise
+/// a plain directory in the install tree.
+///
+/// niubash#1144: an all-users install lives in an administrator-owned tree
+/// that ordinary sessions cannot write, so the installer provisions this
+/// exact list at install time (`installer/niubash.iss` `[Dirs]`, under
+/// `{app}\winuxcmd`); `tests/installer_surface.rs` pins the two lists
+/// together.
+pub const SHELL_ROOT_SKELETON: [&str; 7] = [
+    "bin",
+    "usr/bin",
+    "usr/local/bin",
+    "etc",
+    "var",
+    "dev",
+    "dev/shm",
+];
+
 fn prepare_shell_root(winuxcmd_path: Option<&Path>) -> anyhow::Result<Option<PathBuf>> {
     if !cfg!(windows) {
         return Ok(None);
@@ -6799,24 +6823,52 @@ fn prepare_shell_root(winuxcmd_path: Option<&Path>) -> anyhow::Result<Option<Pat
         return Ok(None);
     };
 
-    // /tmp is intentionally absent: it is backed by the real Windows temp
-    // directory (unixwin/niubash#94), never by the install tree.
-    // dev/shm is provisioned with the tree (niubash#758): scripts use it
-    // as the POSIX shared-memory scratch directory, and on the payload
-    // root it is simply a real directory — the MSYS2/Cygwin arrangement,
-    // where /dev/shm is likewise a plain directory in the install tree.
-    for relative in [
-        "bin",
-        "usr/bin",
-        "usr/local/bin",
-        "etc",
-        "var",
-        "dev",
-        "dev/shm",
-    ] {
-        std::fs::create_dir_all(root.join(relative))?;
-    }
+    provision_shell_root_skeleton(&root)?;
     Ok(Some(root))
+}
+
+/// Create the [`SHELL_ROOT_SKELETON`] under `root`.
+///
+/// niubash#1144: an all-users install tree is administrator-owned, so an
+/// unelevated session cannot create anything inside it. The installer
+/// provisions the skeleton for exactly that reason; should a directory still
+/// be missing there (a tree laid down by hand, or by an installer that
+/// predates the provisioning), the session keeps the root and loses only that
+/// directory's POSIX spelling — a refused write is never a reason to fail
+/// every shell start. Any other failure (a file squatting on a skeleton name,
+/// a vanished volume) still fails the start, as it always did.
+fn provision_shell_root_skeleton(root: &Path) -> std::io::Result<()> {
+    for relative in SHELL_ROOT_SKELETON {
+        let dir = root.join(relative);
+        tolerate_read_only_tree(&dir, std::fs::create_dir_all(&dir))?;
+    }
+    Ok(())
+}
+
+/// The skeleton policy for one directory's creation `outcome`: a read-only
+/// tree's refusal is logged and absorbed, every other error propagates.
+fn tolerate_read_only_tree(dir: &Path, outcome: std::io::Result<()>) -> std::io::Result<()> {
+    match outcome {
+        Err(error) if is_read_only_tree_error(&error) => {
+            log::debug!(
+                "shell root directory {} is not writable here ({error}); \
+                 continuing without it (niubash#1144)",
+                dir.display()
+            );
+            Ok(())
+        }
+        other => other,
+    }
+}
+
+/// The refusals a read-only install tree produces: an ACL that denies this
+/// account (an administrator-owned all-users tree), or a write-protected
+/// volume.
+fn is_read_only_tree_error(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem
+    )
 }
 
 /// Publish the session's shell root to the process environment as
@@ -10054,6 +10106,45 @@ complete -F _envtooldyn_hook envtooldyn
         assert_eq!(std::env::var_os("NIU_ROOT").map(PathBuf::from), Some(root));
 
         let _ = std::fs::remove_dir_all(other);
+    }
+
+    /// niubash#1144: an all-users install tree refuses unelevated writes.
+    /// That refusal may cost one directory's POSIX spelling, never the
+    /// session; every other creation failure still fails the start.
+    #[test]
+    fn shell_root_skeleton_absorbs_only_read_only_tree_refusals() {
+        let dir = Path::new(r"C:\Program Files\Niubash\winuxcmd\etc");
+        assert!(tolerate_read_only_tree(dir, Ok(())).is_ok());
+        for kind in [
+            std::io::ErrorKind::PermissionDenied,
+            std::io::ErrorKind::ReadOnlyFilesystem,
+        ] {
+            assert!(
+                tolerate_read_only_tree(dir, Err(std::io::Error::from(kind))).is_ok(),
+                "{kind:?} is a read-only tree's refusal and must be absorbed"
+            );
+        }
+        for kind in [
+            std::io::ErrorKind::AlreadyExists,
+            std::io::ErrorKind::NotFound,
+            std::io::ErrorKind::Other,
+        ] {
+            let error = tolerate_read_only_tree(dir, Err(std::io::Error::from(kind))).unwrap_err();
+            assert_eq!(error.kind(), kind, "{kind:?} must still fail the start");
+        }
+    }
+
+    /// A writable root receives every directory of the skeleton the
+    /// installer also provisions, and re-provisioning is a no-op.
+    #[test]
+    fn shell_root_skeleton_provisions_every_listed_directory() {
+        let root = unique_temp_dir("niubash-skeleton-root");
+        provision_shell_root_skeleton(&root).unwrap();
+        for relative in SHELL_ROOT_SKELETON {
+            assert!(root.join(relative).is_dir(), "{relative} was not created");
+        }
+        provision_shell_root_skeleton(&root).unwrap();
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
