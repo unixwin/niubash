@@ -73,6 +73,18 @@
                              DisplayName="Niubash"
                              PublicFolder="Public" />
         </uap3:Extension>
+        <!-- niubash#1113: register .sh and .bash in the Windows "Open with"
+             candidate list for Store/MSIX installs (MSIX fileTypeAssociation
+             never forces a default handler; .bats is deliberately omitted). -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="shscript">
+            <uap:DisplayName>Niubash Script</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.sh</uap:FileType>
+              <uap:FileType>.bash</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
       </Extensions>
       <uap:VisualElements
           DisplayName="Niubash"

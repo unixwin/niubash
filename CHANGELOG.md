@@ -4,6 +4,10 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Windows `.sh`/`.bash` Open-with file association (`niu associate`, #1113)**: registers the per-user `Niubash.Script` ProgID and `OpenWithProgids` entries across the `niu associate` CLI (`--set-default`, `--status`, `--remove`), Inno Setup, Scoop, and MSIX without touching Explorer's hash-protected `UserChoice`.
+
 ## [1.5.3] - 2026-12-02
 
 ### Fixed
