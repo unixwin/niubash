@@ -6,9 +6,11 @@
 #   scripts/readline-plugin-probes/run.sh [options]
 #
 # Options:
-#   --niu PATH       niu executable to probe (default: target/debug/niu)
+#   --niu PATH       niu executable to probe (default: target/debug/niu,
+#                    target/release/niu with --release)
 #   --build          cargo build --locked --bin niu before probing
-#   --probe NAME     run one probe (see --list)
+#   --release        build, and default --niu to, the release profile
+#   --probe NAME     run one probe (repeatable; see --list)
 #   --timeout SEC    per-PTY-expect timeout (default: 20)
 #   --keep           keep the work directory (transcripts, logs, .so)
 #   --list           list probe names and exit
@@ -27,6 +29,7 @@ fixtures=$probes_dir/fixtures
 
 niu_arg=${NIU_BIN:-}
 do_build=0
+profile=debug
 only=
 keep=0
 timeout=20
@@ -52,9 +55,16 @@ while [ "$#" -gt 0 ]; do
             do_build=1
             shift
             ;;
+        --release)
+            profile=release
+            shift
+            ;;
         --probe)
             [ "$#" -ge 2 ] || { echo "error: --probe needs a name" >&2; exit 2; }
-            only=$2
+            case " $only " in
+                *" $2 "*) ;;
+                *) only="${only:+$only }$2" ;;
+            esac
             shift 2
             ;;
         --timeout)
@@ -82,13 +92,15 @@ while [ "$#" -gt 0 ]; do
 done
 
 if [ -n "$only" ]; then
-    case " $(printf '%s' "$probe_names" | tr '\n' ' ') " in
-        *" $only "*) ;;
-        *)
-            echo "error: unknown probe '$only' (try --list)" >&2
-            exit 2
-            ;;
-    esac
+    for probe in $only; do
+        case " $(printf '%s' "$probe_names" | tr '\n' ' ') " in
+            *" $probe "*) ;;
+            *)
+                echo "error: unknown probe '$probe' (try --list)" >&2
+                exit 2
+                ;;
+        esac
+    done
 fi
 
 if [ -n "${NIU_PROBE_OUT:-}" ]; then
@@ -138,7 +150,11 @@ fail() { record FAIL "$@"; }
 skip() { record SKIP "$@"; }
 
 should_run() {
-    [ -z "$only" ] || [ "$only" = "$1" ]
+    [ -z "$only" ] && return 0
+    case " $only " in
+        *" $1 "*) return 0 ;;
+    esac
+    return 1
 }
 
 first_line() {
@@ -193,16 +209,20 @@ if [ -n "$niu_arg" ]; then
         /*) NIU=$niu_arg ;;
         *) NIU=$root/$niu_arg ;;
     esac
-elif [ -x "$root/target/debug/niu" ]; then
-    NIU=$root/target/debug/niu
+elif [ -x "$root/target/$profile/niu" ]; then
+    NIU=$root/target/$profile/niu
 fi
+
+build_flags=
+[ "$profile" = release ] && build_flags=--release
 
 if [ "$do_build" -eq 1 ] || [ -z "$NIU" ] || [ ! -x "$NIU" ]; then
     if command -v cargo >/dev/null 2>&1; then
-        if (cd "$root" && cargo build --locked --bin niu) >"$logs/niu-build.log" 2>&1; then
-            NIU=$root/target/debug/niu
+        # shellcheck disable=SC2086  # build_flags is a deliberate word split
+        if (cd "$root" && cargo build --locked $build_flags --bin niu) >"$logs/niu-build.log" 2>&1; then
+            NIU=$root/target/$profile/niu
             if should_run niu-build; then
-                pass niu-build "cargo build --locked --bin niu -> target/debug/niu"
+                pass niu-build "cargo build --locked $build_flags --bin niu -> target/$profile/niu"
             fi
         else
             if should_run niu-build; then
@@ -212,7 +232,7 @@ if [ "$do_build" -eq 1 ] || [ -z "$NIU" ] || [ ! -x "$NIU" ]; then
         fi
     else
         if should_run niu-build; then
-            skip niu-build "no cargo on PATH and no target/debug/niu binary"
+            skip niu-build "no cargo on PATH and no target/$profile/niu binary"
         fi
         NIU=
     fi
@@ -246,7 +266,14 @@ if should_run readline-abi-exports; then
     else
         if sh "$root/scripts/check-readline-abi-exports.sh" "$NIU" \
             >"$logs/readline-abi-exports.log" 2>&1; then
-            pass readline-abi-exports "$(tr '\n' ';' <"$logs/readline-abi-exports.log" | sed 's/;$//')"
+            # The audit exits 0 with a loud `SKIP:` when the platform tool it
+            # needs is absent (dumpbin on Windows). Record that as SKIP, not
+            # PASS: a green row must mean the symbol table was actually read.
+            if grep -q '^SKIP:' "$logs/readline-abi-exports.log"; then
+                skip readline-abi-exports "$(sed -n 's/^SKIP: //p' "$logs/readline-abi-exports.log" | tail -n 1)"
+            else
+                pass readline-abi-exports "$(tr '\n' ';' <"$logs/readline-abi-exports.log" | sed 's/;$//')"
+            fi
         else
             rc=$?
             if [ "$rc" -eq 2 ]; then

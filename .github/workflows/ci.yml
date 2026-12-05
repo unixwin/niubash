@@ -150,6 +150,50 @@ jobs:
           --skip installed_layout_publishes_the_derived_shell_root_to_children
           --skip installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies
 
+      # niubash#775: tests/readline_abi_exports.rs is the MSVC half of the
+      # "274-symbol export" gate. It needs dumpbin, and when dumpbin is
+      # absent it returns early after an eprintln -- which libtest swallows
+      # on a green run, so this job could pass without inspecting a single
+      # export. The test itself is deliberately not changed here (its skip
+      # stays a skip and its assertions stay as written); this step only
+      # stages dumpbin from the runner's Visual Studio install and makes a
+      # remaining skip impossible to miss: a ::warning:: annotation naming
+      # the missing tool, instead of silent absence.
+      - name: Readline ABI export audit (MSVC, skip made loud)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Locate the runner image's Visual Studio dumpbin without assuming a
+          # VS edition/version path. find, not ls: the "Program Files" roots
+          # contain spaces and shellcheck (via actionlint) rejects ls-globbing.
+          dumpbin=""
+          for root in "/c/Program Files/Microsoft Visual Studio" \
+                      "/c/Program Files (x86)/Microsoft Visual Studio"; do
+            if [ -d "$root" ]; then
+              found=$(find "$root" -maxdepth 12 \
+                -path '*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe' \
+                2>/dev/null | sort -V | tail -n 1 || true)
+              if [ -n "$found" ]; then
+                dumpbin=$found
+              fi
+            fi
+          done
+          if [ -n "$dumpbin" ]; then
+            echo "dumpbin: $dumpbin"
+            PATH="$(dirname "$dumpbin"):$PATH"
+            export PATH
+          else
+            echo "::warning title=readline ABI export audit skipped::dumpbin was not found under the Visual Studio install on this runner; tests/readline_abi_exports.rs will skip and the 274-symbol export claim is UNVERIFIED for the MSVC binary."
+          fi
+          log="$RUNNER_TEMP/readline-abi-msvc.log"
+          cargo test --locked --test readline_abi_exports -- --nocapture 2>&1 | tee "$log"
+          if grep -q 'skipping readline ABI export check' "$log"; then
+            echo "WARNING: the readline ABI export audit DID NOT RUN: missing tool: dumpbin (Visual Studio C++ toolchain), not on PATH. The 274-symbol export claim is UNVERIFIED for the MSVC binary in this job." >&2
+            echo "::warning title=readline ABI export audit skipped::tests/readline_abi_exports.rs skipped because dumpbin is not on PATH; the 274-symbol export claim is UNVERIFIED for the MSVC binary."
+          else
+            echo "MSVC export audit ran (dumpbin on PATH); the two readline_abi tests above are the gate."
+          fi
+
       # niubash#1104: the staging-gated pins' CI home, and the acceptance
       # evidence that they executed. An early-returned pin also reports
       # "ok", so a green test run alone cannot prove execution; each
@@ -542,6 +586,169 @@ jobs:
             echo "error: the audit reported no PE export count; the MinGW object-dump path never ran:" >&2
             exit 1
           fi
+
+  # niubash#775 / ruline#7: the readline ABI acceptance lane. Until this job
+  # existed the probe matrix in scripts/readline-plugin-probes/ had no CI
+  # reference at all, and it had only ever run against a debug build (its
+  # default was target/debug/niu). The issue's acceptance criteria name a
+  # *release* niu and a symbol-export audit that fails on accidental removal,
+  # so this job builds --release and runs the matrix against that exact
+  # artifact, plus scripts/check-readline-abi-exports.sh on it (the
+  # "274-symbol export" claim). Cargo.toml sets strip = "symbols" for
+  # release: that strips .symtab, not .dynsym, so the build.rs -rdynamic
+  # exports must survive -- this job is where that is proven.
+  #
+  # Blocking vs non-blocking, on purpose:
+  #   * Blocking: the deterministic, non-PTY probes -- readline-abi-exports
+  #     (a removed export), loadable-builtin-build, enable -f (a broken
+  #     dlopen/LoadLibrary route), fzf-bindx-register (bind -X round-trip),
+  #     bash-completion (byte-diff against a real GNU bash), inputrc-startup.
+  #     Each is observed by a one-shot `niu -c` and must stay green.
+  #   * Non-blocking (continue-on-error): every probe that drives a real pty
+  #     through pty_probes.py -- loadable-builtin-niu, fzf-bindx-roundtrip,
+  #     inputrc-reread, and loadable-builtin-gnu-bash (python3 is present on
+  #     the runner, so it takes its PTY branch). They have only ever been
+  #     baselined on Termux (README "Observed baseline"), so a hosted-runner
+  #     pty/timing failure is reported but does not gate yet. Promote one by
+  #     deleting its --probe from the informational step only after it has
+  #     been green twice in this lane; never drop a probe to make the lane
+  #     green.
+  readline-abi:
+    name: readline-abi (release, ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Checkout rubash path dependency
+        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1.11
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      # Same as every other job: no `cargo update -p rubash` under the
+      # [patch] override, the sibling clone is already latest master.
+
+      # The probe matrix probes the *shipped* profile, so build exactly what
+      # a release build produces (thin LTO, codegen-units = 1,
+      # strip = "symbols") -- a debug binary cannot answer the export or
+      # dlopen questions the issue asks.
+      - name: cargo build (release, bin niu)
+        run: cargo build --locked --release --bin niu
+
+      # Sibling step to the probe matrix: the same audit the probe emits as a
+      # matrix row, run as its own hard gate so the 274-symbol claim is a
+      # named step in the PR even if the matrix formatting changes. On ELF
+      # this reads the *dynamic* symbol table (nm -D, readelf fallback) of
+      # the release artifact. A SKIP here would mean the audit inspected
+      # nothing, so it fails instead of passing quietly (same rule the
+      # windows-gnu-link job applies to its PE audit).
+      - name: Audit release dynamic symbol table (274 readline ABI exports)
+        run: |
+          set -euo pipefail
+          bin=target/release/niu
+          test -x "$bin" || { echo "error: $bin not built" >&2; exit 1; }
+          log="$RUNNER_TEMP/readline-abi-release-audit.log"
+          if ! sh scripts/check-readline-abi-exports.sh "$bin" >"$log" 2>&1; then
+            cat "$log"
+            echo "error: the readline ABI export audit rejected the release binary" >&2
+            exit 1
+          fi
+          cat "$log"
+          if grep -q 'SKIP' "$log"; then
+            echo "error: the audit SKIPPED instead of reading the symbol table of $bin:" >&2
+            grep 'SKIP' "$log" >&2
+            exit 1
+          fi
+          # The audit prints `ok: <N> readline ABI symbols ...`. N must equal
+          # the inventory size, so a truncated symbol list cannot pass as
+          # "everything exported": the count is derived from the checked-in
+          # file, not hard-coded, so growing the ABI does not need this edit.
+          expected=$(awk '!/^[[:space:]]*(#|$)/ { n++ } END { print n + 0 }' \
+            scripts/readline-abi-exports.txt)
+          if [ "$expected" -lt 250 ]; then
+            echo "error: scripts/readline-abi-exports.txt lists only $expected symbols" >&2
+            exit 1
+          fi
+          grep -q "^ok: $expected readline ABI symbols" "$log" || {
+            echo "error: the audit did not report all $expected ABI symbols of $bin:" >&2
+            exit 1
+          }
+
+      # Non-PTY probes: the gate. The runner exits 1 on any FAIL and exits 0
+      # on PASS/SKIP, so the step also asserts no row SKIPPED -- every
+      # prerequisite (cc, bash, nm, python3) is present on ubuntu-latest, so a
+      # SKIP here is a broken lane input, not an exemption.
+      - name: Probe matrix (non-PTY, blocking)
+        shell: bash
+        # Deterministic work dir so the failure artifacts (logs, transcripts,
+        # the built .so) land somewhere the upload step can name. The runner
+        # otherwise uses mktemp under $TMPDIR, which is not $RUNNER_TEMP on
+        # this image.
+        env:
+          NIU_PROBE_OUT: ${{ runner.temp }}/niu-readline-probes/blocking
+        run: |
+          set -euo pipefail
+          bin=target/release/niu
+          log="$RUNNER_TEMP/readline-probes-blocking.log"
+          rc=0
+          sh scripts/readline-plugin-probes/run.sh --release --niu "$bin" \
+            --probe niu-build \
+            --probe readline-abi-exports \
+            --probe loadable-builtin-build \
+            --probe enable-f \
+            --probe fzf-bindx-register \
+            --probe bash-completion \
+            --probe inputrc-startup 2>&1 | tee "$log" || rc=$?
+          if grep -q '^SKIP' "$log"; then
+            echo "error: a blocking probe SKIPPED; its prerequisite must be provisioned in this job:" >&2
+            grep '^SKIP' "$log" >&2
+            exit 1
+          fi
+          if ! grep -q '^PASS readline-abi-exports ' "$log"; then
+            echo "error: the matrix never PASSed readline-abi-exports on the release binary" >&2
+            exit 1
+          fi
+          # The runner's own verdict last: a FAIL row from any probe above
+          # still fails this step with the runner's exit code.
+          if [ "$rc" -ne 0 ]; then
+            echo "error: the probe runner exited $rc (see $log)" >&2
+            exit "$rc"
+          fi
+
+      # PTY probes: informational until each is green twice on a hosted
+      # runner (see the job comment). continue-on-error keeps the log and the
+      # matrix visible without gating the PR.
+      - name: Probe matrix (PTY, informational)
+        continue-on-error: true
+        shell: bash
+        env:
+          NIU_PROBE_OUT: ${{ runner.temp }}/niu-readline-probes/pty
+        run: |
+          sh scripts/readline-plugin-probes/run.sh --release --niu target/release/niu \
+            --probe loadable-builtin-gnu-bash \
+            --probe loadable-builtin-niu \
+            --probe fzf-bindx-roundtrip \
+            --probe inputrc-reread
+
+      # Always upload the evidence this lane produced, whether a step passed
+      # or failed: both matrix work dirs above are deterministic so they exist
+      # on failure (the runner keeps them then), plus the blocking log and the
+      # audit log. `if-no-files-found: ignore` keeps a green PTY step from
+      # failing this upload step, since a passing runner deletes its work dir.
+      - name: Upload probe artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: readline-plugin-probes
+          path: |
+            ${{ runner.temp }}/niu-readline-probes
+            ${{ runner.temp }}/readline-probes-*.log
+            ${{ runner.temp }}/readline-abi-release-audit.log
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Per-asset timing budget trend (owner directive 2026-10-04): nightly run
   # of the same gate the release enforces (scripts/perf/asset-timing.py over
