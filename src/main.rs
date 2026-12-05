@@ -4726,13 +4726,30 @@ fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
             summary.install_root
         );
         if set_default {
+            let overriding_user_choice = summary
+                .sh_user_choice
+                .as_deref()
+                .filter(|uc| *uc != niubash_runtime::associate::NIUBASH_PROG_ID);
             if summary.sh_default_set {
-                println!(
-                    "Set .sh default ProgID to {}",
-                    niubash_runtime::associate::NIUBASH_PROG_ID
-                );
+                if let Some(uc) = overriding_user_choice {
+                    println!(
+                        "Set Classes\\.sh default ProgID to {}, but Explorer UserChoice is '{uc}' (read-only) and still takes precedence; change it in Windows Settings -> Default apps.",
+                        niubash_runtime::associate::NIUBASH_PROG_ID
+                    );
+                } else {
+                    println!(
+                        "Set .sh default ProgID to {}",
+                        niubash_runtime::associate::NIUBASH_PROG_ID
+                    );
+                }
             } else if let Some(existing) = summary.sh_existing_default {
-                println!("Preserved existing .sh default ProgID: {existing}");
+                if let Some(uc) = overriding_user_choice {
+                    println!(
+                        "Preserved existing .sh default ProgID: {existing} (Explorer UserChoice: {uc}, read-only)"
+                    );
+                } else {
+                    println!("Preserved existing .sh default ProgID: {existing}");
+                }
             }
         }
     }

@@ -29,6 +29,7 @@ pub struct AssociationRegisterSummary {
     pub exe_path: String,
     pub sh_default_set: bool,
     pub sh_existing_default: Option<String>,
+    pub sh_user_choice: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -246,10 +247,27 @@ pub fn register_in_store(
         .and_then(|n| n.to_str())
         .unwrap_or("niu.exe");
 
+    // Write the ProgID body and Applications entry before updating OpenWithProgids
+    // or `.sh` (Default) so a mid-register failure never leaves a dangling default.
+    store.write_default(NIUBASH_PROG_ID, NIUBASH_PROG_ID_DESCRIPTION)?;
+    store.write_string(NIUBASH_PROG_ID, INSTALL_ROOT_VALUE, &install_root_str)?;
+    store.write_default(&format!("{NIUBASH_PROG_ID}\\DefaultIcon"), &default_icon)?;
+    store.write_default(
+        &format!("{NIUBASH_PROG_ID}\\shell\\open\\command"),
+        &open_command,
+    )?;
+    store.write_default(
+        &format!("Applications\\{app_exe_name}\\shell\\open\\command"),
+        &open_command,
+    )?;
+
     store.write_none_value(".sh\\OpenWithProgids", NIUBASH_PROG_ID)?;
     store.write_none_value(".bash\\OpenWithProgids", NIUBASH_PROG_ID)?;
 
     let existing_default = store.read_default(".sh").filter(|s| !s.trim().is_empty());
+    let sh_user_choice = store
+        .read_user_choice_prog_id(".sh")
+        .filter(|s| !s.trim().is_empty());
     let mut sh_default_set = false;
     if set_default {
         match &existing_default {
@@ -264,23 +282,12 @@ pub fn register_in_store(
         }
     }
 
-    store.write_default(NIUBASH_PROG_ID, NIUBASH_PROG_ID_DESCRIPTION)?;
-    store.write_string(NIUBASH_PROG_ID, INSTALL_ROOT_VALUE, &install_root_str)?;
-    store.write_default(&format!("{NIUBASH_PROG_ID}\\DefaultIcon"), &default_icon)?;
-    store.write_default(
-        &format!("{NIUBASH_PROG_ID}\\shell\\open\\command"),
-        &open_command,
-    )?;
-    store.write_default(
-        &format!("Applications\\{app_exe_name}\\shell\\open\\command"),
-        &open_command,
-    )?;
-
     Ok(AssociationRegisterSummary {
         install_root: install_root_str,
         exe_path: exe_str,
         sh_default_set,
         sh_existing_default: existing_default,
+        sh_user_choice,
     })
 }
 
@@ -938,5 +945,70 @@ mod tests {
         let _ = store.delete_key_tree(".bash");
         let _ = store.delete_key_tree("Applications");
         let _ = store.delete_key_tree("");
+    }
+
+    #[test]
+    fn register_carries_existing_user_choice_for_set_default_disclosure() {
+        let mut store = InMemoryAssociationStore::new();
+        let exe = Path::new(r"C:\Users\alice\AppData\Local\Programs\Niubash\niu.exe");
+        store.set_user_choice(".sh", "VSCode.sh");
+
+        let summary = register_in_store(&mut store, exe, true).unwrap();
+        assert!(summary.sh_default_set);
+        assert_eq!(summary.sh_user_choice.as_deref(), Some("VSCode.sh"));
+    }
+
+    #[test]
+    fn register_failure_in_progid_body_leaves_sh_default_untouched() {
+        struct FailOnOpenCommand {
+            inner: InMemoryAssociationStore,
+        }
+        impl AssociationStore for FailOnOpenCommand {
+            fn read_default(&self, subkey: &str) -> Option<String> {
+                self.inner.read_default(subkey)
+            }
+            fn write_default(&mut self, subkey: &str, value: &str) -> anyhow::Result<()> {
+                if subkey.ends_with("\\shell\\open\\command") {
+                    anyhow::bail!("simulated write failure");
+                }
+                self.inner.write_default(subkey, value)
+            }
+            fn delete_default(&mut self, subkey: &str) -> anyhow::Result<()> {
+                self.inner.delete_default(subkey)
+            }
+            fn read_string(&self, subkey: &str, name: &str) -> Option<String> {
+                self.inner.read_string(subkey, name)
+            }
+            fn write_string(
+                &mut self,
+                subkey: &str,
+                name: &str,
+                value: &str,
+            ) -> anyhow::Result<()> {
+                self.inner.write_string(subkey, name, value)
+            }
+            fn write_none_value(&mut self, subkey: &str, name: &str) -> anyhow::Result<()> {
+                self.inner.write_none_value(subkey, name)
+            }
+            fn delete_value(&mut self, subkey: &str, name: &str) -> anyhow::Result<()> {
+                self.inner.delete_value(subkey, name)
+            }
+            fn list_value_names(&self, subkey: &str) -> Vec<String> {
+                self.inner.list_value_names(subkey)
+            }
+            fn delete_key_tree(&mut self, subkey: &str) -> anyhow::Result<()> {
+                self.inner.delete_key_tree(subkey)
+            }
+            fn read_user_choice_prog_id(&self, ext: &str) -> Option<String> {
+                self.inner.read_user_choice_prog_id(ext)
+            }
+        }
+
+        let mut store = FailOnOpenCommand {
+            inner: InMemoryAssociationStore::new(),
+        };
+        let exe = Path::new(r"C:\Users\alice\AppData\Local\Programs\Niubash\niu.exe");
+        assert!(register_in_store(&mut store, exe, true).is_err());
+        assert_eq!(store.read_default(".sh"), None);
     }
 }
