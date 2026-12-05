@@ -179,12 +179,13 @@ fn epochrealtime_beats_external_date_for_timing() {
     else {
         panic!("unparseable timing output: {out}");
     };
-    assert!(
-        epoch_us > 0,
-        "epoch loop recorded zero elapsed time (epoch={epoch_us}µs; clock not ticking?)"
-    );
     let date_cost = date_us.saturating_sub(baseline_us);
-    let epoch_cost = epoch_us.saturating_sub(baseline_us).max(1);
+    let epoch_cost = epoch_us.saturating_sub(baseline_us);
+    assert!(
+        epoch_cost > 0,
+        "epoch loop recorded no time beyond the loop baseline \
+         (base={baseline_us}µs epoch={epoch_us}µs; clock not ticking?)"
+    );
     let ratio = date_cost as f64 / epoch_cost as f64;
     assert!(
         ratio >= 50.0,
