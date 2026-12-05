@@ -170,14 +170,15 @@ What the all-users mode (Inno Setup's administrative install mode) changes:
 | WT-form shortcut rewrite | applied when Windows Terminal is present | skipped: a shared link cannot carry one account's `wt.exe` alias and profile, so it stays on the direct `niu.exe` form |
 | `niu --self-update` | runs as you | asks for administrator approval |
 
-- **Upgrades keep their mode.** The installer finds its own registration and
-  reuses that install's mode without asking, so an upgrade never moves an
-  install from one mode to the other. The two modes are separate installs
-  with separate uninstall entries: installing for all users leaves an
-  existing per-user copy in place. When both are on `PATH`, the system `PATH`
-  comes first and the all-users `niu` wins; `niu doctor` names the scope of
-  the running copy (the `install scope` row) and flags a `niu` on `PATH` that
-  is not the running one.
+- **Upgrades keep their mode; opposite modes prompt to uninstall first.** The
+  installer finds its own registration and reuses that install's mode without
+  asking, so an upgrade never moves an install from one mode to the other. If
+  you switch modes while an installation of the opposite mode is already
+  registered (per-user in `HKCU` vs. all-users in `HKLM`), Setup detects it in
+  `InitializeSetup`, prompts you to uninstall the existing copy first, and
+  exits rather than silently coexisting. `niu doctor` names the scope of the
+  running copy (the `install scope` row) and flags any other `niu` on `PATH`
+  that is not the running one.
 - **The tree is administrator-owned.** Ordinary sessions read and run it but
   cannot change it. The installer therefore provisions the shell-root
   directories niu prepares under `winuxcmd` (`bin`, `usr\bin`,

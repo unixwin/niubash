@@ -970,6 +970,58 @@ fn check_mode_gates(lines: &[(usize, String)]) -> Result<(), String> {
 /// niubash#1144: the runtime reads the installer's registration — its
 /// uninstall key is named after the AppId — to tell an all-users tree from
 /// a per-user one. The two spellings must name the same id.
+/// niubash#1144 (acceptance #3): Setup must detect an existing installation of
+/// the opposite mode (HKCU when installing all-users, HKLM when installing
+/// per-user) in `InitializeSetup` and refuse silent coexistence.
+#[test]
+fn initialize_setup_detects_opposite_mode_install_in_both_directions() {
+    let lines = script_lines();
+    let header = lines
+        .iter()
+        .position(|(_, line)| line.trim_start().starts_with("function InitializeSetup("))
+        .expect("installer/niubash.iss must define InitializeSetup for cross-mode detection");
+    let end = lines[header + 1..]
+        .iter()
+        .position(|(_, line)| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("procedure ") || trimmed.starts_with("function ")
+        })
+        .map(|offset| header + 1 + offset)
+        .unwrap_or(lines.len());
+    let body: String = lines[header..end]
+        .iter()
+        .map(|(_, line)| line.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        body.contains("IsAdminInstallMode"),
+        "InitializeSetup must branch on IsAdminInstallMode"
+    );
+    assert!(
+        body.contains("HKEY_CURRENT_USER") && body.contains("HKEY_LOCAL_MACHINE"),
+        "InitializeSetup must probe both HKCU and HKLM for opposite-mode installs"
+    );
+    assert!(
+        body.contains("RegKeyExists(") && body.contains("NiubashUninstallSubkey"),
+        "InitializeSetup must check NiubashUninstallSubkey via RegKeyExists"
+    );
+    assert!(
+        body.contains("SuppressibleMsgBox(") && body.contains("Result := False"),
+        "InitializeSetup must prompt the user and abort when the opposite mode is installed"
+    );
+    let expected_subkey = niubash_runtime::install_scope::inno_uninstall_subkey();
+    let subkey_decls = lines_matching(&lines, "NiubashUninstallSubkey =");
+    assert_eq!(
+        subkey_decls.len(),
+        1,
+        "NiubashUninstallSubkey must be declared once"
+    );
+    assert!(
+        subkey_decls[0].1.contains(&expected_subkey),
+        "NiubashUninstallSubkey must match install_scope::inno_uninstall_subkey() ({expected_subkey})"
+    );
+}
+
 #[test]
 fn app_id_matches_the_runtime_registration_probe() {
     let lines = script_lines();

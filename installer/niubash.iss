@@ -214,6 +214,10 @@ const
   NiubashUserEnvironmentKey = 'Environment';
   NiubashMachineEnvironmentKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
   NiubashPathValueName = 'Path';
+  // niubash#1144: Inno uninstall registration subkey shared by both modes
+  // (HKCU for per-user, HKLM for all-users). Used read-only in
+  // InitializeSetup to detect an opposite-mode installation.
+  NiubashUninstallSubkey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7D8B7341-8F4D-4C56-91F0-4AD220D41DB1}_is1';
   NiubashHwndBroadcast = $FFFF;
   NiubashSettingChangeMessage = $001A;
   NiubashSendMessageAbortIfHung = $0002;
@@ -427,6 +431,58 @@ begin
   begin
     WritePathValue(MachineScope, NewValue);
     BroadcastEnvironmentChange();
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  OtherRoot: Integer;
+  OtherPath: string;
+  OtherModeLabel: string;
+  TargetModeLabel: string;
+  MessageText: string;
+begin
+  Result := True;
+  // niubash#1144 (acceptance #3): detect an existing installation of the
+  // opposite mode and prompt the user to uninstall it first instead of
+  // silently coexisting. Upgrades of the same mode keep their hive and
+  // pass through untouched.
+  if IsAdminInstallMode then
+  begin
+    OtherRoot := HKEY_CURRENT_USER;
+    OtherModeLabel := 'per-user';
+    TargetModeLabel := 'all-users';
+  end
+  else
+  begin
+    OtherRoot := HKEY_LOCAL_MACHINE;
+    OtherModeLabel := 'all-users';
+    TargetModeLabel := 'per-user';
+  end;
+
+  if RegKeyExists(OtherRoot, NiubashUninstallSubkey) then
+  begin
+    OtherPath := '';
+    RegQueryStringValue(OtherRoot, NiubashUninstallSubkey, 'Inno Setup: App Path', OtherPath);
+    if OtherPath <> '' then
+    begin
+      MessageText :=
+        'An existing ' + OtherModeLabel + ' Niubash installation was found at:' + #13#10 +
+        '  ' + OtherPath + #13#10#13#10 +
+        'To avoid conflicting installations on PATH, please uninstall the existing ' +
+        OtherModeLabel + ' copy from Windows Settings (Installed apps) before ' +
+        'installing in ' + TargetModeLabel + ' mode.';
+    end
+    else
+    begin
+      MessageText :=
+        'An existing ' + OtherModeLabel + ' Niubash installation was detected.' + #13#10#13#10 +
+        'To avoid conflicting installations on PATH, please uninstall the existing ' +
+        OtherModeLabel + ' copy from Windows Settings (Installed apps) before ' +
+        'installing in ' + TargetModeLabel + ' mode.';
+    end;
+    SuppressibleMsgBox(MessageText, mbError, MB_OK, IDOK);
+    Result := False;
   end;
 end;
 
