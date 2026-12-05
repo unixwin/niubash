@@ -4,10 +4,10 @@
 //! provides the interactive shell machinery (prompt, history,
 //! completion). All shell language semantics are delegated to
 //! rubash; this layer only adds the Windows-facing UX. Faces the
-//! contract does not cover reach the executor through the
-//! recorded tier-C seam (`Session::executor` / `executor_mut`);
-//! `Shell::executor` / `Shell::executor_mut` below are the only
-//! doors to it, so the retained direct set stays enumerable.
+//! contract does not cover yet go through `crate::engine_seam`, the
+//! one module that holds the recorded tier-C executor seam and the
+//! engine's other non-contract faces (niubash#1121), so the retained
+//! direct set stays enumerable in its census.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -20,10 +20,7 @@ use rubash::api::{
     BindEntryView, BindKindView, FinishDuties, PreparedLine, RunOptions, Session,
     SessionHistoryWrite,
 };
-use rubash::{
-    decode_to_visible_text, executor::Executor, lexer::tokenize, parser::parse, Ast, Token,
-    TokenKind,
-};
+use rubash::{decode_to_visible_text, lexer::tokenize, parser::parse, Ast, Token, TokenKind};
 use ruline::Reedline;
 
 use crate::completion::{
@@ -33,8 +30,11 @@ use crate::config::{
     load as load_config, AutosuggestConfig, CommandNotFoundHint, EditorMode, HookConfig,
     MenuConfig, NativeWidgetBinding, NativeWidgetConfig, SyntaxHighlightConfig,
 };
+use crate::engine_seam::{self, AstOutcome};
 use crate::path_utils::{shell_home_dir, shell_path_to_host_path, split_shell_path_list};
-use crate::prompt::{BashPrompt, NiubashPrompt, PromptBackend};
+use crate::prompt::{
+    strip_readline_ignore_markers, BashPrompt, FloorDecoration, NiubashPrompt, PromptBackend,
+};
 use crate::prompt_segments::{
     SegmentId, SegmentPreset, SegmentPrompt, SegmentPromptAdapter, SegmentPromptConfig,
 };
@@ -57,6 +57,26 @@ const BASH_ENV_VAR: &str = "BASH_ENV";
 /// the GNU 5.3.20 oracle: an interactive shell started with PS1 unset
 /// reports `PS1=[\s-\v\$ ]` (and renders `bash-5.3$ ` / `bash-5.3# `).
 const GNU_DEFAULT_PS1: &str = "\\s-\\v\\$ ";
+
+/// Split a PS1 value around the seeded GNU default (niubash#1125):
+/// `Some((prefix, suffix))` when the value carries the skeleton exactly
+/// once — verbatim (`("", "")`), or with additive wrapper text around it,
+/// the shape a Python venv `activate` (`PS1="(env) ${PS1:-}"`) or VS Code
+/// shell integration (`PS1="\[<OSC 633;A>\]$PS1\[<OSC 633;B>\]"`) leaves
+/// behind. `None` when the skeleton is absent, when it appears twice
+/// (`PS1="$PS1$PS1"` composes, it does not wrap), or when the match is
+/// not a real escape run: an odd backslash run right before it makes the
+/// skeleton's leading backslash the second half of an escaped `\\`.
+fn split_seeded_ps1(value: &str) -> Option<(&str, &str)> {
+    let start = value.find(GNU_DEFAULT_PS1)?;
+    let (prefix, rest) = value.split_at(start);
+    let suffix = &rest[GNU_DEFAULT_PS1.len()..];
+    let backslashes_before = prefix.bytes().rev().take_while(|b| *b == b'\\').count();
+    if backslashes_before % 2 == 1 || suffix.contains(GNU_DEFAULT_PS1) {
+        return None;
+    }
+    Some((prefix, suffix))
+}
 
 /// Editor outcome produced by a shell-function widget.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -236,6 +256,12 @@ pub struct Shell {
     /// the ordinary path; a user who deliberately assigns the default
     /// string verbatim keeps the floor (accepted, documented edge —
     /// the value alone cannot distinguish the two authors).
+    /// niubash#1125 widens the unclaimed shapes to the skeleton wrapped
+    /// by additive text (`split_seeded_ps1`): a venv/conda prefix or VS
+    /// Code's OSC 633 marks render around the floor instead of
+    /// displacing it. The same edge applies — a hand-written PS1 that
+    /// embeds the default verbatim (`PS1='[\t] \s-\v\$ '`) decorates the
+    /// floor rather than claiming the slot.
     ps1_seeded_default: bool,
     pub home_dir: PathBuf,
     pub shell_root: Option<PathBuf>,
@@ -618,26 +644,29 @@ impl Shell {
         self.session.as_mut().expect("shell session already closed")
     }
 
-    /// The session's executor through the recorded tier-C seam
-    /// (`Session::executor`): the direct faces the contract does
-    /// not cover, enumerated in the API ledger. Prefer the
-    /// contract faces (run methods, state views, capabilities)
-    /// wherever one exists.
-    pub fn executor(&self) -> &Executor {
-        self.session().executor()
-    }
-
-    /// The session's executor, mutable, through the recorded
-    /// tier-C seam (`Session::executor_mut`).
-    pub fn executor_mut(&mut self) -> &mut Executor {
-        self.session_mut().executor_mut()
-    }
-
     /// Whether the engine recorded an untrapped hangup death during the last
-    /// submission (niubash#985 / #988 / #1121: keeps `repl.rs` free of direct
-    /// `.executor()` calls).
+    /// submission (niubash#985 / #988). An engine-seam face (niubash#1121):
+    /// the contract has no form of this read yet.
     pub fn hangup_death_pending(&self) -> bool {
-        self.executor().hangup_death_pending()
+        engine_seam::hangup_death_pending(self.session())
+    }
+
+    /// GNU shell.c:1587-1601 (open_shell_script): the `$PATH` search for
+    /// a script operand that is not found as given and carries no path
+    /// separator, over this session's PATH. An engine-seam face
+    /// (niubash#1121): the contract has no form of this search yet.
+    pub fn find_script_on_path(&self, name: &str) -> Option<PathBuf> {
+        engine_seam::find_script_on_path(self.session(), name)
+    }
+
+    /// The next command-source line when the script's fd 0 has been
+    /// retargeted (a permanent `exec 0<file`, GNU input.c bash_input):
+    /// `None` while fd 0 is still the process's real stdin, `Some(n)`
+    /// for a line of `n` bytes appended to `output`, `Some(0)` at end of
+    /// input. An engine-seam face (niubash#1121): the contract has no
+    /// form of this read yet.
+    pub fn script_fd0_line(&mut self, output: &mut String) -> Option<usize> {
+        engine_seam::script_fd0_line(self.session_mut(), output)
     }
 
     /// Construct a fresh shell: load config, install Ctrl+C handler, inject
@@ -1766,20 +1795,7 @@ impl Shell {
         // command killed by SIGINT; the engine's dispatch preserves this
         // value into the action (`saved_exit` in run_pending_signal_traps).
         self.session_mut().set_last_status(130);
-        let ast = rubash::parser::Ast {
-            commands: Vec::new(),
-        };
-        match self.executor_mut().execute_ast(&ast) {
-            Ok(()) => {}
-            Err(rubash::executor::ExecuteError::ExitCode(code)) => {
-                self.session_mut().set_last_status(code);
-                self.note_exit_code_unwind(code);
-            }
-            Err(rubash::executor::ExecuteError::SigintUnwind) => {
-                self.session_mut().set_last_status(130);
-            }
-            Err(_) => {}
-        }
+        self.run_boundary_trap_poll();
         // GNU leaves `$?` = 128+SIGINT after a prompt interrupt whether or
         // not a trap ran and whatever the trap's own last status was.
         if self.session_exit_jump.is_none() {
@@ -1812,20 +1828,7 @@ impl Shell {
         // this value into the action (`saved_exit` in
         // run_pending_signal_traps).
         self.session_mut().set_last_status(1);
-        let ast = rubash::parser::Ast {
-            commands: Vec::new(),
-        };
-        match self.executor_mut().execute_ast(&ast) {
-            Ok(()) => {}
-            Err(rubash::executor::ExecuteError::ExitCode(code)) => {
-                self.session_mut().set_last_status(code);
-                self.note_exit_code_unwind(code);
-            }
-            Err(rubash::executor::ExecuteError::SigintUnwind) => {
-                self.session_mut().set_last_status(130);
-            }
-            Err(_) => {}
-        }
+        self.run_boundary_trap_poll();
         // GNU leaves `$?` = 1 after an untrapped widget interrupt
         // whether or not a trap ran and whatever the trap's own last
         // status was.
@@ -1856,23 +1859,32 @@ impl Shell {
     /// and the death's own 129 reaches the finish through the jump.
     pub fn dispatch_prompt_hangup(&mut self) {
         self.session_exit_jump = None;
-        let ast = rubash::parser::Ast {
-            commands: Vec::new(),
-        };
-        match self.executor_mut().execute_ast(&ast) {
-            Ok(()) => {}
-            Err(rubash::executor::ExecuteError::ExitCode(code)) => {
-                self.session_mut().set_last_status(code);
-                self.note_exit_code_unwind(code);
-            }
-            Err(rubash::executor::ExecuteError::SigintUnwind) => {
-                self.session_mut().set_last_status(130);
-            }
-            Err(_) => {}
-        }
+        self.run_boundary_trap_poll();
         self.sync_process_cwd_from_executor_pwd();
         self.sync_process_path_from_executor_path();
         self.sync_alias_mirror_from_executor();
+    }
+
+    /// The boundary poll the three prompt dispatches share: the
+    /// engine's command-boundary signal poll over an empty program
+    /// (`engine_seam::poll_pending_traps`, niubash#1121 — the contract
+    /// has no poll face yet), with the unwind classified the way a real
+    /// submission's is. An `ExitCode` unwind (a trap action that itself
+    /// exits, or an untrapped termsig death) settles `$?` and goes
+    /// through `note_exit_code_unwind`, which drops a signal DISCARD and
+    /// arms the session jump otherwise; a SIGINT discard settles `$?` at
+    /// 130. Every other outcome leaves the status the caller seeded.
+    fn run_boundary_trap_poll(&mut self) {
+        match engine_seam::poll_pending_traps(self.session_mut()) {
+            AstOutcome::ExitCode(code) => {
+                self.session_mut().set_last_status(code);
+                self.note_exit_code_unwind(code);
+            }
+            AstOutcome::SigintUnwind => {
+                self.session_mut().set_last_status(130);
+            }
+            _ => {}
+        }
     }
 
     /// niubash#974: the session finish for an adjudicated hangup
@@ -1900,11 +1912,11 @@ impl Shell {
     pub fn finish_session_on_hangup(&mut self, status: i32) -> i32 {
         self.run_zshexit_hooks();
         let mut finish = self.session_mut().begin_finish(status);
-        let code = finish.run_exit_trap();
+        let _ = finish.run_exit_trap();
         finish.run_stream_end_duties(FinishDuties {
             history: SessionHistoryWrite::Skip,
         });
-        code
+        finish.finish_all().status
     }
 
     fn execute_line_with_options(
@@ -1957,20 +1969,23 @@ impl Shell {
             // one-command scope, so `X=$(exit 5); cd /tmp; false; echo $?`
             // printed 5. Every line now runs through the engine's own list
             // walker; the tail syncs below keep the host cwd/PATH current.
-            match self.executor_mut().execute_ast(&ast) {
-                Ok(()) => self.session().last_status(),
-                Err(rubash::executor::ExecuteError::ExitCode(code)) => {
+            // The rewritten parse runs through the engine seam
+            // (niubash#1121): the contract's run face takes source text,
+            // so a host-rewritten parse has no contract route.
+            match engine_seam::execute_host_ast(self.session_mut(), &ast) {
+                AstOutcome::Completed => self.session().last_status(),
+                AstOutcome::ExitCode(code) => {
                     self.session_mut().set_last_status(code);
                     self.note_exit_code_unwind(code);
                     code
                 }
-                Err(rubash::executor::ExecuteError::Return(code)) => code,
-                Err(rubash::executor::ExecuteError::ExpansionFailure(code)) => code,
-                Err(rubash::executor::ExecuteError::FatalFunctionError(code)) => {
+                AstOutcome::Return(code) => code,
+                AstOutcome::ExpansionFailure(code) => code,
+                AstOutcome::FatalFunctionError(code) => {
                     self.note_session_exit_jump(code);
                     code
                 }
-                Err(rubash::executor::ExecuteError::SigintUnwind) => {
+                AstOutcome::SigintUnwind => {
                     // rubash#1639 DISCARD verdict (the engine's grouped
                     // driver maps it identically): the foreground job
                     // died of SIGINT, the line is discarded, the reader
@@ -1979,15 +1994,18 @@ impl Shell {
                     self.session_mut().set_last_status(130);
                     130
                 }
-                Err(rubash::executor::ExecuteError::CommandNotFound(cmd)) => {
+                AstOutcome::CommandNotFound(cmd) => {
                     eprintln!("niubash: {}: command not found", cmd);
                     self.print_command_not_found_hints(&cmd);
                     printed_command_not_found_hints = true;
                     127
                 }
-                Err(e) => {
-                    if !is_broken_pipe_execute_error(&e) {
-                        eprintln!("niubash: {}", e);
+                AstOutcome::Failed {
+                    message,
+                    broken_pipe,
+                } => {
+                    if !broken_pipe {
+                        eprintln!("niubash: {}", message);
                     }
                     1
                 }
@@ -3135,13 +3153,46 @@ impl Shell {
     fn prompt_slot_claimed(&self) -> bool {
         match self.session().variable_value("PS1") {
             Some(value) if !value.is_empty() => {
-                // niubash#672: the host-seeded GNU default is not a
-                // claim while the variable still holds the seeded
-                // value verbatim.
-                !(self.ps1_seeded_default && value == GNU_DEFAULT_PS1)
+                // niubash#672: the host-seeded GNU default is not a claim
+                // while the variable still carries the seeded skeleton —
+                // verbatim, or (niubash#1125) wrapped by additive text
+                // that left it intact (a venv `(env) ` prefix, VS Code's
+                // OSC 633 marks); the floor then renders inside the
+                // wrapper, see `floor_decoration`.
+                !(self.ps1_seeded_default && split_seeded_ps1(&value).is_some())
             }
             _ => false,
         }
+    }
+
+    /// The wrapper text around the seeded skeleton in the current PS1,
+    /// prompt-expanded for this pass (niubash#1125): `None` when PS1 is
+    /// the bare seed, unset/empty, or a claim. Each half is expanded
+    /// exactly once per call and the single production caller is the
+    /// pre-prompt sync, so a wrapper's `$(...)`/`$((...))` runs once per
+    /// prompt, as GNU's one decode of the whole PS1 per prompt does
+    /// (parse.y prompt_again). The readline ignore markers come off here:
+    /// the floor faces print the halves straight to the editor.
+    fn floor_decoration(&mut self) -> Option<FloorDecoration> {
+        if !self.ps1_seeded_default {
+            return None;
+        }
+        let value = self.session().variable_value("PS1")?;
+        let (prefix, suffix) = split_seeded_ps1(&value)?;
+        if prefix.is_empty() && suffix.is_empty() {
+            return None;
+        }
+        let mut expand = |text: &str| {
+            if text.is_empty() {
+                String::new()
+            } else {
+                strip_readline_ignore_markers(&self.session_mut().expand_prompt(text))
+            }
+        };
+        Some(FloorDecoration {
+            prefix: expand(prefix),
+            suffix: expand(suffix),
+        })
     }
 
     /// Execute `PROMPT_COMMAND` through the engine and report whether the
@@ -3237,7 +3288,15 @@ impl Shell {
                     }),
                 );
             }
-            self.prompt = PromptBackend::Bash(prompt);
+            // niubash#1125: the rebuilt face keeps the wrapper text this
+            // pass's `sync_bash_prompt_from_env` already expanded (a venv
+            // prefix, VS Code's OSC 633 marks) — carried over, never
+            // re-expanded here, so the wrapper's expansions run once per
+            // prompt.
+            let decoration = self.prompt.floor_decoration().cloned();
+            let mut rebuilt = PromptBackend::Bash(prompt);
+            rebuilt.set_floor_decoration(decoration);
+            self.prompt = rebuilt;
         }
         let mut prompt = self.prompt.clone();
         #[cfg(windows)]
@@ -3284,17 +3343,29 @@ impl Shell {
             let left = self.session_mut().expand_prompt(&ps1);
             let multiline = self.session_mut().expand_prompt(&ps2);
             self.prompt = PromptBackend::Bash(BashPrompt::new(left, multiline));
-        } else if !matches!(
-            self.prompt,
-            PromptBackend::Template(_) | PromptBackend::Segments(_)
-        ) {
-            // Claim released (PS1 unset/emptied — framework disabled, theme
-            // switched off, plain `unset PS1`): the product floor renders
-            // again. GNU renders an empty prompt in this case (parse.y:6150
-            // maps a missing PS1 to ""); niubash's contract is stronger —
-            // the native floor is the floor (§14.5), so releasing the slot
-            // restores it instead of freezing the last claimed face.
-            self.prompt = self.floor_prompt.clone();
+        } else {
+            if !matches!(
+                self.prompt,
+                PromptBackend::Template(_) | PromptBackend::Segments(_)
+            ) {
+                // Claim released (PS1 unset/emptied — framework disabled, theme
+                // switched off, plain `unset PS1`): the product floor renders
+                // again. GNU renders an empty prompt in this case (parse.y:6150
+                // maps a missing PS1 to ""); niubash's contract is stronger —
+                // the native floor is the floor (§14.5), so releasing the slot
+                // restores it instead of freezing the last claimed face.
+                self.prompt = self.floor_prompt.clone();
+            }
+            // niubash#1125: an additive wrapper around the seeded default
+            // (venv/conda prefix, VS Code's OSC 633 marks) renders around
+            // the floor. Expanded here — once per pre-prompt pass, after
+            // PROMPT_COMMAND, like a claimed PS1 above — and carried on
+            // `self.prompt`, which the no-editing reader renders directly
+            // and `prompt_for_display` hands out (its per-pass gitbash
+            // rebuild carries the decoration over). A cleared wrapper
+            // (`deactivate` restores the bare seed) clears it here too.
+            let decoration = self.floor_decoration();
+            self.prompt.set_floor_decoration(decoration);
         }
     }
 
@@ -3757,9 +3828,15 @@ impl Shell {
             safe_cursor -= 1;
         }
         let old_point = buffer[..safe_cursor].chars().count();
-        let outcome = self
-            .executor_mut()
-            .run_bind_x_command(&command, buffer, old_point, old_point);
+        // The READLINE_* protocol runs through the engine seam
+        // (niubash#1121): the contract has no `bind -x` face yet.
+        let outcome = engine_seam::run_bind_x_command(
+            self.session_mut(),
+            &command,
+            buffer,
+            old_point,
+            old_point,
+        );
 
         // niubash#977: the engine's untrapped-SIGINT verdict travels
         // with the outcome even when the widget left no line behind
@@ -4803,13 +4880,13 @@ impl Shell {
             .variables()
             .resolved_value("HISTIGNORE")
             .unwrap_or_default();
-        let histsize = rubash::history::SessionHistory::size_limit(
+        let histsize = engine_seam::history_size_limit(
             self.session_mut()
                 .variables()
                 .resolved_value("HISTSIZE")
                 .as_deref(),
         );
-        let histfilesize = rubash::history::SessionHistory::size_limit(
+        let histfilesize = engine_seam::history_size_limit(
             self.session_mut()
                 .variables()
                 .resolved_value("HISTFILESIZE")
@@ -5005,11 +5082,13 @@ impl Shell {
         // unconditionally; the generic unclosed arm excludes `<<`-bearing
         // text (heredoc bodies are literal data, and a closed delimiter
         // after `<< "q` … is judged by arm 1 only). Both predicates are
-        // owned by the engine (script_driver / lexer), so this adds no
-        // second scanner — a false positive merely runs the engine's
-        // normal driver. Interactive input keeps the REPL continuation
-        // route — GNU interactive shells prompt PS2 instead of failing the
-        // read (the engine gate mirrors this with `!interactive`).
+        // owned by the engine (script_driver / lexer, read through
+        // `engine_seam` until the contract publishes them, niubash#1121),
+        // so this adds no second scanner — a false positive merely runs
+        // the engine's normal driver. Interactive input keeps the REPL
+        // continuation route — GNU interactive shells prompt PS2 instead
+        // of failing the read (the engine gate mirrors this with
+        // `!interactive`).
         let parse_posix = self
             .session_mut()
             .variables()
@@ -5018,8 +5097,8 @@ impl Shell {
             == Some("1");
         if allow_grouped_readers
             && !self.interactive
-            && (rubash::script_driver::heredoc_delimiter_unclosed_quote(&script).is_some()
-                || (rubash::lexer::has_unclosed_input_syntax_posix(&script, parse_posix)
+            && (engine_seam::heredoc_delimiter_unclosed(&script)
+                || (engine_seam::has_unclosed_input_syntax(&script, parse_posix)
                     && !script.contains("<<")))
         {
             // niubash#653: pass the batch's real line_offset through —
@@ -5062,8 +5141,8 @@ impl Shell {
         }
         if allow_grouped_readers
             && !self.interactive
-            && (rubash::script_driver::script_uses_history(&script)
-                || rubash::script_driver::script_uses_aliases(
+            && (engine_seam::script_uses_history(&script)
+                || engine_seam::script_uses_aliases(
                     &script,
                     // rubash#414: parse-time alias state established before
                     // the reader starts (CLI -O expand_aliases / posix mode)
@@ -5242,8 +5321,8 @@ impl Shell {
         normalize_bare_windows_drive_commands(&mut ast);
         normalize_cd_windows_drive_args(&mut ast);
         normalize_winuxcmd_slash_drive_args(&mut ast);
-        let execution = if let Some(exit) = self.easter_egg_exit(&ast.commands) {
-            Ok(exit)
+        let code = if let Some(exit) = self.easter_egg_exit(&ast.commands) {
+            exit
         } else {
             // niubash#796: cd-bearing simple sequences used to bypass the
             // engine's list walker here (a per-command execute_command loop
@@ -5265,54 +5344,56 @@ impl Shell {
             // field (rubash G-02), so nothing host-side observes the
             // process cwd mid-sequence. Route every sequence through the
             // engine's walker; no host-level command fast path remains.
-            match self.executor_mut().execute_ast(&ast) {
-                Ok(()) => Ok(self.session().last_status()),
-                Err(err) => Err(err),
-            }
-        };
-
-        let code = match execution {
-            Ok(code) => code,
-            Err(rubash::executor::ExecuteError::ExitCode(code)) => {
-                let classification = self.session_mut().take_classification();
-                if !classification.signal_discard {
-                    // niubash#402: the script unwound with a top-level `exit`
-                    // (GNU jump_to_top_level EXITPROG; the engine uses the same
-                    // `ExitCode` classification for the errexit ERREXIT unwind —
-                    // GNU terminates for both), so record it. The startup-file
-                    // sourcer ends the invocation with this status instead of
-                    // reading it as an ordinary command result.
-                    self.script_exit_jump = true;
-                    // niubash R1: an interactive multi-line submission that
-                    // unwound the same way must end the REPL session too —
-                    // `execute_interactive_script` feeds straight through here.
-                    if !classification.parse_error {
-                        self.session_exit_jump = Some(code);
+            // The rewritten parse runs through the engine seam
+            // (niubash#1121), as on the line route.
+            match engine_seam::execute_host_ast(self.session_mut(), &ast) {
+                AstOutcome::Completed => self.session().last_status(),
+                AstOutcome::ExitCode(code) => {
+                    let classification = self.session_mut().take_classification();
+                    if !classification.signal_discard {
+                        // niubash#402: the script unwound with a top-level
+                        // `exit` (GNU jump_to_top_level EXITPROG; the engine
+                        // uses the same `ExitCode` classification for the
+                        // errexit ERREXIT unwind — GNU terminates for both),
+                        // so record it. The startup-file sourcer ends the
+                        // invocation with this status instead of reading it
+                        // as an ordinary command result.
+                        self.script_exit_jump = true;
+                        // niubash R1: an interactive multi-line submission
+                        // that unwound the same way must end the REPL session
+                        // too — `execute_interactive_script` feeds straight
+                        // through here.
+                        if !classification.parse_error {
+                            self.session_exit_jump = Some(code);
+                        }
                     }
+                    code
                 }
-                code
-            }
-            Err(rubash::executor::ExecuteError::Return(code)) => code,
-            Err(rubash::executor::ExecuteError::ExpansionFailure(code)) => code,
-            Err(rubash::executor::ExecuteError::FatalFunctionError(code)) => {
-                self.note_session_exit_jump(code);
-                code
-            }
-            Err(rubash::executor::ExecuteError::SigintUnwind) => {
-                // rubash#1639 DISCARD verdict, same split as the line
-                // route (niubash#610): no diagnostic, no jump ledgers.
-                self.session_mut().set_last_status(130);
-                130
-            }
-            Err(rubash::executor::ExecuteError::CommandNotFound(cmd)) => {
-                eprintln!("niubash: {}: command not found", cmd);
-                127
-            }
-            Err(e) => {
-                if !is_broken_pipe_execute_error(&e) {
-                    eprintln!("niubash: {}", e);
+                AstOutcome::Return(code) => code,
+                AstOutcome::ExpansionFailure(code) => code,
+                AstOutcome::FatalFunctionError(code) => {
+                    self.note_session_exit_jump(code);
+                    code
                 }
-                1
+                AstOutcome::SigintUnwind => {
+                    // rubash#1639 DISCARD verdict, same split as the line
+                    // route (niubash#610): no diagnostic, no jump ledgers.
+                    self.session_mut().set_last_status(130);
+                    130
+                }
+                AstOutcome::CommandNotFound(cmd) => {
+                    eprintln!("niubash: {}: command not found", cmd);
+                    127
+                }
+                AstOutcome::Failed {
+                    message,
+                    broken_pipe,
+                } => {
+                    if !broken_pipe {
+                        eprintln!("niubash: {}", message);
+                    }
+                    1
+                }
             }
         };
 
@@ -6457,20 +6538,6 @@ fn is_package_search_candidate(command: &str) -> bool {
         && !command.contains('/')
         && !command.contains('\\')
         && !command.contains(':')
-}
-
-fn is_broken_pipe_execute_error(error: &rubash::executor::ExecuteError) -> bool {
-    match error {
-        rubash::executor::ExecuteError::IoError(error) => is_broken_pipe_io_error(error),
-        _ => {
-            let message = error.to_string();
-            message.contains("os error 232") || message.contains("管道正在被关闭")
-        }
-    }
-}
-
-fn is_broken_pipe_io_error(error: &std::io::Error) -> bool {
-    error.kind() == std::io::ErrorKind::BrokenPipe || error.raw_os_error() == Some(232)
 }
 
 /// The login name of the user running this process, for `~user`
@@ -10815,6 +10882,183 @@ complete -F _envtooldyn_hook envtooldyn
         assert!(matches!(shell.prompt, PromptBackend::Bash(_)));
     }
 
+    /// The left prompt the REPL's next editor read renders (one
+    /// `prompt_for_display` pass).
+    fn issue1125_display_left(shell: &mut Shell) -> String {
+        ruline::Prompt::render_prompt_left(&shell.prompt_for_display()).into_owned()
+    }
+
+    /// niubash#1125: only a PS1 that still carries the seeded skeleton
+    /// once, as a real escape run, splits into floor-decoration halves.
+    #[test]
+    fn issue1125_split_seeded_ps1_accepts_one_intact_skeleton() {
+        assert_eq!(split_seeded_ps1(GNU_DEFAULT_PS1), Some(("", "")));
+        assert_eq!(split_seeded_ps1(r"(src9) \s-\v\$ "), Some(("(src9) ", "")));
+        // VS Code's wrapper, with the literal ESC/BEL bytes its
+        // `$(__vsc_prompt_start)` substitution leaves in the value.
+        assert_eq!(
+            split_seeded_ps1("\\[\x1b]633;A\x07\\]\\s-\\v\\$ \\[\x1b]633;B\x07\\]"),
+            Some(("\\[\x1b]633;A\x07\\]", "\\[\x1b]633;B\x07\\]"))
+        );
+        // An odd backslash run before the match: `\\` then literal `s-...`.
+        assert_eq!(split_seeded_ps1(r"x\\s-\v\$ "), None);
+        // An even run is a literal backslash, then the real skeleton.
+        assert_eq!(split_seeded_ps1(r"x\\\s-\v\$ "), Some((r"x\\", "")));
+        // Two copies compose; they do not wrap.
+        assert_eq!(split_seeded_ps1(r"\s-\v\$ \s-\v\$ "), None);
+        // No skeleton: an ordinary claim, whatever its prefix looks like.
+        assert_eq!(split_seeded_ps1(r"(env) \u@\h:\w\$ "), None);
+        assert_eq!(split_seeded_ps1(""), None);
+    }
+
+    /// niubash#1125: an additive wrapper around the seeded default — a
+    /// Python venv `activate`, then VS Code shell integration's OSC 633
+    /// marks around that — keeps the slot unclaimed, and the floor renders
+    /// inside the wrapper on both surfaces: the editor's per-pass display
+    /// prompt and `self.prompt`, which the no-editing reader prints
+    /// directly. Restoring the bare seed (`deactivate`) drops the
+    /// decoration; a wrapper-shaped PS1 without the skeleton still claims.
+    #[test]
+    fn issue1125_venv_and_vscode_wrappers_decorate_floor_prompt() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let history_dir = tempfile::tempdir().unwrap();
+        let mut shell = test_shell(HookConfig::default());
+        shell.history_path = history_dir.path().join("history");
+        shell.session_mut().variables().unset("PS1");
+
+        shell.enter_interactive();
+        assert!(!shell.prompt_slot_claimed());
+        shell.run_precmd_hooks();
+        let bare = issue1125_display_left(&mut shell);
+
+        // 1. Python venv activation wraps the seeded PS1.
+        shell
+            .execute_interactive_line(r#"PS1="(src9) ${PS1:-}""#)
+            .unwrap();
+        assert!(
+            !shell.prompt_slot_claimed(),
+            "a venv prefix around the seeded default must keep the floor"
+        );
+        shell.run_precmd_hooks();
+        assert!(matches!(shell.prompt, PromptBackend::Template(_)));
+        let rendered = issue1125_display_left(&mut shell);
+        assert_eq!(rendered, format!("(src9) {bare}"));
+        let direct = ruline::Prompt::render_prompt_left(&shell.prompt).into_owned();
+        assert_eq!(direct, rendered, "the no-editing reader's surface");
+
+        // 2. VS Code shell integration wraps the prefixed PS1 in OSC 633 A/B.
+        shell
+            .execute_interactive_line(r#"PS1='\[\e]633;A\a\]'"$PS1"'\[\e]633;B\a\]'"#)
+            .unwrap();
+        assert!(
+            !shell.prompt_slot_claimed(),
+            "OSC 633 marks around the venv-wrapped default must keep the floor"
+        );
+        shell.run_precmd_hooks();
+        let rendered = issue1125_display_left(&mut shell);
+        assert_eq!(
+            rendered,
+            format!("\x1b]633;A\x07(src9) {bare}\x1b]633;B\x07"),
+            "the marks wrap the floor, readline ignore markers stripped"
+        );
+
+        // 3. `deactivate` restores the bare seed: the decoration is gone.
+        shell.session_mut().variables().set("PS1", GNU_DEFAULT_PS1);
+        assert!(!shell.prompt_slot_claimed());
+        shell.run_precmd_hooks();
+        assert_eq!(issue1125_display_left(&mut shell), bare);
+        let direct = ruline::Prompt::render_prompt_left(&shell.prompt).into_owned();
+        assert_eq!(direct, bare);
+
+        // 4. A prefix on a PS1 that dropped the skeleton is a claim.
+        shell.session_mut().variables().set("PS1", "(src9) mine> ");
+        assert!(shell.prompt_slot_claimed());
+        shell.run_precmd_hooks();
+        assert!(matches!(shell.prompt, PromptBackend::Bash(_)));
+        assert_eq!(issue1125_display_left(&mut shell), "(src9) mine> ");
+    }
+
+    /// niubash#1125: the wrapper text is expanded once per prompt pass,
+    /// as GNU decodes the whole PS1 once per prompt — a wrapper's
+    /// `$((...))`/`$(...)` side effects must not run again when the REPL
+    /// takes the pass's display prompt.
+    #[test]
+    fn issue1125_floor_decoration_expands_once_per_prompt_pass() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let history_dir = tempfile::tempdir().unwrap();
+        let mut shell = test_shell(HookConfig::default());
+        shell.history_path = history_dir.path().join("history");
+        shell.session_mut().variables().unset("PS1");
+        shell.enter_interactive();
+
+        shell
+            .execute_interactive_line(r#"n=0; PS1='[$((n+=1))] '"$PS1""#)
+            .unwrap();
+        assert!(!shell.prompt_slot_claimed());
+        for pass in 1..=2 {
+            shell.run_precmd_hooks();
+            let rendered = issue1125_display_left(&mut shell);
+            assert!(
+                rendered.starts_with(&format!("[{pass}] ")),
+                "pass {pass}: {rendered:?}"
+            );
+            assert_eq!(
+                shell.session().variable_value("n"),
+                Some(pass.to_string()),
+                "pass {pass}: the wrapper must expand exactly once"
+            );
+        }
+    }
+
+    /// niubash#1125 on the Windows factory face: `prompt_for_display`
+    /// rebuilds the gitbash floor every pass, and the rebuild must carry
+    /// the decoration the pass's pre-prompt sync expanded.
+    #[cfg(windows)]
+    #[test]
+    fn issue1125_gitbash_rebuild_carries_the_floor_decoration() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // Outside any worktree: the factory face renders without a branch
+        // segment and starts no background segment refresh. The guard is
+        // declared after the directory so the cwd is restored before the
+        // directory is removed.
+        let work = tempfile::tempdir().unwrap();
+        let _cwd_guard = CwdGuard::capture();
+        std::env::set_current_dir(work.path()).unwrap();
+        let mut shell = test_shell(HookConfig::default());
+        shell.history_path = work.path().join("history");
+        let factory = PromptBackend::Bash(BashPrompt::new(String::new(), String::new()));
+        shell.floor_prompt = factory.clone();
+        shell.prompt = factory;
+        shell.gitbash_prompt_active = true;
+        shell.session_mut().variables().unset("PS1");
+        shell.enter_interactive();
+        shell.run_precmd_hooks();
+        let bare = issue1125_display_left(&mut shell);
+        assert!(
+            bare.ends_with("$ ") && !bare.starts_with("(src9)"),
+            "the undecorated factory face renders: {bare:?}"
+        );
+
+        shell
+            .execute_interactive_line(r#"PS1="(src9) ${PS1:-}""#)
+            .unwrap();
+        shell.run_precmd_hooks();
+        let display = shell.prompt_for_display();
+        assert!(matches!(display, PromptBackend::Bash(_)));
+        let rendered = ruline::Prompt::render_prompt_left(&display).into_owned();
+        assert!(
+            rendered.starts_with("(src9) ") && rendered.ends_with("$ "),
+            "the rebuilt factory face renders inside the wrapper: {rendered:?}"
+        );
+
+        shell.session_mut().variables().set("PS1", GNU_DEFAULT_PS1);
+        shell.run_precmd_hooks();
+        let rendered = issue1125_display_left(&mut shell);
+        assert!(!rendered.starts_with("(src9)"), "{rendered:?}");
+    }
+
     /// Defaults-as-floor (design §14.5): a PS1 written *after* interactive
     /// entry — the provenance an enabled framework has when its guarded
     /// loader block runs inside the startup rc — is never eligible for the
@@ -12454,7 +12698,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            rubash::script_driver::inject_console_ctrl_c();
+            crate::engine_seam::inject_console_ctrl_c();
         });
         let started = Instant::now();
         let code = shell.execute_interactive_line("sleep 10").unwrap();
@@ -12490,7 +12734,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            rubash::script_driver::inject_console_ctrl_c();
+            crate::engine_seam::inject_console_ctrl_c();
         });
         let started = Instant::now();
         let code = shell.execute_interactive_line("sleep 2").unwrap();
@@ -12520,7 +12764,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            rubash::script_driver::inject_console_ctrl_c();
+            crate::engine_seam::inject_console_ctrl_c();
         });
         let started = Instant::now();
         let code = shell.execute_script("sleep 10").unwrap();
@@ -12562,7 +12806,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            rubash::script_driver::inject_console_ctrl_c();
+            crate::engine_seam::inject_console_ctrl_c();
         });
         let started = Instant::now();
         let _code = shell

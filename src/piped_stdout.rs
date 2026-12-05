@@ -202,6 +202,16 @@ mod imp {
             if GetFileType(real) != FILE_TYPE_PIPE {
                 return;
             }
+            // niubash#1151: `real` stops being a std handle the moment
+            // SetStdHandle installs the wrapper below, so the engine's
+            // own std-handle hygiene (rubash#4331) can never reach it.
+            // It arrived inheritable, and every external child would
+            // receive a stray copy at its raw value — a long-lived
+            // grandchild then keeps the caller's pipe open after niu
+            // exits and the caller never sees EOF. Only the pump writes
+            // to `real`, through niu's own handle, so nothing needs it
+            // inheritable.
+            SetHandleInformation(real, HANDLE_FLAG_INHERIT, 0);
 
             let mut read_end: Handle = std::ptr::null_mut();
             let mut write_end: Handle = std::ptr::null_mut();
@@ -214,6 +224,9 @@ mod imp {
                 bInheritHandle: 1,
             };
             if CreatePipe(&mut read_end, &mut write_end, &security, PIPE_BUFFER_BYTES) == 0 {
+                // Install failed: `real` stays the live stdout, so restore the
+                // inherit flag #1151 cleared above (niubash#1159).
+                SetHandleInformation(real, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
                 return;
             }
             // The read end is the pump's private sink; keep it out of
@@ -230,6 +243,8 @@ mod imp {
             let mode = PIPE_NOWAIT;
             let _ = SetNamedPipeHandleState(read_end, &mode, std::ptr::null(), std::ptr::null());
             if SetStdHandle(STD_OUTPUT_HANDLE, write_end) == 0 {
+                // Install failed: `real` stays the live stdout (niubash#1159).
+                SetHandleInformation(real, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
                 CloseHandle(read_end);
                 CloseHandle(write_end);
                 return;
@@ -262,6 +277,8 @@ mod imp {
                 Err(_) => {
                     // Fail open: put the real stdout back and run unwrapped
                     // (the pre-#245 behavior) rather than lose the stream.
+                    // Restore the inherit flag #1151 cleared above (niubash#1159).
+                    SetHandleInformation(real, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
                     SetStdHandle(STD_OUTPUT_HANDLE, real);
                     CloseHandle(read_end);
                     CloseHandle(write_end);

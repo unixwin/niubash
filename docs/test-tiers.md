@@ -9,7 +9,7 @@ The ~10k-test integration corpus (`crates/rubash/tests/`, 1,176 files / 10,352 `
 - **Upstream `rubash` coverage (`rubash#3600`):** `rubash/.github/workflows/ci.yml` now runs `pin-stem-census` (`scripts/ci-run-pin-stems.sh` + `scripts/ci-pin-exclusions.txt`) on `ubuntu-latest` with `nextest` `terminate-after = 3` (90s hard kill).
 - **`coproc_redirect_order_matters_both_ways`:** Lives in `rubash/tests/issue1644_1655_coproc_dup_stderr_regressions.rs` (not in `niubash`). It still hangs on Windows when invoked directly against `rubash` and is tracked upstream.
 
-Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 153 integration test files across `tests/` and `crates/niubash-runtime/tests/`, organized into three explicit tiers below.
+Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 163 integration test files across `tests/` (153) and `crates/niubash-runtime/tests/` (10), organized into three explicit tiers below.
 
 ---
 

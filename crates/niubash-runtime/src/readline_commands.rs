@@ -204,7 +204,7 @@ pub const EXTRA_NATIVE_NAMES: &[&str] = &[
 /// (`rl_funmap_names` returns its names sorted, funmap.c).
 pub fn funmap_names() -> Vec<&'static str> {
     let mut names: Vec<&'static str> = Vec::new();
-    names.extend_from_slice(rubash::builtins::bind::READLINE_FUNCTIONS);
+    names.extend_from_slice(crate::engine_seam::bind::READLINE_FUNCTIONS);
     names.extend_from_slice(HOST_COMMAND_NAMES);
     names.extend_from_slice(EXTRA_NATIVE_NAMES);
     names.sort_unstable();

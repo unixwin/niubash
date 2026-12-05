@@ -149,7 +149,15 @@ unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> i32 {
         if take_self_forwarded_ctrl_c() {
             return 1; // handled — don't terminate the shell
         }
-        CTRL_C_RECEIVED.store(true, Ordering::SeqCst);
+        // niubash#1146: only record the prompt-side latch while a prompt
+        // read is active. During a foreground command the engine mailbox
+        // note below is consumed by the foreground wait itself; leaving
+        // CTRL_C_RECEIVED set across command end would cause the next
+        // prompt Signal::CtrlC to think the handler already queued its
+        // prompt SIGINT and skip queue_prompt_sigint.
+        if AT_PROMPT.load(Ordering::SeqCst) {
+            CTRL_C_RECEIVED.store(true, Ordering::SeqCst);
+        }
         // Host swallows the event so the shell survives, but the engine's
         // in-process waits (sleep_interruptibly, external wait slices)
         // only poll the rubash signal mailbox — inject SIGINT there so
@@ -157,7 +165,7 @@ unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> i32 {
         // waiting for it to finish. At the reedline prompt the console is
         // in raw mode so this handler rarely fires; the `0x03` keystroke
         // path is Signal::CtrlC + consume_ctrl_c.
-        rubash::script_driver::inject_console_ctrl_c();
+        crate::engine_seam::inject_console_ctrl_c();
         return 1; // handled — don't terminate the shell
     }
     if classify_console_control_event(ctrl_type) == ConsoleControlAction::RequestSessionEnd {
@@ -282,6 +290,10 @@ pub(crate) fn notify_console_close_flush_done() {
 /// Set immediately before the read, cleared immediately after it
 /// returns — the handler's wake-record gate.
 pub(crate) fn set_prompt_read_active(active: bool) {
+    #[cfg(windows)]
+    if active {
+        CTRL_C_RECEIVED.store(false, Ordering::SeqCst);
+    }
     AT_PROMPT.store(active, Ordering::SeqCst);
 }
 
@@ -336,7 +348,7 @@ fn handle_console_close() {
             // so nothing stays queued for the EXIT trap's first
             // boundary). The foreground child itself receives the
             // close event directly and dies by default.
-            rubash::script_driver::inject_console_ctrl_c();
+            crate::engine_seam::inject_console_ctrl_c();
         }
     }
     if CONSOLE_CLOSE.wait_done(std::time::Duration::from_millis(CLOSE_FLUSH_WAIT_MS)) {
@@ -401,6 +413,17 @@ pub fn install() {
         if SetConsoleCtrlHandler(Some(ctrl_handler), 1) == 0 {
             eprintln!("Warning: failed to set Ctrl+C handler");
         } else {
+            // niubash#1146: clear any inherited IgnoreCtrlC attribute
+            // (PEB ConsoleFlags CONSOLE_IGNORE_CTRL_C / conhost process
+            // flag) once our handler is in the list. A parent that called
+            // SetConsoleCtrlHandler(None, 1) or spawned niu with
+            // CREATE_NEW_PROCESS_GROUP (portable-pty and ConPTY harnesses)
+            // passes IgnoreCtrlC to the child, and registering a non-null
+            // handler does not clear it — causing Windows to drop every
+            // CTRL_C_EVENT (both conhost's translation of a 0x03 byte on
+            // the ConPTY input pipe when ENABLE_PROCESSED_INPUT is on, and
+            // GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0)).
+            let _ = SetConsoleCtrlHandler(None, 0);
             log::debug!("Ctrl+C handler installed");
         }
     }
@@ -453,7 +476,7 @@ pub fn queue_prompt_sigint(handler_already_queued: bool) {
     }
     #[cfg(windows)]
     {
-        rubash::script_driver::inject_console_ctrl_c();
+        crate::engine_seam::inject_console_ctrl_c();
     }
     #[cfg(not(windows))]
     {
@@ -719,6 +742,13 @@ mod watch_imp {
 
     impl Watch {
         pub(super) fn arm() -> Option<Watch> {
+            // niubash#1146: re-assert that CTRL_C_EVENT delivery is not
+            // masked on the console before entering a foreground wait, and
+            // clear any stale self-forward count from an earlier command.
+            unsafe {
+                let _ = windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
+            }
+            super::SELF_FORWARDED_CTRL_C.store(0, Ordering::SeqCst);
             let handle = stdin_console_handle()?;
             let stop = Arc::new(AtomicBool::new(false));
             let thread_stop = Arc::clone(&stop);
@@ -841,9 +871,9 @@ mod watch_imp {
         // process, and its handler must not queue a second note or set
         // the prompt flag for an event the watch already accounted.
         mark_self_forwarded_ctrl_c();
-        rubash::script_driver::inject_console_ctrl_c();
-        unsafe {
-            GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0);
+        crate::engine_seam::inject_console_ctrl_c();
+        if unsafe { GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0) } == 0 {
+            let _ = super::take_self_forwarded_ctrl_c();
         }
         consume_one_ctrl_c_record(conin);
     }
@@ -1045,5 +1075,22 @@ mod ctrl_c_record_tests {
         // thread, so the handle must cross threads.
         fn assert_send_sync<T: Send + Sync>() {}
         assert_send_sync::<crate::history::SessionEndFlushHandle>();
+    }
+
+    #[test]
+    fn issue1146_set_prompt_read_active_clears_stale_ctrl_c_latch() {
+        #[cfg(windows)]
+        {
+            super::CTRL_C_RECEIVED.store(true, std::sync::atomic::Ordering::SeqCst);
+            super::set_prompt_read_active(true);
+            assert!(!super::consume_ctrl_c());
+            super::set_prompt_read_active(false);
+        }
+        #[cfg(not(windows))]
+        {
+            super::set_prompt_read_active(true);
+            assert!(!super::consume_ctrl_c());
+            super::set_prompt_read_active(false);
+        }
     }
 }

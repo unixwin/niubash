@@ -22,6 +22,26 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// niubash#1151: clear HANDLE_FLAG_INHERIT on this shim's own std
+/// handles before the forward spawn (see the call site in `main`).
+#[cfg(windows)]
+fn clear_std_handle_inheritance() {
+    use windows_sys::Win32::Foundation::{
+        SetHandleInformation, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
+    for n in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        let h = unsafe { GetStdHandle(n) };
+        if !h.is_null() && h != INVALID_HANDLE_VALUE {
+            unsafe {
+                SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+            }
+        }
+    }
+}
+
 fn main() {
     // niubash#379/#451: a plainly-spawned shim gets a *visible* console
     // window before this code runs — the auto-allocation the niu.exe
@@ -59,6 +79,19 @@ fn main() {
     // must not switch a nested `sh -c 'bash -c ...'` into POSIX mode
     // (bash.c: the child shell keys off its own argv[0], which this
     // forward re-creates faithfully).
+    // niubash#1151: this shim's own std handles arrive inheritable, and
+    // the forward below spawns the host with Stdio::inherit() — std
+    // duplicates those handles for the child (the copies the host
+    // legitimately receives as its stdio), but bInheritHandles=TRUE
+    // also passes stray copies at their raw values, which the host
+    // cannot recognize as std handles and so cannot de-inherit
+    // (rubash#4331 covers only the host's own stdio). A long-lived
+    // grandchild of any command the host runs then keeps the caller's
+    // pipe open after the host exits. Clear the flag on our own std
+    // handles first: std still duplicates them for the forward, so the
+    // host's stdio is unchanged.
+    #[cfg(windows)]
+    clear_std_handle_inheritance();
     let mut command = Command::new(&shell);
     niubash_runtime::console_guard::suppress_orphan_console(&mut command);
     match forwarded_invocation_name(env::args_os().next().as_deref()) {

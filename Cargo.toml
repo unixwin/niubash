@@ -7,7 +7,6 @@ license = "MIT"
 authors = ["unixwin team <arookieofc@gmail.com>"]
 description = "AI-native bash-compatible shell for Windows, built on rubash + winuxcmd"
 readme = "README.md"
-homepage = "https://github.com/unixwin/niubash"
 repository = "https://github.com/unixwin/niubash"
 
 [[bin]]
@@ -106,6 +105,18 @@ rubash = { path = "../rubash" }
 # patch entry now redirects the crates.io name `ruline` to the pinned rev.
 # The rev is pinned and bumped on demand only.
 [patch.crates-io]
+# niubash#1154: crossterm 0.29.0's mio event source loops forever on
+# tty EOF (read() == 0 after a pty hangup), spinning a core per
+# disconnected login session; upstream is unfixed. The vendored copy
+# under vendor/ is the verbatim crates.io 0.29.0 package (sha256
+# d8b9f2e4c67f833b660cdb0a3523065869fb35570177239812ed4c905aeff87b)
+# with only src/event/source/unix/mio.rs changed: EOF and
+# non-retryable read errors return Err instead of spinning. The
+# patch is declared here, at the graph root, so the editor (ruline)
+# and niubash-runtime's direct crossterm29 dependency resolve to the
+# same single fixed instance. Drop the vendor copy and this entry
+# once upstream ships the fix.
+crossterm = { path = "vendor/crossterm-0.29.0" }
 # Same rev as the `readline-abi` dependency above: the ABI adapter's path
 # dependency on its workspace-root `ruline` must resolve to the copy niu
 # already links, or the graph carries two editors.

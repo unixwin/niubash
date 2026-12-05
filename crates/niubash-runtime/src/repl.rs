@@ -16,6 +16,7 @@ use crate::config::{
     CompletionInteraction, CompletionStyle, EditorMode, MenuConfig, NativeWidgetBinding,
     NativeWidgetConfig,
 };
+use crate::engine_seam::bind;
 use crate::history::LiveFileBackedHistory;
 use crate::shell::Shell;
 use crate::syntax_highlighting::NiubashSyntaxHighlighter;
@@ -382,10 +383,26 @@ fn classify_self_update_exit(code: Option<i32>) -> SelfUpdateHandoff {
 /// that itself exited).
 #[cfg(unix)]
 fn end_repl_session_on_hangup(shell: &mut Shell, status: i32) -> ! {
+    let die_by_hup = shell.hangup_death_pending();
     shell.refresh_history_settings();
     shell.flush_session_history();
     let code = shell.finish_session_on_hangup(status);
     flush_repl_output();
+    if die_by_hup {
+        // rubash#4211 leaves process-level signal death to the host when
+        // process_replacement_enabled() is off (niu embeds Session without
+        // arming engine process replacement). Restore SIG_DFL, unblock
+        // SIGHUP, and re-raise so the wait status reports death BY SIGHUP
+        // (GNU sig.c:649-667 kill_shell).
+        unsafe {
+            libc::signal(libc::SIGHUP, libc::SIG_DFL);
+            let mut set: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut set);
+            libc::sigaddset(&mut set, libc::SIGHUP);
+            libc::sigprocmask(libc::SIG_UNBLOCK, &set, std::ptr::null_mut());
+            libc::raise(libc::SIGHUP);
+        }
+    }
     std::process::exit(code);
 }
 
@@ -1090,7 +1107,7 @@ fn remove_keyseq(by_name: &mut [(String, Vec<String>)], seq: &str) {
 /// which carries no prefix argument.
 fn dump_function_lines(entries: &[rubash::api::BindEntryView]) -> Vec<String> {
     let mut by_name: Vec<(String, Vec<String>)> = Vec::new();
-    for (seq, name) in rubash::builtins::bind::DEFAULT_FUNCTION_BINDINGS {
+    for (seq, name) in bind::DEFAULT_FUNCTION_BINDINGS {
         push_keyseq(&mut by_name, name, seq.to_string());
     }
     for (seq, name) in crate::readline_commands::GNU_DEFAULT_COMMAND_BINDINGS {
@@ -1313,10 +1330,7 @@ fn run_readline_command(
                     continue;
                 }
                 if let rubash::api::BindKindView::Macro { text } = &entry.kind {
-                    out.push_str(&rubash::builtins::bind::format_macro_plain(
-                        &entry.keyseq,
-                        text,
-                    ));
+                    out.push_str(&bind::format_macro_plain(&entry.keyseq, text));
                     out.push('\n');
                 }
             }
@@ -1328,7 +1342,7 @@ fn run_readline_command(
             let variables = shell.borrow().session().bind_view().variables;
             let mut out = String::from("\n");
             for (name, value) in &variables {
-                out.push_str(&rubash::builtins::bind::format_variable_plain(name, value));
+                out.push_str(&bind::format_variable_plain(name, value));
                 out.push('\n');
             }
             print_suspended_output(&out);
@@ -2965,6 +2979,11 @@ struct PasteChunkEditMode {
     /// second Enter submits. `None` under `insert` and for the GNU
     /// style — every #631 path is inert then.
     cycle_session: Option<SharedCycleSession>,
+    /// niubash#1171: true when backed by the live console input queue
+    /// rather than a scripted test queue, enabling the non-consuming
+    /// `PeekConsoleInputW` lookahead so non-partner keys stay in the
+    /// kernel queue untouched without a drain-and-rewrite race.
+    live_console: bool,
     /// niubash#420: put probe-consumed events BACK into the input stream.
     /// The live console cannot unread, so the events are written back into
     /// the kernel input queue (`WriteConsoleInputW`, the #417 reinjection
@@ -2981,6 +3000,13 @@ struct PasteChunkEditMode {
     /// compensated one. The scripted test queue pushes FRONT: it models
     /// the head slot the production face now guarantees.
     unread: Unread,
+    /// niubash#1171: the bare CR dispatched immediately before the current
+    /// key was a submit. Its LF pair tail — orphaned when the CR→LF slice
+    /// gap outran [`PASTE_LF_PROBE`], so the probe never saw the pair —
+    /// is line-ending noise, not a paste opening. Consumed (cleared) by
+    /// the next dispatched key either way, so only strict adjacency
+    /// identifies the tail.
+    cr_submit_orphan: bool,
 }
 
 /// The lookahead source of [`PasteChunkEditMode`]: yield the next queued
@@ -3229,14 +3255,152 @@ fn win_unread(events: &[crossterm29::event::Event]) {
     crate::typeahead_guard::requeue_console_input(&records);
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(any(windows, test))]
+enum ConsoleKeyProbe {
+    /// Inert record (key release, modifier-only VK, Alt+numpad, or
+    /// non-special key with NUL char) that crossterm does not emit as a
+    /// Press event.
+    Inert,
+    /// `VK_RETURN` with Ctrl (and no Alt/Shift): the ConPTY LF partner
+    /// (`Enter + CONTROL`).
+    LfPartner,
+    /// `VK_RETURN` with no modifiers: a bare CR (`Enter`).
+    BareCr,
+    /// Plain printable text key (or Shift+text) that belongs to a paste
+    /// body.
+    PlainText,
+    /// Any other key press (control chord, Alt chord, navigation, function
+    /// key).
+    OtherPress,
+}
+
+#[cfg(any(windows, test))]
+fn classify_console_key_record(
+    key_down: bool,
+    vk: u16,
+    uchar: u16,
+    control_key_state: u32,
+) -> ConsoleKeyProbe {
+    const RIGHT_ALT_PRESSED_FLAG: u32 = 0x0001;
+    const RIGHT_CTRL_PRESSED_FLAG: u32 = 0x0004;
+    if !key_down {
+        return ConsoleKeyProbe::Inert;
+    }
+    if matches!(vk, 0x10..=0x12) {
+        return ConsoleKeyProbe::Inert;
+    }
+    let shift = (control_key_state & SHIFT_PRESSED_FLAG) != 0;
+    let ctrl = (control_key_state & (LEFT_CTRL_PRESSED_FLAG | RIGHT_CTRL_PRESSED_FLAG)) != 0;
+    let alt = (control_key_state & (LEFT_ALT_PRESSED_FLAG | RIGHT_ALT_PRESSED_FLAG)) != 0;
+    if alt && !shift && !ctrl && (0x60..=0x69).contains(&vk) {
+        return ConsoleKeyProbe::Inert;
+    }
+    if vk == 0x0D {
+        if ctrl && !alt && !shift {
+            return ConsoleKeyProbe::LfPartner;
+        }
+        if !ctrl && !alt && !shift {
+            return ConsoleKeyProbe::BareCr;
+        }
+        return ConsoleKeyProbe::OtherPress;
+    }
+    let is_special = matches!(
+        vk,
+        0x08 | 0x09 | 0x1B | 0x21..=0x28 | 0x2D | 0x2E | 0x70..=0x87
+    );
+    if is_special {
+        return ConsoleKeyProbe::OtherPress;
+    }
+    if !ctrl && !alt && uchar >= 0x20 {
+        return ConsoleKeyProbe::PlainText;
+    }
+    if uchar == 0 && !ctrl && !alt {
+        return ConsoleKeyProbe::Inert;
+    }
+    ConsoleKeyProbe::OtherPress
+}
+
+#[cfg(windows)]
+fn consume_console_records(conin: windows_sys::Win32::Foundation::HANDLE, count: usize) {
+    use windows_sys::Win32::System::Console::{ReadConsoleInputW, INPUT_RECORD};
+    if count == 0 {
+        return;
+    }
+    let mut discard: Vec<INPUT_RECORD> = vec![unsafe { std::mem::zeroed() }; count];
+    let mut read = 0u32;
+    let _ = unsafe { ReadConsoleInputW(conin, discard.as_mut_ptr(), count as u32, &mut read) };
+}
+
+#[cfg(windows)]
+fn win_peek_next_console_key_press(
+    budget: Duration,
+    consume_match: impl FnOnce(ConsoleKeyProbe) -> bool,
+) -> Option<ConsoleKeyProbe> {
+    use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+    use windows_sys::Win32::System::Console::{
+        GetNumberOfConsoleInputEvents, PeekConsoleInputW, INPUT_RECORD, KEY_EVENT,
+    };
+    use windows_sys::Win32::System::Threading::WaitForSingleObject;
+
+    let handle = crate::typeahead_guard::stdin_console_handle()?;
+    let conin = handle.0;
+    let deadline = Instant::now() + budget;
+    loop {
+        let mut avail = 0u32;
+        if unsafe { GetNumberOfConsoleInputEvents(conin, &mut avail) } != 0 && avail > 0 {
+            let cap = (avail as usize).min(64);
+            let mut buf: Vec<INPUT_RECORD> = vec![unsafe { std::mem::zeroed() }; cap];
+            let mut read = 0u32;
+            let ok = unsafe { PeekConsoleInputW(conin, buf.as_mut_ptr(), cap as u32, &mut read) };
+            if ok == 0 || read == 0 {
+                return None;
+            }
+            buf.truncate(read as usize);
+            for (idx, record) in buf.iter().enumerate() {
+                if record.EventType != KEY_EVENT as u16 {
+                    continue;
+                }
+                let key = unsafe { &record.Event.KeyEvent };
+                let probe = classify_console_key_record(
+                    key.bKeyDown != 0,
+                    key.wVirtualKeyCode,
+                    unsafe { key.uChar.UnicodeChar },
+                    key.dwControlKeyState,
+                );
+                if probe == ConsoleKeyProbe::Inert {
+                    continue;
+                }
+                if consume_match(probe) {
+                    consume_console_records(conin, idx + 1);
+                } else if idx > 0 {
+                    consume_console_records(conin, idx);
+                }
+                return Some(probe);
+            }
+            consume_console_records(conin, buf.len());
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return None;
+        }
+        let wait_ms = (remaining.as_millis() as u32).max(1);
+        if unsafe { WaitForSingleObject(conin, wait_ms) } != WAIT_OBJECT_0 {
+            return None;
+        }
+    }
+}
+
 impl PasteChunkEditMode {
     fn new(inner: Box<dyn EditMode>, completion_style: CompletionStyle) -> Self {
-        Self::with_lookahead(
+        let mut mode = Self::with_lookahead(
             inner,
             Box::new(live_lookahead),
             Box::new(live_unread),
             completion_style,
-        )
+        );
+        mode.live_console = true;
+        mode
     }
 
     /// Attach the cycle interaction's shared session cell
@@ -3373,7 +3537,9 @@ impl PasteChunkEditMode {
             menu_possible: false,
             enter_dismisses_menu: matches!(completion_style, CompletionStyle::Gnu),
             cycle_session: None,
+            live_console: false,
             unread,
+            cr_submit_orphan: false,
         }
     }
 
@@ -3420,7 +3586,12 @@ impl PasteChunkEditMode {
         // newline by itself: humans submit with Enter, never Ctrl+J, while
         // every machine-fed line break is a CR, an LF, or the pair — and
         // the LF also catches the slow paste whose CR already slipped
-        // through as a (correct) submit.
+        // through as a (correct) submit. (The catch is carved out in
+        // `translate_event` for the LF that arrives as the VERY NEXT key
+        // after that slipped CR's submit — the pair's own orphaned tail,
+        // niubash#1171; this arm serves the LF that opens a burst on its
+        // own: an LF-only feed, or a tail arriving after other editor
+        // activity.)
         if matches!(enter.modifiers, crossterm29::event::KeyModifiers::CONTROL) {
             self.pending = Some(String::from("\n"));
             return true;
@@ -3494,6 +3665,17 @@ impl PasteChunkEditMode {
     /// smaller budget would submit the first line of any sliced paste
     /// whose second slice rides the gap.
     fn paste_body_behind(&mut self) -> bool {
+        #[cfg(windows)]
+        if self.live_console && self.pushback.is_empty() {
+            return matches!(
+                win_peek_next_console_key_press(PASTE_CHUNK_GAP, |_| false),
+                Some(
+                    ConsoleKeyProbe::PlainText
+                        | ConsoleKeyProbe::LfPartner
+                        | ConsoleKeyProbe::BareCr
+                )
+            );
+        }
         let deadline = Instant::now() + PASTE_CHUNK_GAP;
         loop {
             let budget = deadline.saturating_duration_since(Instant::now());
@@ -3540,6 +3722,23 @@ impl PasteChunkEditMode {
     /// 10; then` executing as `_even 10; then`). A CR behind a CR is paste
     /// data — the WT empty line — never "typed submit evidence".
     fn cr_paste_partner(&mut self) -> PastePartner {
+        #[cfg(windows)]
+        if self.live_console && self.pushback.is_empty() {
+            let mid_chunk = self.pending.is_some();
+            return match win_peek_next_console_key_press(PASTE_LF_PROBE, |probe| {
+                probe == ConsoleKeyProbe::LfPartner
+                    || (mid_chunk && probe == ConsoleKeyProbe::BareCr)
+            }) {
+                Some(ConsoleKeyProbe::LfPartner) => PastePartner::LfPartner,
+                Some(ConsoleKeyProbe::BareCr) if mid_chunk => PastePartner::CrPartner(
+                    crossterm29::event::Event::Key(crossterm29::event::KeyEvent::new(
+                        crossterm29::event::KeyCode::Enter,
+                        crossterm29::event::KeyModifiers::NONE,
+                    )),
+                ),
+                _ => PastePartner::None,
+            };
+        }
         let deadline = Instant::now() + PASTE_LF_PROBE;
         loop {
             let budget = deadline.saturating_duration_since(Instant::now());
@@ -3754,6 +3953,16 @@ impl PasteChunkEditMode {
             _ => return self.delegate(raw),
         };
 
+        // niubash#1171: take the orphan-LF marker before anything else in
+        // this dispatch: it names the key dispatched immediately before
+        // this one, and only that strict adjacency identifies a pair
+        // tail. (Non-key events and key releases returned above without
+        // touching it — neither can be a pair tail, nor clear one.)
+        let prev_cr_submit = std::mem::take(&mut self.cr_submit_orphan);
+        // Captured before the translation below: `key` borrows `raw`,
+        // which the delegate calls move.
+        let raw_is_bare_cr = is_bare_enter(key)
+            && !matches!(key.modifiers, crossterm29::event::KeyModifiers::CONTROL);
         let now = Instant::now();
         let new_burst = self
             .last_event
@@ -3850,6 +4059,22 @@ impl PasteChunkEditMode {
                         }
                     }
                 }
+            } else if is_lf && prev_cr_submit {
+                // niubash#1171: this bare LF is the orphaned tail of the
+                // CRLF pair whose CR dispatched as a submit immediately
+                // before it (the CR→LF slice gap outran the probe, so
+                // the pair was never seen whole). It is line-ending
+                // noise — the same judgment the probe's no-body path
+                // makes for the LF it consumes (niubash#806). Opening a
+                // chunk on it here would steal the paste's remaining
+                // lines into the edit buffer AFTER the submitted line
+                // already ran: when that line reads stdin, the read
+                // consumes its line from the kernel queue first, and the
+                // stolen tail then strands in the buffer, never
+                // submitted. Drop the LF; the lines behind it dispatch
+                // on their own — typed into the buffer, submitted by
+                // their own CRs — the GNU typeahead shape.
+                ReedlineEvent::None
             } else if self.enter_opens_chunk(key) {
                 // Paste signature confirmed (queued LF partner, or the LF
                 // itself): start absorbing the chunk quietly instead of
@@ -3878,6 +4103,13 @@ impl PasteChunkEditMode {
         match translated {
             ReedlineEvent::Multiple(inner) => events.extend(inner),
             other => events.push(other),
+        }
+        // niubash#1171: a bare CR that reached reedline as an Enter (bare,
+        // or inside the #373 dismissal Multiple) is a submit whose LF
+        // pair tail may still be in flight behind it — remember it for
+        // the next dispatched key (see `cr_submit_orphan`).
+        if raw_is_bare_cr && events.iter().any(|e| matches!(e, ReedlineEvent::Enter)) {
+            self.cr_submit_orphan = true;
         }
         if events.len() == 1 {
             events.pop().expect("len checked")
@@ -6523,37 +6755,35 @@ pub(crate) fn parse_keymap_bind_rule(
     }
     if let Some(name) = &keymap {
         if !session.is_known_keymap(name) {
-            return Err(rubash::builtins::bind::format_invalid_keymap(name));
+            return Err(bind::format_invalid_keymap(name));
         }
     }
     // The engine's errors carry, for the positional channel, the
     // `readline: …` text GNU itself prints; prefer it when present —
     // it names the defect in the rule author's own spelling.
-    let reason =
-        |err: rubash::builtins::bind::BindSpecError| err.readline_message.unwrap_or(err.message);
+    let reason = |err: bind::BindSpecError| err.readline_message.unwrap_or(err.message);
     if execute {
-        let (keyseq, command) =
-            rubash::builtins::bind::parse_unix_command_spec(rest).map_err(reason)?;
+        let (keyseq, command) = bind::parse_unix_command_spec(rest).map_err(reason)?;
         return Ok(KeymapBindRule {
             keyseq,
             kind: BindKindView::Execute { command },
             keymap,
         });
     }
-    if rubash::builtins::bind::strip_set_keyword(rest).is_some() {
+    if bind::strip_set_keyword(rest).is_some() {
         return Err(
             "`set …` rules set readline variables; [keymap] carries key bindings only".to_string(),
         );
     }
-    let parsed = rubash::builtins::bind::parse_positional_binding(rest).map_err(reason)?;
+    let parsed = bind::parse_positional_binding(rest).map_err(reason)?;
     let kind = match parsed.spec {
-        rubash::builtins::bind::BindingSpec::Function { name } => BindKindView::Function { name },
-        rubash::builtins::bind::BindingSpec::Macro { text } => BindKindView::Macro { text },
+        bind::BindingSpec::Function { name } => BindKindView::Function { name },
+        bind::BindingSpec::Macro { text } => BindKindView::Macro { text },
         // `BindingSpec::Keymap` (rubash#2993): a key bound to a whole
         // keymap (GNU bind.c:1845 ISKMAP). rubash#3013's
         // `BindKindView::Keymap` now carries the target map, so the rule
         // records the real kind instead of the `prefix-meta` shim.
-        rubash::builtins::bind::BindingSpec::Keymap { name } => BindKindView::Keymap { name },
+        bind::BindingSpec::Keymap { name } => BindKindView::Keymap { name },
     };
     Ok(KeymapBindRule {
         keyseq: parsed.keyseq,
@@ -7626,6 +7856,11 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             }
             let prompt = shell.borrow_mut().prompt_for_display();
             let prompt_text = prompt.render_prompt_left().into_owned();
+            // niubash#1129: PROMPT_COMMAND or a PS1 command substitution may
+            // have spawned a child that dirtied the console input/output mode
+            // after the loop-top restore; re-assert the baseline right before
+            // the editor enters raw mode.
+            crate::console_guard::restore(&console_baseline);
             // niubash#775: before the read loop dispatches any key, the ABI
             // sees the editor's buffer and the prompt, and the hooks run.
             crate::readline_live::begin_read(&mut line_editor, &prompt_text);
@@ -9172,10 +9407,10 @@ mod tests {
     ];
 
     /// niubash#630 gap list: the **whole GNU default bind table** must
-    /// mirror. rust line: `rubash::builtins::bind::DEFAULT_FUNCTION_BINDINGS`
-    /// is the table `bind -p` prints for a fresh bash 5.3, so feeding it
-    /// through the bridge is the compatibility gate for "GNU habits as the
-    /// default".
+    /// mirror. rust line: the engine's `DEFAULT_FUNCTION_BINDINGS` (read
+    /// through `engine_seam::bind`) is the table `bind -p` prints for a
+    /// fresh bash 5.3, so feeding it through the bridge is the
+    /// compatibility gate for "GNU habits as the default".
     ///
     /// Everything deliverable must land — Home/End/Delete spellings,
     /// `\C-r` reverse-search, `\C-t` transpose, the PgUp/PgDn history
@@ -9185,7 +9420,7 @@ mod tests {
     #[test]
     fn gnu_default_bind_table_mirrors_except_known_gaps() {
         let entries: Vec<rubash::api::BindEntryView> =
-            rubash::builtins::bind::DEFAULT_FUNCTION_BINDINGS
+            crate::engine_seam::bind::DEFAULT_FUNCTION_BINDINGS
                 .iter()
                 .map(|(keyseq, name)| rubash::api::BindEntryView {
                     keyseq: (*keyseq).to_string(),
@@ -13807,6 +14042,68 @@ mod tests {
         ));
     }
 
+    /// niubash#1171: a CRLF pair sliced WIDER than the probe budget at
+    /// the paste's FIRST break. The CR submits line 1 (its LF partner is
+    /// not yet queued for the probe); the submitted line's engine `read`
+    /// consumes line 2 from the kernel queue; the orphaned LF then
+    /// reaches the editor with the paste's last line still behind it.
+    /// The LF must NOT open a chunk — the tail line dispatches on its
+    /// own and submits with its own CR. (The owner's fruit paste: line 1
+    /// ran, `read` ate line 2, line 3 stranded in the edit buffer.)
+    #[cfg(windows)]
+    #[test]
+    fn paste_chunk_detector_orphan_lf_after_submit_dropped_1171() {
+        let (mut detector, _queue) = paste_detector_and_queue(vec![]);
+        for ch in "read x".chars() {
+            detector.parse_event(paste_key(
+                crossterm29::event::KeyCode::Char(ch),
+                crossterm29::event::KeyModifiers::NONE,
+            ));
+        }
+        assert!(
+            matches!(detector.parse_event(cr()), ReedlineEvent::Enter),
+            "the sliced pair's CR is a typed submit"
+        );
+        // The orphaned LF: dropped as line-ending noise — no chunk, no
+        // park, no requeue.
+        assert!(matches!(detector.parse_event(lf()), ReedlineEvent::None));
+        assert!(
+            detector.pending.is_none(),
+            "the orphan LF must not open a chunk over the paste's tail"
+        );
+        assert!(detector.pushback.is_empty());
+        // The tail line types into the fresh buffer and submits with its
+        // own CR — nothing stranded.
+        for ch in "echo y".chars() {
+            detector.parse_event(paste_key(
+                crossterm29::event::KeyCode::Char(ch),
+                crossterm29::event::KeyModifiers::NONE,
+            ));
+        }
+        assert!(matches!(detector.parse_event(cr()), ReedlineEvent::Enter));
+        assert!(detector.pending.is_none());
+    }
+
+    /// niubash#1171: the orphan drop is strictly adjacent — an LF that
+    /// arrives after any other editor key opens its burst as before (an
+    /// LF-only paste begun right after a typed submit still folds).
+    #[cfg(windows)]
+    #[test]
+    fn paste_chunk_detector_lf_after_other_key_still_opens_chunk_1171() {
+        let (mut detector, _queue) = paste_detector_and_queue(vec![]);
+        assert!(matches!(detector.parse_event(cr()), ReedlineEvent::Enter));
+        detector.parse_event(paste_key(
+            crossterm29::event::KeyCode::Char('x'),
+            crossterm29::event::KeyModifiers::NONE,
+        ));
+        assert!(matches!(detector.parse_event(lf()), ReedlineEvent::None));
+        assert_eq!(
+            detector.pending.as_deref(),
+            Some("\n"),
+            "an LF past the adjacency window opens its chunk as before"
+        );
+    }
+
     /// The #341 fold survives where paste evidence exists: a chunk opened
     /// by an LF partner plus body (the ConPTY CRLF shape, niubash#806),
     /// then a bare CR with a CR behind it MID-CHUNK — the WT empty line
@@ -14005,6 +14302,45 @@ mod tests {
             ));
             assert!(detector.pending.is_none());
         }
+    }
+
+    #[test]
+    fn console_key_record_classifier_distinguishes_paste_partners_and_typeahead_1171() {
+        // Key releases and bare modifier presses are inert.
+        assert_eq!(
+            classify_console_key_record(false, 0x0D, 0x0D, 0),
+            ConsoleKeyProbe::Inert
+        );
+        assert_eq!(
+            classify_console_key_record(true, 0x11, 0, LEFT_CTRL_PRESSED_FLAG),
+            ConsoleKeyProbe::Inert
+        );
+        // ConPTY LF partner (VK_RETURN + Ctrl) vs Windows Terminal lone CR.
+        assert_eq!(
+            classify_console_key_record(true, 0x0D, 0x0A, LEFT_CTRL_PRESSED_FLAG),
+            ConsoleKeyProbe::LfPartner
+        );
+        assert_eq!(
+            classify_console_key_record(true, 0x0D, 0x0D, 0),
+            ConsoleKeyProbe::BareCr
+        );
+        // Plain text ('e', 'I') vs chords (Ctrl+R) and navigation (VK_UP).
+        assert_eq!(
+            classify_console_key_record(true, b'E' as u16, 'e' as u16, 0),
+            ConsoleKeyProbe::PlainText
+        );
+        assert_eq!(
+            classify_console_key_record(true, b'I' as u16, 'I' as u16, SHIFT_PRESSED_FLAG),
+            ConsoleKeyProbe::PlainText
+        );
+        assert_eq!(
+            classify_console_key_record(true, b'R' as u16, 0x12, LEFT_CTRL_PRESSED_FLAG),
+            ConsoleKeyProbe::OtherPress
+        );
+        assert_eq!(
+            classify_console_key_record(true, 0x26, 0, 0),
+            ConsoleKeyProbe::OtherPress
+        );
     }
 
     #[test]

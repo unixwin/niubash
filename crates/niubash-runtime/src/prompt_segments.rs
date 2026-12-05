@@ -18,7 +18,7 @@ use ruline::{Prompt, PromptEditMode, PromptHistorySearch, PromptHistorySearchSta
 
 use crate::idle_repaint::LiveVcsCell;
 use crate::path_utils::shell_home_dir;
-use crate::prompt::{format_local_time, PromptIndicators};
+use crate::prompt::{decorate_floor_left, format_local_time, FloorDecoration, PromptIndicators};
 
 // ---- Segment identifiers ----
 
@@ -773,6 +773,8 @@ fn render_separator(next: &RenderedSegment, prev_bg: Option<Color>, separator: &
 pub struct SegmentPromptAdapter {
     pub inner: SegmentPrompt,
     pub indicators: PromptIndicators,
+    /// The pass's PS1 wrapper text around this floor (niubash#1125).
+    pub(crate) floor_decoration: Option<FloorDecoration>,
 }
 
 impl SegmentPromptAdapter {
@@ -780,13 +782,17 @@ impl SegmentPromptAdapter {
         Self {
             inner,
             indicators: PromptIndicators::default(),
+            floor_decoration: None,
         }
     }
 }
 
 impl Prompt for SegmentPromptAdapter {
     fn render_prompt_left(&self) -> Cow<'_, str> {
-        Cow::Owned(self.inner.render_left())
+        decorate_floor_left(
+            self.floor_decoration.as_ref(),
+            Cow::Owned(self.inner.render_left()),
+        )
     }
 
     fn render_prompt_right(&self) -> Cow<'_, str> {

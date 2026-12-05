@@ -432,8 +432,18 @@ fn run(args: &[String]) -> anyhow::Result<()> {
                 if let Some(value) = setup_rc_policy_arg(&args[2..])? {
                     return run_setup_rc_policy(&args[2..], &value);
                 }
+                let git_cred = setup_git_credential_helper_arg(&args[2..]);
                 return match setup_preset_arg(&args[2..]) {
-                    Some(name) => niubash_runtime::setup_wizard::apply_preset(&name),
+                    Some(name) => {
+                        niubash_runtime::setup_wizard::apply_preset(&name)?;
+                        if git_cred {
+                            niubash_runtime::setup_wizard::apply_git_credential_helper()?;
+                        }
+                        Ok(())
+                    }
+                    None if git_cred => {
+                        niubash_runtime::setup_wizard::apply_git_credential_helper()
+                    }
                     None => niubash_runtime::setup_wizard::rerun_wizard(),
                 };
             }
@@ -508,7 +518,7 @@ fn invocation_argv0() -> String {
 fn read_script_operand(shell: &niubash_runtime::Shell, name: &str) -> anyhow::Result<String> {
     let mut script = script_arg_to_host_path(name);
     if !script.exists() && !name.contains('/') && !name.contains('\\') {
-        if let Some(found) = shell.executor().find_script_on_path(name) {
+        if let Some(found) = shell.find_script_on_path(name) {
             script = found;
         }
     }
@@ -1500,7 +1510,6 @@ fn run_stdin_script() -> anyhow::Result<()> {
         // fd also avoids StdinLock prefetch stealing bytes from `&`
         // children that inherit fd 0 (redir1.sub, redir.tests heredocs).
         match shell
-            .executor_mut()
             .script_fd0_line(&mut line)
             .map(Ok)
             .unwrap_or_else(|| read_unbuffered_line(&mut line))?
@@ -4536,9 +4545,12 @@ fn run_setup_rc_policy(args: &[String], value: &str) -> anyhow::Result<()> {
         anyhow::bail!("unknown rc policy '{value}' — valid values: primary-only, bashrc-fallback");
     };
     // `--rc-policy` names a policy, it is not a wizard run: refuse to
-    // silently drop a co-present `--preset`.
+    // silently drop a co-present `--preset` or `--git-credential-helper`.
     if setup_preset_arg(args).is_some() {
         anyhow::bail!("--rc-policy and --preset are separate runs: pick one");
+    }
+    if setup_git_credential_helper_arg(args) {
+        anyhow::bail!("--rc-policy and --git-credential-helper are separate runs: pick one");
     }
     match advise_rc_policy(policy) {
         RcPolicyAdvice::Instruction(line) => {
@@ -4598,6 +4610,11 @@ fn setup_preset_arg(args: &[String]) -> Option<String> {
     None
 }
 
+/// Parse `--git-credential-helper` from `niu setup` arguments (Scheme A).
+fn setup_git_credential_helper_arg(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--git-credential-helper")
+}
+
 /// Plain-text usage for `niu setup` (niubash#195): `--help` must render
 /// readably everywhere — pipes, redirects, and CI logs included — so it
 /// never emits the ANSI logo art, on a tty or off one.
@@ -4611,6 +4628,10 @@ fn show_setup_usage() {
     println!("  niu setup                       Re-run the interactive setup wizard");
     println!("  niu setup --preset <name>       Apply a preset non-interactively");
     println!("                                  (e.g. recommended, minimal)");
+    println!("  niu setup --git-credential-helper");
+    println!("                                  Opt in to global git credential.helper");
+    println!("                                  wiring for standalone niu-git (Windows;");
+    println!("                                  skips if already configured)");
     println!("  niu setup --rc-policy <policy>  Print the NIU_RC_POLICY export line for a policy");
     println!("                                  without running the wizard: primary-only");
     println!("                                  (default) | bashrc-fallback — ~/.bashrc");
