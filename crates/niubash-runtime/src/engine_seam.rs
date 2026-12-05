@@ -93,6 +93,21 @@
 //!   note, and a `CancelToken` fires no trap and synthesizes no 130.
 //!   Retired by the `Send + Sync` interrupt handle of rubash#4249
 //!   Phase 1.
+//! - [`inject_console_ctrl_z`] (Windows only, niubash#877) wraps
+//!   `script_driver::inject_console_ctrl_z`, the engine's accept face
+//!   for a console ^Z. It returns whether a stoppable foreground wait
+//!   took the stop request, which is exactly the fact the host's input
+//!   watch cannot compute: the engine owns those waits (the virtual
+//!   `sleep`, the sliced external waits, `fg`'s wait), and an
+//!   engine-side gate is the only one that can see an in-process
+//!   stoppable wait. A host-side gate would reduce to queueing a bare
+//!   SIGTSTP, which the engine's drains judge against the shell's trap
+//!   table — the wrong addressee (GNU gives the terminal's SIGTSTP to
+//!   the foreground job, never to the shell; jobs.c:2390/2400,
+//!   jobs.c:4949-4957, jobs.c:4077). Caller: `ForegroundWatch` in
+//!   `ctrl_c`, on a thread that holds no `Session`. Same retirement as
+//!   the Ctrl+C row (the `Send + Sync` interrupt handle of
+//!   rubash#4249 Phase 1).
 //! - [`bind`] re-exports the `bind` builtin's spec parsers and
 //!   plain-form formatters, its default function table and funmap,
 //!   and the offline inputrc reader. Callers: the inputrc reader
@@ -291,6 +306,20 @@ pub(crate) fn builtin_command_names() -> &'static [&'static str] {
 #[cfg(windows)]
 pub(crate) fn inject_console_ctrl_c() {
     rubash::script_driver::inject_console_ctrl_c();
+}
+
+/// Offer a console Ctrl+Z to the engine's stop face and report whether
+/// it took it (niubash#877; the engine half is rubash#3467). The
+/// engine owns the stoppable foreground waits, so only it can answer
+/// "was a job armed to receive this": `true` means the request landed
+/// on a foreground job's wait and the caller must consume the key
+/// record, `false` means the shell itself held the terminal and the
+/// record must stay queued for the re-offer/hold. A host-side gate
+/// cannot answer this — in-process stoppable waits (`sleep`, the
+/// virtual pipeline stages) are invisible outside the engine.
+#[cfg(windows)]
+pub(crate) fn inject_console_ctrl_z() -> bool {
+    rubash::script_driver::inject_console_ctrl_z()
 }
 
 /// The engine's heredoc arm of the read-time EOF gate: a heredoc
