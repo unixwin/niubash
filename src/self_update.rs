@@ -280,6 +280,59 @@ fn managed_notice(manager: ExternalManager) -> String {
     }
 }
 
+/// niubash#1175: print a one-time, print-only star line on the first
+/// interactive launch of a newly updated version. Never reads input, never
+/// touches credentials, never triggers on fresh installs, and mirrors the
+/// update hint's gating (interactive only, non-managed, self-update supported,
+/// update checks enabled).
+pub fn maybe_print_star_line() {
+    if !self_update_supported() || update_check_disabled() || external_manager().is_some() {
+        return;
+    }
+    if let Some(message) =
+        evaluate_post_update_star_line(&update_state_dir(), env!("CARGO_PKG_VERSION"))
+    {
+        println!("{message}");
+    }
+}
+
+fn format_star_line(version: &str) -> String {
+    let version = version.trim_start_matches('v');
+    format!(
+        "  ★ Thanks for updating to niu v{version}!\n    If niu makes your terminal a happier place, a star would mean a lot:\n    https://github.com/{DEFAULT_REPO}"
+    )
+}
+
+fn evaluate_post_update_star_line(state_dir: &Path, current_version: &str) -> Option<String> {
+    let version_path = state_dir.join("last-run-version.stamp");
+    let shown_path = state_dir.join("star-shown.stamp");
+    let prior = std::fs::read_to_string(&version_path)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+
+    if std::fs::create_dir_all(state_dir).is_ok() {
+        let _ = std::fs::write(&version_path, format!("{current_version}\n"));
+    }
+
+    if shown_path.exists() {
+        return None;
+    }
+
+    let prior = prior?;
+    let current_tag = format!("v{}", current_version.trim_start_matches('v'));
+    let prior_tag = format!("v{}", prior.trim_start_matches('v'));
+    if !release_is_newer(&current_tag, &prior_tag) {
+        return None;
+    }
+
+    if std::fs::write(&shown_path, format!("{current_tag}\n")).is_err() {
+        return None;
+    }
+
+    Some(format_star_line(current_version))
+}
+
 pub fn maybe_print_update_hint() {
     // No self-update channel exists off Windows yet (ledger N5): skip the
     // background check instead of spawning a thread that can only fail.
@@ -346,7 +399,8 @@ fn parse_options(args: &[String]) -> Result<SelfUpdateOptions> {
 }
 
 fn print_self_update_usage() {
-    println!("Usage: niu --self-update [--check|--dry-run] [--force] [--repo owner/name]");
+    println!("Usage: niu update [--check|--dry-run] [--force] [--repo owner/name]");
+    println!("       niu --self-update [--check|--dry-run] [--force] [--repo owner/name]");
     println!("       self-update [--check|--dry-run] [--force] [--repo owner/name]");
     println!();
     println!("Inside the Niubash REPL, run `self-update` or `update-niubash`; the current shell exits after handing off the update.");
@@ -1007,15 +1061,15 @@ fn write_update_check_stamp() -> Result<()> {
     std::fs::write(&path, format!("{now}\n")).with_context(|| format!("write {}", path.display()))
 }
 
-fn update_check_stamp_path() -> PathBuf {
+fn update_state_dir() -> PathBuf {
     if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
-        return PathBuf::from(local_app_data)
-            .join("Niubash")
-            .join("update-check.stamp");
+        return PathBuf::from(local_app_data).join("Niubash");
     }
-    std::env::temp_dir()
-        .join("niubash")
-        .join("update-check.stamp")
+    std::env::temp_dir().join("niubash")
+}
+
+fn update_check_stamp_path() -> PathBuf {
+    update_state_dir().join("update-check.stamp")
 }
 
 #[cfg(windows)]
@@ -1579,6 +1633,50 @@ mod tests {
             run_resolved_update(&check_options, newer).unwrap(),
             SelfUpdateOutcome::NoInstall
         );
+    }
+
+    #[test]
+    fn star_line_skips_fresh_install_and_fires_once_ever_on_upgrade() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "niubash-star-line-test-{}-{nanos}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Fresh install: no prior stamp -> silent, but records current version.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.3"), None);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("last-run-version.stamp"))
+                .unwrap()
+                .trim(),
+            "1.5.3"
+        );
+        assert!(!dir.join("star-shown.stamp").exists());
+
+        // Same version -> silent.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.3"), None);
+
+        // Downgrade -> silent, updates last-run stamp.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.2"), None);
+
+        // Upgrade -> prints the exact star line once and writes the permanent marker.
+        let shown = evaluate_post_update_star_line(&dir, "1.5.4")
+            .expect("upgrade from prior stamp should emit star line");
+        assert_eq!(
+            shown,
+            "  ★ Thanks for updating to niu v1.5.4!\n    If niu makes your terminal a happier place, a star would mean a lot:\n    https://github.com/unixwin/niubash"
+        );
+        assert!(dir.join("star-shown.stamp").exists());
+
+        // Subsequent launch on same version and any later upgrade -> never shown again.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.4"), None);
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.6.0"), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn temp_installer_path(name: &str) -> PathBuf {
