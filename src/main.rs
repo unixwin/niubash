@@ -101,6 +101,10 @@ mod skill;
 const NIU_MAIN_STACK_SIZE: usize = 512 * 1024 * 1024;
 
 fn main() -> ExitCode {
+    // niubash#352: start the NIU_TRACE_STARTUP clock here, not at
+    // `Shell::new`, so the trace attributes the whole wrapper prologue
+    // below (it is silent and nearly free unless the variable is set).
+    niubash_runtime::startup_trace::tick("main: entry");
     // Restore the console (raw mode, cursor) on the panic path before the
     // default hook reports; with `panic = "abort"` this is the last code
     // that runs because no Drop guards execute.
@@ -121,6 +125,7 @@ fn main() -> ExitCode {
     // a defun: the live-routing layer diffs against this baseline to tell a
     // plugin binding apart from a host default (niubash#775).
     niubash_runtime::readline_live::capture_baseline();
+    niubash_runtime::startup_trace::tick("main: readline ABI ready");
     let code = std::thread::Builder::new()
         .name("niu-main".to_string())
         .stack_size(NIU_MAIN_STACK_SIZE)
@@ -215,6 +220,7 @@ fn process_argv0() -> String {
 }
 
 fn run_main() -> ExitCode {
+    niubash_runtime::startup_trace::tick("main: worker thread");
     // Collected once, through args_os (niubash#578 — see
     // collect_process_argv), and shared by every consumer below.
     let mut args: Vec<String> = collect_process_argv();
@@ -294,6 +300,7 @@ fn run_main() -> ExitCode {
             std::env::set_var("NIU_SHELL", path);
         }
     }
+    niubash_runtime::startup_trace::tick("main: process guards");
 
     if let Some(name) = args
         .get(1)
@@ -339,6 +346,7 @@ fn run_main() -> ExitCode {
     // environment.
     rubash::invocation::materialize_command_file(&mut args);
     restore_cwd_state();
+    niubash_runtime::startup_trace::tick("main: argv ready");
 
     if let Err(e) = run(&args) {
         if is_broken_pipe_error(&e) {

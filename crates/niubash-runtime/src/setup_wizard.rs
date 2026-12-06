@@ -1930,10 +1930,16 @@ fn ask_niugit_credential_helper(_io: &mut WizardIo, _t: &Lang) -> Option<NiugitC
 enum GitCredentialWriteOutcome {
     Configured(String),
     SkippedExisting,
+    // Only the Windows writer (`write_global_git_credential_helper`) can
+    // answer this; the platform-neutral gitconfig unit tests never do, so
+    // an unconditional variant is dead code in every non-Windows test
+    // build — which `-D warnings` turned into a compile failure that kept
+    // the whole unix lib suite from running in CI (niubash#955).
+    #[cfg(windows)]
     SkippedDisabledGlobalConfig,
 }
 
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 fn primary_user_gitconfig_path() -> PathBuf {
     if let Ok(global) = std::env::var("GIT_CONFIG_GLOBAL") {
         let trimmed = global.trim();
