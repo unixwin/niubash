@@ -179,14 +179,22 @@ fn epochrealtime_beats_external_date_for_timing() {
     else {
         panic!("unparseable timing output: {out}");
     };
+    assert!(
+        epoch_us > 0,
+        "epoch loop recorded zero elapsed time (base={baseline_us}µs epoch={epoch_us}µs; clock not ticking?)"
+    );
     let date_cost = date_us.saturating_sub(baseline_us);
     let epoch_cost = epoch_us.saturating_sub(baseline_us);
-    assert!(
-        epoch_cost > 0,
-        "epoch loop recorded no time beyond the loop baseline \
-         (base={baseline_us}µs epoch={epoch_us}µs; clock not ticking?)"
-    );
-    let ratio = date_cost as f64 / epoch_cost as f64;
+    // On fast or warmed-up runs, the `$EPOCHREALTIME` loop can finish slightly
+    // faster than the cold `x=1` baseline due to scheduler/cache jitter
+    // (`epoch_cost == 0`). When that happens, `$EPOCHREALTIME` overhead is
+    // below measurement noise; fall back to comparing raw `date_us / epoch_us`
+    // so we still prove `date` is >= 50x slower without panicking on jitter.
+    let ratio = if epoch_cost > 0 {
+        date_cost as f64 / epoch_cost as f64
+    } else {
+        date_us as f64 / epoch_us as f64
+    };
     assert!(
         ratio >= 50.0,
         "EPOCHREALTIME not fast enough: base={baseline_us}µs date={date_us}µs \
