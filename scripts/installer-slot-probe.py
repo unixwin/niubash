@@ -5,9 +5,12 @@ niubash#398 asked whether the niu installer put the unowned .NET shim into
 `C:\Program Files\Git\bin\bash.exe` and what happens to that slot across an
 install/uninstall cycle. The ruling (PR #414): the installer never elevates
 (`PrivilegesRequired=lowest`) and does NOT claim the slot — nothing in the
-install tree may touch it. That ruling is pinned to the repository by
-`tests/installer_surface.rs` (the static leg: no foreign path, every write
-surface confined to {app}, HKCU `Environment\Path` the only registry value).
+install tree may touch it. niubash#1144 added an opt-in, elevated all-users
+mode; the slot stays unclaimed by the surface rules, not by missing rights.
+Those rules are pinned to the repository by `tests/installer_surface.rs` (the
+static leg: no foreign path, every write surface confined to {app}, the two
+`Environment\Path` values — the system one from an all-users install only —
+the only registry writes).
 This script is the runtime leg, at the weight the discipline allows on a
 developer machine: no real system install, no Inno compile — the installer's
 executable steps are replayed against a pure user-directory sandbox and every

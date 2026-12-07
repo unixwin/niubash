@@ -71,7 +71,10 @@ The installer is built with Inno Setup and installs per user by default under:
 %LOCALAPPDATA%\Programs\Niubash
 ```
 
-It does not require administrator privileges. The default installer tasks:
+The per-user install does not require administrator privileges. An
+all-users install is available as an explicit opt-in — see
+[Installing For All Users](#installing-for-all-users). The default installer
+tasks:
 
 - add both `{app}` and `{app}\winuxcmd\bin` to the user's `PATH`
   (`HKCU\Environment\Path`) on fresh install and upgrade, while keeping
@@ -109,7 +112,10 @@ self-update
 ```
 
 The REPL command hands the update to a child process and exits the current
-shell so the installer can replace `niu.exe`.
+shell so the installer can replace `niu.exe`. Self-update always reruns the
+installer in the install mode of the copy that launched it (`/CURRENTUSER` or
+`/ALLUSERS`, never left to the installer's own guess); an all-users install
+asks for administrator approval first — see below.
 
 Useful dry-run modes:
 
@@ -140,6 +146,74 @@ startup activation runs the same reconcile: every declared shim name is
 brought back onto the current `winuxcmd.exe` image — relinked when stale or
 missing, hardlinked when the payload delivered only a copy, and never
 touched when the machine's own `.wpm` state owns the name.
+
+## Installing For All Users
+
+Per user is the default and never asks for administrator rights. To install
+once for every account on the machine (niubash#1144), pick **Install for all
+users** in the install-mode dialog the installer shows when it starts, or pass
+`/ALLUSERS`; `/CURRENTUSER` forces the per-user mode and skips the dialog:
+
+```pwsh
+niubash-win-x64-setup.exe /ALLUSERS                # all users: asks for administrator approval
+niubash-win-x64-setup.exe /VERYSILENT /ALLUSERS    # unattended, from an elevated prompt
+niubash-win-x64-setup.exe /VERYSILENT /CURRENTUSER # unattended per-user install
+```
+
+What the all-users mode (Inno Setup's administrative install mode) changes:
+
+| | Per user (default) | All users |
+| --- | --- | --- |
+| Default directory | `%LOCALAPPDATA%\Programs\Niubash` | `%ProgramFiles%\Niubash` |
+| Uninstall entry | `HKCU` | `HKLM` |
+| PATH task | the user `PATH` (`HKCU\Environment`) | the system `PATH` (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`) |
+| Start menu and desktop links | yours | shared by every account; each starts in the launching account's `%USERPROFILE%` |
+| Windows Terminal profile | yours | written for the account that ran the installer; every other account runs `niu --install-wt-profile` once |
+| WT-form shortcut rewrite | applied when Windows Terminal is present | skipped: a shared link cannot carry one account's `wt.exe` alias and profile, so it stays on the direct `niu.exe` form |
+| `niu --self-update` | runs as you | asks for administrator approval |
+
+- **Upgrades keep their mode; opposite modes prompt to uninstall first.** The
+  installer finds its own registration and reuses that install's mode without
+  asking, so an upgrade never moves an install from one mode to the other. If
+  you switch modes while an installation of the opposite mode is already
+  registered (per-user in `HKCU` vs. all-users in `HKLM`), Setup detects it in
+  `InitializeSetup`, prompts you to uninstall the existing copy first, and
+  exits rather than silently coexisting. `niu doctor` names the scope of the
+  running copy (the `install scope` row) and flags any other `niu` on `PATH`
+  that is not the running one.
+- **The tree is administrator-owned.** Ordinary sessions read and run it but
+  cannot change it. The installer therefore provisions the shell-root
+  directories niu prepares under `winuxcmd` (`bin`, `usr\bin`,
+  `usr\local\bin`, `etc`, `var`, `dev\shm`) while it holds the rights — with
+  no extra permissions, because `usr\local\bin` heads every session's `PATH`
+  — and a session that still finds one missing in a read-only tree carries on
+  without it instead of failing. Changes inside the tree (`wpm install`,
+  `wpm update winuxcmd`) need an elevated shell, and `/var` and `/dev/shm`
+  are read-only for ordinary accounts; `/tmp` is always the account's own
+  temp directory.
+- **Self-update asks first.** For an all-users install, niu requests
+  administrator rights itself before the installer starts. Declining the
+  prompt (or a standard account without administrator credentials) changes
+  nothing: niu reports that the installation was not updated, names the two
+  ways forward (approve the prompt, or have an administrator run
+  `niu --self-update` from an elevated shell) and exits non-zero, and the
+  `self-update` REPL command keeps the session open. A shell that already runs
+  elevated updates without a prompt. The daily update reminder of an
+  all-users install says up front that the update asks for approval.
+- **Uninstall is exact.** It removes this install's two `PATH` entries (the
+  install directory and its `winuxcmd\bin`) and nothing else: every other
+  entry keeps its spelling and order. Both scopes are edited entry by entry,
+  never by substring; `scripts/installer-path-probe.py` runs those editing
+  functions of the real installer script through Inno Setup's own engine.
+
+Other channels:
+
+- **Scoop**: `scoop install --global niubash` from an elevated shell installs
+  under Scoop's machine-wide root. `niu --self-update` steps aside with
+  `scoop update niubash --global`, the command that updates a global app.
+- **Microsoft Store / MSIX**: Windows registers a package per user. An
+  administrator who provisions it machine-wide uses Windows' own provisioning
+  tools; updates come from the Store either way.
 
 ## Updating WinuxCmd with WPM
 
@@ -247,8 +321,9 @@ command directory (niubash#376):
 Accepted limitation: in a GUI-launched process `bash` still resolves to the
 WSL launcher (`System32` and `WindowsApps` sit ahead of the user `PATH`);
 `sh` and `git` resolve to the entry directory. Winning the `bash` name would
-need a machine-scope `PATH` entry placed before `System32`, which a per-user
-install does not do.
+need a machine-scope `PATH` entry placed before `System32`, which neither
+install mode does: the all-users install appends its entries to the system
+`PATH`, after `System32`.
 
 ## The Git Bash Slot Is Never Claimed
 
@@ -259,12 +334,17 @@ rebuildable from any repository. The ruling (PR #414, now pinned by
 `tests/installer_surface.rs` and `scripts/installer-slot-probe.py`): the
 install tree does not claim the slot.
 
-- The installer runs with `PrivilegesRequired=lowest` and never elevates, so
-  it cannot write into an admin-walled directory like `C:\Program Files\Git\bin`.
-- `installer/niubash.iss` may not name an absolute foreign path at all; every
-  write, delete, shortcut and `[Run]` surface stays inside `{app}` and
-  Inno-managed shell folders, and the only registry value written is
-  `HKCU\Environment\Path`.
+- The per-user install runs with `PrivilegesRequired=lowest` and never
+  elevates, so it cannot write into an admin-walled directory like
+  `C:\Program Files\Git\bin`. Since niubash#1144 an all-users install does
+  elevate, on explicit opt-in only, and the slot stays unclaimed by the
+  surface rules below rather than by missing privileges.
+- `installer/niubash.iss` may not name an absolute foreign path at all — the
+  one sanctioned program-folder constant is its own default directory,
+  `{autopf}\Niubash`; every write, delete, shortcut and `[Run]` surface stays
+  inside `{app}` and Inno-managed shell folders, and the only registry values
+  written are the two `Environment\Path` values: `HKCU\Environment\Path`, and
+  — from an all-users install only — the system `PATH` under `HKLM`.
 - A full install/uninstall cycle must leave every foreign slot byte-identical
   and leave no face name outside the removed tree. The cycle probe replays
   the executable installer steps in a user-directory sandbox and checks
