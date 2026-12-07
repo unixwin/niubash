@@ -531,6 +531,55 @@ fn invalid_leading_option_before_repl_command_keeps_gnu_usage_surface() {
     let _ = std::fs::remove_dir_all(temp);
 }
 
+// ---------------------------------------------------------------------------
+// niubash#955 (rotating -C flake family): `niu <opts> -C '<body>'` with piped stdout installs the
+// piped-stdout pump (argv[1] is an option word, not the -C launcher word),
+// and a nonzero body status used to leave through a bare `process::exit`
+// that skipped the pump drain, losing the body's final bytes
+// intermittently (~10/40 runs). Every exit on this route must drain first
+// (`piped_stdout::finish_and_exit`).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn repl_command_nonzero_body_keeps_piped_stdout() {
+    let temp = unique_temp_dir("niubash-repl-command-piped-drain");
+    let home = temp.join("home");
+    let start = temp.join("start");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&start).unwrap();
+
+    // Two leading-option shapes that both install the pump and end on a
+    // nonzero body status: -x with a failing tail command, and the
+    // restricted -r shape whose poisoned PATH makes the tail lookup fail.
+    let cases: [(&[&str], &str); 2] = [
+        (&["-x", "-C", "echo drain-marker-x; false"], "drain-marker-x"),
+        (
+            &[
+                "-r",
+                "-C",
+                "echo drain-marker-r; PATH=nope; drain-no-such-command-955",
+            ],
+            "drain-marker-r",
+        ),
+    ];
+    for (args, marker) in cases {
+        for run in 0..25 {
+            let output = run_niu(args, &start, &home);
+            assert!(
+                !output.status.success(),
+                "{args:?} run {run}: body must exit nonzero, got {:?}",
+                output.status.code()
+            );
+            let stdout = stdout_text(&output);
+            assert!(
+                stdout.contains(marker),
+                "{args:?} run {run}: marker lost from piped stdout: {stdout:?}"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(temp);
+}
+
 fn assert_success(output: &Output, context: &str) {
     assert!(
         output.status.success(),

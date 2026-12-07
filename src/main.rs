@@ -1401,7 +1401,7 @@ fn run_repl_command(flag: &str, leading_options: &[String], rest: &[String]) -> 
                 if message.contains("invalid option") {
                     show_shell_usage();
                 }
-                std::process::exit(2);
+                piped_stdout::finish_and_exit(2);
             }
         };
         shell.no_rc = invocation.no_rc;
@@ -1413,7 +1413,7 @@ fn run_repl_command(flag: &str, leading_options: &[String], rest: &[String]) -> 
             .map_err(|error| {
                 if error.contains("invalid shell option name") {
                     eprintln!("bash: line 0: {error}");
-                    std::process::exit(2);
+                    piped_stdout::finish_and_exit(2);
                 }
                 anyhow::anyhow!("{error}")
             })?;
@@ -1433,7 +1433,7 @@ fn run_repl_command(flag: &str, leading_options: &[String], rest: &[String]) -> 
     let code = shell.execute_interactive_line(command)?;
     niubash_runtime::startup_trace::tick("-C: execute_interactive_line");
     if code != 0 {
-        std::process::exit(code);
+        piped_stdout::finish_and_exit(code);
     }
     Ok(())
 }
