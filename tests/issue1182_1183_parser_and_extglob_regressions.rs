@@ -132,8 +132,5 @@ done
         !stderr.contains("syntax error"),
         "unexpected syntax error on stderr: {stderr}"
     );
-    assert_eq!(
-        stdout,
-        "abs-hit usage-hit omb-hit opt-hit\npipe:omb-hit\n"
-    );
+    assert_eq!(stdout, "abs-hit usage-hit omb-hit opt-hit\npipe:omb-hit\n");
 }
