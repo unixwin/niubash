@@ -991,17 +991,10 @@ dependencies = [
  "libc",
  "os_pipe",
  "regex",
- "rubash-build-info",
+ "sha2",
  "signal-hook",
  "stacker",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "rubash-build-info"
-version = "1.5.3"
-dependencies = [
- "sha2",
 ]
 
 [[package]]
