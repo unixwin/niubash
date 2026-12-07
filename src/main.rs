@@ -14,7 +14,7 @@
 //!   niu --install-wt-profile → add/update the Windows Terminal profile
 //!   niu --install-wt-shortcuts → desktop/Start-menu shortcuts (WT form
 //!     `wt.exe -p Niubash` when WT + profile are present, conhost otherwise)
-//!   niu --self-update → download and run the latest installer
+//!   niu update / --self-update → download and run the latest installer
 //!   self-update / update-niubash → REPL commands for Niubash self-update
 
 use std::io::{BufRead, Read, Write};
@@ -462,6 +462,7 @@ fn run(args: &[String]) -> anyhow::Result<()> {
             "plugin" => return run_plugin_command(args),
             "skill" => return skill::run_skill_command(args),
             "associate" => return run_associate_command(&args[2..]),
+            "update" => return self_update::run(&args[2..]),
             // Anything else is a script name, for every face.
             _ => {}
         }
@@ -1366,6 +1367,7 @@ fn script_arg_to_host_path(value: &str) -> PathBuf {
 }
 
 fn run_repl() -> anyhow::Result<()> {
+    self_update::maybe_print_star_line();
     self_update::maybe_print_update_hint();
     let mut shell = niubash_runtime::Shell::new()?;
     shell.enter_interactive();
@@ -1952,9 +1954,10 @@ fn print_usage() {
     println!("                            `wt.exe -p Niubash` when WT is detected)");
     println!("      --update-only         Only touch shortcut files that already exist");
     println!("      --quiet               Suppress non-error shortcut output");
-    println!("  --self-update             Download and run the latest release installer");
+    println!("  update                    Download and run the latest release installer");
     println!("      --check               Only report the latest release");
     println!("      --dry-run             Download installer without running it");
+    println!("  --self-update             Alias for `niu update`");
     println!("  self-update               REPL command: update Niubash and exit this shell");
     println!("  update-niubash            Alias for self-update");
     println!();

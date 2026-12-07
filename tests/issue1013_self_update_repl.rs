@@ -55,6 +55,21 @@ fn cli_and_repl_command_self_update_help_exit_zero() {
         .expect("run niu --self-update --help");
     assert!(cli.status.success(), "cli status: {:?}", cli.status);
 
+    let bare_update = Command::new(niu_bin())
+        .args(["update", "--help"])
+        .output()
+        .expect("run niu update --help");
+    assert!(
+        bare_update.status.success(),
+        "bare update status: {:?}",
+        bare_update.status
+    );
+    let bare_stdout = String::from_utf8_lossy(&bare_update.stdout);
+    assert!(
+        bare_stdout.contains("Usage: niu update"),
+        "expected bare update usage, got: {bare_stdout}"
+    );
+
     let repl_cmd = Command::new(niu_bin())
         .args(["--norc", "-C", "self-update --help"])
         .output()
