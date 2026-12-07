@@ -552,7 +552,10 @@ fn repl_command_nonzero_body_keeps_piped_stdout() {
     // nonzero body status: -x with a failing tail command, and the
     // restricted -r shape whose poisoned PATH makes the tail lookup fail.
     let cases: [(&[&str], &str); 2] = [
-        (&["-x", "-C", "echo drain-marker-x; false"], "drain-marker-x"),
+        (
+            &["-x", "-C", "echo drain-marker-x; false"],
+            "drain-marker-x",
+        ),
         (
             &[
                 "-r",
