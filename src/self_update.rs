@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use niubash_runtime::install_scope::{InstallScope, LaunchElevation};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -20,10 +21,6 @@ use windows_sys::Win32::Networking::WinHttp::{
     WINHTTP_FLAG_SECURE, WINHTTP_OPTION_REDIRECT_POLICY, WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS,
     WINHTTP_OPTION_URL, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
 };
-#[cfg(windows)]
-use windows_sys::Win32::UI::Shell::ShellExecuteW;
-#[cfg(windows)]
-use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 // Same closed-pipe contract as the crate-root shadowing in main.rs
 // (#125/#140): self-update progress output must not abort when the reader
@@ -43,7 +40,6 @@ const USER_AGENT: &str = concat!("niubash/", env!("CARGO_PKG_VERSION"));
 const HTTP_TIMEOUT_MS: i32 = 30_000;
 const UPDATE_CHECK_TIMEOUT_MS: i32 = 2_500;
 const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
-#[cfg(windows)]
 const INSTALLER_ARGS: [&str; 5] = [
     "/VERYSILENT",
     "/SUPPRESSMSGBOXES",
@@ -94,16 +90,19 @@ enum ExternalManager {
     /// MSIX / Microsoft Store (niubash#495): the package root is read-only.
     Store,
     /// Scoop (niubash#997): the app directory carries Scoop's install receipt.
-    Scoop,
+    /// `global` marks a `scoop install --global` app (niubash#1144): it lives
+    /// under Scoop's machine-wide root and only `scoop update --global`, run
+    /// from an elevated shell, updates it.
+    Scoop { global: bool },
 }
 
 fn external_manager() -> Option<ExternalManager> {
     if niubash_runtime::msix::is_packaged() {
         Some(ExternalManager::Store)
-    } else if scoop_managed() {
-        Some(ExternalManager::Scoop)
     } else {
-        None
+        scoop_install_root().map(|root| ExternalManager::Scoop {
+            global: is_scoop_global_root(&root, &scoop_global_dirs()),
+        })
     }
 }
 
@@ -120,14 +119,43 @@ fn is_scoop_install_root(root: &Path) -> bool {
         .any(|receipt| root.join(receipt).is_file())
 }
 
+/// The running install's root when Scoop owns it.
 #[cfg(windows)]
-fn scoop_managed() -> bool {
-    active_install_dir().is_some_and(|root| is_scoop_install_root(&root))
+fn scoop_install_root() -> Option<PathBuf> {
+    active_install_dir().filter(|root| is_scoop_install_root(root))
 }
 
 #[cfg(not(windows))]
-fn scoop_managed() -> bool {
-    false
+fn scoop_install_root() -> Option<PathBuf> {
+    None
+}
+
+/// Scoop's machine-wide roots, where `scoop install --global` puts apps:
+/// `SCOOP_GLOBAL` when set, then the default `%ProgramData%\scoop` (Scoop
+/// `lib/core.ps1` `$globaldir`). The `global_path` config key, Scoop's third
+/// spelling, is not read: an app under a root moved there reads as per-user,
+/// and its notice omits `--global`.
+fn scoop_global_dirs() -> Vec<PathBuf> {
+    ["SCOOP_GLOBAL", "ProgramData"]
+        .iter()
+        .filter_map(|name| {
+            let value = std::env::var_os(name).filter(|value| !value.is_empty())?;
+            let dir = PathBuf::from(value);
+            Some(if *name == "ProgramData" {
+                dir.join("scoop")
+            } else {
+                dir
+            })
+        })
+        .collect()
+}
+
+/// Whether the Scoop app at `root` is a global (`--global`) install: it
+/// lies under one of Scoop's machine-wide roots.
+fn is_scoop_global_root(root: &Path, global_dirs: &[PathBuf]) -> bool {
+    global_dirs
+        .iter()
+        .any(|dir| niubash_runtime::install_scope::path_is_within(root, dir))
 }
 
 /// What a `--self-update` run actually did. A REPL-spawned child
@@ -273,11 +301,69 @@ fn managed_notice(manager: ExternalManager) -> String {
             "Niubash {version} is managed by the Microsoft Store — update it from the Store; \
              self-update does not apply to this install."
         ),
-        ExternalManager::Scoop => format!(
+        ExternalManager::Scoop { global: false } => format!(
             "Niubash {version} is managed by Scoop — update it with `scoop update niubash`; \
              self-update does not apply to this install."
         ),
+        ExternalManager::Scoop { global: true } => format!(
+            "Niubash {version} is a global Scoop install — update it with \
+             `scoop update niubash --global` from an elevated shell; self-update does not \
+             apply to this install."
+        ),
     }
+}
+
+/// niubash#1175: print a one-time, print-only star line on the first
+/// interactive launch of a newly updated version. Never reads input, never
+/// touches credentials, never triggers on fresh installs, and mirrors the
+/// update hint's gating (interactive only, non-managed, self-update supported,
+/// update checks enabled).
+pub fn maybe_print_star_line() {
+    if !self_update_supported() || update_check_disabled() || external_manager().is_some() {
+        return;
+    }
+    if let Some(message) =
+        evaluate_post_update_star_line(&update_state_dir(), env!("CARGO_PKG_VERSION"))
+    {
+        println!("{message}");
+    }
+}
+
+fn format_star_line(version: &str) -> String {
+    let version = version.trim_start_matches('v');
+    format!(
+        "  ★ Thanks for updating to niu v{version}!\n    If niu makes your terminal a happier place, a star would mean a lot:\n    https://github.com/{DEFAULT_REPO}"
+    )
+}
+
+fn evaluate_post_update_star_line(state_dir: &Path, current_version: &str) -> Option<String> {
+    let version_path = state_dir.join("last-run-version.stamp");
+    let shown_path = state_dir.join("star-shown.stamp");
+    let prior = std::fs::read_to_string(&version_path)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+
+    if std::fs::create_dir_all(state_dir).is_ok() {
+        let _ = std::fs::write(&version_path, format!("{current_version}\n"));
+    }
+
+    if shown_path.exists() {
+        return None;
+    }
+
+    let prior = prior?;
+    let current_tag = format!("v{}", current_version.trim_start_matches('v'));
+    let prior_tag = format!("v{}", prior.trim_start_matches('v'));
+    if !release_is_newer(&current_tag, &prior_tag) {
+        return None;
+    }
+
+    if std::fs::write(&shown_path, format!("{current_tag}\n")).is_err() {
+        return None;
+    }
+
+    Some(format_star_line(current_version))
 }
 
 pub fn maybe_print_update_hint() {
@@ -308,9 +394,9 @@ pub fn maybe_print_update_hint() {
                     let _ = write_update_check_stamp();
                     let current_tag = format!("v{}", env!("CARGO_PKG_VERSION"));
                     if release_is_newer(&release.tag_name, &current_tag) {
-                        niubash_runtime::repl::set_pending_notice(format!(
-                            "niubash: update available: {} (run 'self-update' in the REPL, or 'niu --self-update' outside it)",
-                            release.tag_name
+                        niubash_runtime::repl::set_pending_notice(update_hint(
+                            &release.tag_name,
+                            active_install_scope(),
                         ));
                     }
                 }
@@ -321,6 +407,34 @@ pub fn maybe_print_update_hint() {
             }
         })
         .ok();
+}
+
+/// The pending notice for an available update. An all-users install says up
+/// front that the update will ask for administrator approval (niubash#1144),
+/// so the prompt `self-update` raises is expected.
+fn update_hint(tag: &str, scope: InstallScope) -> String {
+    let approval = if scope.requires_elevation() {
+        "; this all-users install asks for administrator approval"
+    } else {
+        ""
+    };
+    format!(
+        "niubash: update available: {tag} (run 'self-update' in the REPL, or 'niu --self-update' \
+         outside it{approval})"
+    )
+}
+
+/// The installer scope that owns the running install.
+#[cfg(windows)]
+fn active_install_scope() -> InstallScope {
+    active_install_dir()
+        .map(|root| InstallScope::of(&root))
+        .unwrap_or(InstallScope::Unregistered)
+}
+
+#[cfg(not(windows))]
+fn active_install_scope() -> InstallScope {
+    InstallScope::Unregistered
 }
 
 fn parse_options(args: &[String]) -> Result<SelfUpdateOptions> {
@@ -346,7 +460,8 @@ fn parse_options(args: &[String]) -> Result<SelfUpdateOptions> {
 }
 
 fn print_self_update_usage() {
-    println!("Usage: niu --self-update [--check|--dry-run] [--force] [--repo owner/name]");
+    println!("Usage: niu update [--check|--dry-run] [--force] [--repo owner/name]");
+    println!("       niu --self-update [--check|--dry-run] [--force] [--repo owner/name]");
     println!("       self-update [--check|--dry-run] [--force] [--repo owner/name]");
     println!();
     println!("Inside the Niubash REPL, run `self-update` or `update-niubash`; the current shell exits after handing off the update.");
@@ -381,41 +496,111 @@ fn install_root_for_executable(executable: &Path) -> Option<PathBuf> {
     None
 }
 
+/// Run the verified installer on the installation that launched it, in the
+/// scope that owns it (niubash#1144).
+///
+/// An all-users tree is administrator-owned, so its installer must run
+/// elevated. niu asks for that elevation itself (`runas`) instead of leaving
+/// it to the installer: the launch call returns only once the prompt was
+/// answered, so a declined prompt surfaces here — while the REPL session that
+/// handed off is still alive — as a plain error, and nothing was started,
+/// changed, or closed. An already-elevated shell launches directly.
 #[cfg(windows)]
 fn launch_installer(installer_path: &Path) -> Result<()> {
-    let operation = wide_null("open");
-    let file = wide_null(&installer_path.to_string_lossy());
-    let mut parameters = INSTALLER_ARGS.join(" ");
-    if let Some(install_dir) = active_install_dir() {
-        // Keep self-update on the installation that launched it. Without an
-        // explicit /DIR, Inno Setup may install a second copy under the
-        // user's default LocalAppData path and leave this copy unchanged.
-        parameters.push_str(" /DIR=\"");
-        parameters.push_str(&install_dir.to_string_lossy());
-        parameters.push('\"');
-        println!("Update target: {}", install_dir.display());
+    let install_dir = active_install_dir();
+    let scope = install_dir
+        .as_deref()
+        .map(InstallScope::of)
+        .unwrap_or(InstallScope::Unregistered);
+    if let Some(install_dir) = &install_dir {
+        println!("{}", update_target_line(install_dir, scope));
     }
-    let parameters = wide_null(&parameters);
-    let result = unsafe {
-        ShellExecuteW(
-            ptr::null_mut(),
-            operation.as_ptr(),
-            file.as_ptr(),
-            parameters.as_ptr(),
-            ptr::null(),
-            SW_SHOWNORMAL,
-        )
-    } as isize;
-
-    if result <= 32 {
-        anyhow::bail!(
-            "start installer {} failed with ShellExecuteW code {}",
-            installer_path.display(),
-            result
+    let elevation = launch_elevation(scope, niubash_runtime::install_scope::process_is_elevated());
+    if elevation == LaunchElevation::RequestAdministrator {
+        println!(
+            "This installation is shared by all users: approve the Windows administrator \
+             prompt to update it."
         );
     }
+    let parameters = installer_parameters(install_dir.as_deref(), scope);
+    niubash_runtime::install_scope::launch_detached(installer_path, &parameters, elevation)
+        .map_err(|error| launch_error(installer_path, install_dir.as_deref(), scope, &error))
+}
 
-    Ok(())
+/// The installer command line: the silent forced-close contract, the
+/// install mode of the scope that owns the tree — always explicit, so the
+/// installer neither guesses from another registration nor asks with its
+/// install-mode dialog (niubash#1144) — and the tree itself as `/DIR`.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn installer_parameters(install_dir: Option<&Path>, scope: InstallScope) -> String {
+    let mut parameters = INSTALLER_ARGS.join(" ");
+    parameters.push(' ');
+    parameters.push_str(scope.installer_switch());
+    if let Some(install_dir) = install_dir {
+        // Keep self-update on the installation that launched it. Without an
+        // explicit /DIR, Inno Setup may install a second copy under the
+        // scope's default directory and leave this copy unchanged.
+        parameters.push_str(" /DIR=\"");
+        parameters.push_str(&install_dir.to_string_lossy());
+        parameters.push('"');
+    }
+    parameters
+}
+
+/// Elevate exactly when the scope needs administrator rights this process
+/// does not already hold.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn launch_elevation(scope: InstallScope, process_elevated: bool) -> LaunchElevation {
+    if scope.requires_elevation() && !process_elevated {
+        LaunchElevation::RequestAdministrator
+    } else {
+        LaunchElevation::Inherit
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn update_target_line(install_dir: &Path, scope: InstallScope) -> String {
+    match scope {
+        InstallScope::AllUsers | InstallScope::CurrentUser => format!(
+            "Update target: {} (installed for {})",
+            install_dir.display(),
+            scope.label()
+        ),
+        InstallScope::Unregistered => format!("Update target: {}", install_dir.display()),
+    }
+}
+
+/// The error a failed launch reports. A declined (or impossible) elevation
+/// prompt is `ERROR_CANCELLED`: name what did not happen and the two ways
+/// forward, never a bare Win32 code.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn launch_error(
+    installer_path: &Path,
+    install_dir: Option<&Path>,
+    scope: InstallScope,
+    error: &std::io::Error,
+) -> anyhow::Error {
+    if error.raw_os_error() == Some(niubash_runtime::install_scope::ERROR_CANCELLED) {
+        let target = install_dir
+            .map(|dir| dir.display().to_string())
+            .unwrap_or_else(|| "this installation".to_string());
+        return if scope.requires_elevation() {
+            anyhow::anyhow!(
+                "administrator approval was not granted, so the all-users installation at \
+                 {target} was not updated; run `niu --self-update` again and approve the \
+                 Windows prompt, or ask an administrator to run it from an elevated shell"
+            )
+        } else {
+            anyhow::anyhow!(
+                "the installer launch was cancelled, so {target} was not updated; run \
+                 `niu --self-update` again to retry"
+            )
+        };
+    }
+    anyhow::anyhow!(
+        "start installer {} failed: {error}",
+        installer_path.display()
+    )
 }
 
 #[cfg(not(windows))]
@@ -1007,15 +1192,15 @@ fn write_update_check_stamp() -> Result<()> {
     std::fs::write(&path, format!("{now}\n")).with_context(|| format!("write {}", path.display()))
 }
 
-fn update_check_stamp_path() -> PathBuf {
+fn update_state_dir() -> PathBuf {
     if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
-        return PathBuf::from(local_app_data)
-            .join("Niubash")
-            .join("update-check.stamp");
+        return PathBuf::from(local_app_data).join("Niubash");
     }
-    std::env::temp_dir()
-        .join("niubash")
-        .join("update-check.stamp")
+    std::env::temp_dir().join("niubash")
+}
+
+fn update_check_stamp_path() -> PathBuf {
+    update_state_dir().join("update-check.stamp")
 }
 
 #[cfg(windows)]
@@ -1157,7 +1342,11 @@ mod tests {
     /// even an unknown one.
     #[test]
     fn store_managed_install_noops_before_any_network() {
-        for manager in [ExternalManager::Store, ExternalManager::Scoop] {
+        for manager in [
+            ExternalManager::Store,
+            ExternalManager::Scoop { global: false },
+            ExternalManager::Scoop { global: true },
+        ] {
             for args in [
                 vec![],
                 vec!["--check".to_string()],
@@ -1181,9 +1370,182 @@ mod tests {
 
     #[test]
     fn scoop_managed_notice_points_at_scoop_update() {
-        let notice = managed_notice(ExternalManager::Scoop);
-        assert!(notice.contains("scoop update niubash"), "{notice}");
+        let notice = managed_notice(ExternalManager::Scoop { global: false });
+        assert!(notice.contains("scoop update niubash`"), "{notice}");
+        assert!(!notice.contains("--global"), "{notice}");
         assert!(notice.contains("self-update"), "{notice}");
+    }
+
+    /// niubash#1144: a `scoop install --global` app updates only through
+    /// `--global` from an elevated shell, so its notice names exactly that.
+    #[test]
+    fn global_scoop_notice_points_at_the_elevated_global_update() {
+        let notice = managed_notice(ExternalManager::Scoop { global: true });
+        assert!(notice.contains("scoop update niubash --global"), "{notice}");
+        assert!(notice.contains("elevated shell"), "{notice}");
+        assert!(notice.contains("self-update"), "{notice}");
+    }
+
+    /// A Scoop app under one of Scoop's machine-wide roots is global; a
+    /// per-user Scoop root, or a sibling directory sharing the prefix, is not.
+    #[test]
+    fn scoop_global_roots_are_recognized_by_location() {
+        let globals = vec![
+            PathBuf::from(r"C:\ProgramData\scoop"),
+            PathBuf::from(r"D:\scoop-global"),
+        ];
+        assert!(is_scoop_global_root(
+            Path::new(r"C:\ProgramData\scoop\apps\niubash\current"),
+            &globals
+        ));
+        assert!(is_scoop_global_root(
+            Path::new(r"d:\SCOOP-GLOBAL\apps\niubash\1.5.3"),
+            &globals
+        ));
+        assert!(!is_scoop_global_root(
+            Path::new(r"C:\Users\me\scoop\apps\niubash\current"),
+            &globals
+        ));
+        assert!(!is_scoop_global_root(
+            Path::new(r"C:\ProgramData\scoop-old\apps\niubash\current"),
+            &globals
+        ));
+        assert!(!is_scoop_global_root(
+            Path::new(r"C:\ProgramData\scoop\apps\niubash\current"),
+            &[]
+        ));
+    }
+
+    /// niubash#1144: every installer run names its install mode explicitly
+    /// (the scope that owns the tree), on top of the silent forced-close
+    /// contract, and stays on the launching tree through `/DIR`.
+    #[test]
+    fn installer_parameters_pin_the_scope_and_the_tree() {
+        let machine = installer_parameters(
+            Some(Path::new(r"C:\Program Files\Niubash")),
+            InstallScope::AllUsers,
+        );
+        assert!(machine.contains(" /ALLUSERS "), "{machine}");
+        assert!(!machine.contains("/CURRENTUSER"), "{machine}");
+        assert!(
+            machine.ends_with(r#"/DIR="C:\Program Files\Niubash""#),
+            "{machine}"
+        );
+
+        let user = installer_parameters(
+            Some(Path::new(r"C:\Users\me\AppData\Local\Programs\Niubash")),
+            InstallScope::CurrentUser,
+        );
+        assert!(user.contains(" /CURRENTUSER "), "{user}");
+        assert!(!user.contains("/ALLUSERS"), "{user}");
+
+        // An unregistered tree keeps the per-user mode it always got, and a
+        // run with no detectable tree carries no /DIR at all.
+        let portable = installer_parameters(None, InstallScope::Unregistered);
+        assert!(portable.ends_with(" /CURRENTUSER"), "{portable}");
+        assert!(!portable.contains("/DIR="), "{portable}");
+
+        for parameters in [&machine, &user, &portable] {
+            for arg in INSTALLER_ARGS {
+                assert!(parameters.contains(arg), "{arg} missing: {parameters}");
+            }
+        }
+    }
+
+    /// Only an all-users tree asks for administrator rights, and never from
+    /// a shell that already holds them.
+    #[test]
+    fn launch_elevation_requests_administrator_only_for_all_users_trees() {
+        assert_eq!(
+            launch_elevation(InstallScope::AllUsers, false),
+            LaunchElevation::RequestAdministrator
+        );
+        assert_eq!(
+            launch_elevation(InstallScope::AllUsers, true),
+            LaunchElevation::Inherit
+        );
+        for scope in [InstallScope::CurrentUser, InstallScope::Unregistered] {
+            for elevated in [false, true] {
+                assert_eq!(
+                    launch_elevation(scope, elevated),
+                    LaunchElevation::Inherit,
+                    "{scope:?} elevated={elevated}"
+                );
+            }
+        }
+    }
+
+    /// A declined elevation prompt is a clean, explained failure: it names
+    /// the untouched tree and both ways forward; any other launch failure
+    /// keeps the installer path and the OS error.
+    #[test]
+    fn declined_elevation_reports_the_untouched_tree_and_the_way_forward() {
+        let installer = Path::new(r"C:\Temp\niubash-win-x64-setup.exe");
+        let tree = Path::new(r"C:\Program Files\Niubash");
+        let cancelled =
+            std::io::Error::from_raw_os_error(niubash_runtime::install_scope::ERROR_CANCELLED);
+
+        let declined =
+            launch_error(installer, Some(tree), InstallScope::AllUsers, &cancelled).to_string();
+        assert!(
+            declined.contains("administrator approval was not granted"),
+            "{declined}"
+        );
+        assert!(declined.contains(r"C:\Program Files\Niubash"), "{declined}");
+        assert!(declined.contains("was not updated"), "{declined}");
+        assert!(declined.contains("niu --self-update"), "{declined}");
+        assert!(declined.contains("elevated shell"), "{declined}");
+
+        let cancelled_user =
+            launch_error(installer, None, InstallScope::CurrentUser, &cancelled).to_string();
+        assert!(
+            cancelled_user.contains("this installation was not updated"),
+            "{cancelled_user}"
+        );
+        assert!(
+            !cancelled_user.contains("administrator"),
+            "{cancelled_user}"
+        );
+
+        let other = std::io::Error::from_raw_os_error(2);
+        let failed =
+            launch_error(installer, Some(tree), InstallScope::AllUsers, &other).to_string();
+        assert!(failed.starts_with("start installer"), "{failed}");
+        assert!(failed.contains("niubash-win-x64-setup.exe"), "{failed}");
+    }
+
+    #[test]
+    fn update_target_line_names_the_registered_scope() {
+        let tree = Path::new(r"C:\Program Files\Niubash");
+        assert_eq!(
+            update_target_line(tree, InstallScope::AllUsers),
+            r"Update target: C:\Program Files\Niubash (installed for all users)"
+        );
+        assert_eq!(
+            update_target_line(tree, InstallScope::CurrentUser),
+            r"Update target: C:\Program Files\Niubash (installed for current user)"
+        );
+        assert_eq!(
+            update_target_line(tree, InstallScope::Unregistered),
+            r"Update target: C:\Program Files\Niubash"
+        );
+    }
+
+    /// The daily reminder warns an all-users install that the update asks
+    /// for administrator approval; every other scope reads as before.
+    #[test]
+    fn update_hint_flags_the_all_users_approval() {
+        let shared = update_hint("v9.9.9", InstallScope::AllUsers);
+        assert!(shared.contains("update available: v9.9.9"), "{shared}");
+        assert!(shared.contains("administrator approval"), "{shared}");
+        for scope in [InstallScope::CurrentUser, InstallScope::Unregistered] {
+            let hint = update_hint("v9.9.9", scope);
+            assert_eq!(
+                hint,
+                "niubash: update available: v9.9.9 (run 'self-update' in the REPL, or \
+                 'niu --self-update' outside it)"
+            );
+        }
     }
 
     /// niubash#997: Scoop's install receipt (either spelling) next to
@@ -1532,7 +1894,11 @@ mod tests {
             SelfUpdateOutcome::NoInstall
         );
         assert_eq!(
-            run_with_manager(&[], Some(ExternalManager::Scoop)).unwrap(),
+            run_with_manager(&[], Some(ExternalManager::Scoop { global: false })).unwrap(),
+            SelfUpdateOutcome::NoInstall
+        );
+        assert_eq!(
+            run_with_manager(&[], Some(ExternalManager::Scoop { global: true })).unwrap(),
             SelfUpdateOutcome::NoInstall
         );
         assert_eq!(
@@ -1579,6 +1945,50 @@ mod tests {
             run_resolved_update(&check_options, newer).unwrap(),
             SelfUpdateOutcome::NoInstall
         );
+    }
+
+    #[test]
+    fn star_line_skips_fresh_install_and_fires_once_ever_on_upgrade() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "niubash-star-line-test-{}-{nanos}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Fresh install: no prior stamp -> silent, but records current version.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.3"), None);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("last-run-version.stamp"))
+                .unwrap()
+                .trim(),
+            "1.5.3"
+        );
+        assert!(!dir.join("star-shown.stamp").exists());
+
+        // Same version -> silent.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.3"), None);
+
+        // Downgrade -> silent, updates last-run stamp.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.2"), None);
+
+        // Upgrade -> prints the exact star line once and writes the permanent marker.
+        let shown = evaluate_post_update_star_line(&dir, "1.5.4")
+            .expect("upgrade from prior stamp should emit star line");
+        assert_eq!(
+            shown,
+            "  ★ Thanks for updating to niu v1.5.4!\n    If niu makes your terminal a happier place, a star would mean a lot:\n    https://github.com/unixwin/niubash"
+        );
+        assert!(dir.join("star-shown.stamp").exists());
+
+        // Subsequent launch on same version and any later upgrade -> never shown again.
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.5.4"), None);
+        assert_eq!(evaluate_post_update_star_line(&dir, "1.6.0"), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn temp_installer_path(name: &str) -> PathBuf {

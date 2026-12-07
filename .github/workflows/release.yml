@@ -1835,8 +1835,11 @@ jobs:
           }
           $stage = Join-Path $env:RUNNER_TEMP "msix-stage"
           $log = Join-Path $env:RUNNER_TEMP "setup-install.log"
+          # niubash#1144: the installer now offers an all-users mode; pin the
+          # staging install to the per-user mode it always used explicitly,
+          # instead of leaning on the install-mode dialog's suppressed default.
           $p = Start-Process -FilePath $setup.FullName -ArgumentList @(
-            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER',
             "/DIR=$stage", "/LOG=$log"
           ) -Wait -PassThru
           if ($p.ExitCode -ne 0) {

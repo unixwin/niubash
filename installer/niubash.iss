@@ -28,10 +28,25 @@ AppPublisher={#AppPublisher}
 AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
-DefaultDirName={localappdata}\Programs\Niubash
+; niubash#1144: two install modes, per user by default. Without an override
+; Setup runs in non-administrative install mode and never elevates: the
+; per-user program folder (LocalAppData\Programs), the HKCU uninstall entry,
+; the user PATH. An all-users install is an explicit opt-in, either the
+; install-mode dialog Setup shows at start or /ALLUSERS on the command line
+; (/CURRENTUSER forces per-user), and only that choice elevates: the "auto"
+; folder constants then resolve to the machine-wide program folder and the
+; all-users shell folders, the uninstall entry goes to HKLM, and the PATH
+; task writes the system PATH. UsePreviousPrivileges keeps an upgrade in the
+; mode the existing install was made in, so neither mode is ever silently
+; migrated into the other; self-update always passes the mode explicitly.
+; Elevated or not, the write surface stays {app}, the Inno-managed shell
+; folders, and the two Environment\Path values (tests/installer_surface.rs).
+DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
+UsePreviousPrivileges=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=niubash-v{#AppVersion}-win-{#AppArch}-setup
 SetupIconFile=..\assets\niubash-icon.ico
@@ -61,7 +76,16 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "path"; Description: "Add Niubash to my user PATH"; Flags: checkedonce
+; niubash#1144: one PATH task per install mode, so each states the scope it
+; writes; the Check hides the other mode's task (a hidden task is never
+; selected). "path" keeps its name so per-user upgrades keep the remembered
+; choice.
+Name: "path"; Description: "Add Niubash to my user PATH"; Flags: checkedonce; Check: not IsAdminInstallMode
+Name: "machinepath"; Description: "Add Niubash to the system PATH for all users"; Flags: checkedonce; Check: IsAdminInstallMode
+; The Windows Terminal profile is a per-user setting: in an all-users install
+; it is written for the account that started Setup (the [Run] step below
+; runs as that original user); every other account runs
+; `niu --install-wt-profile` once for its own profile.
 Name: "wtprofile"; Description: "Add or update the Windows Terminal profile"; Flags: checkedonce
 ; niubash#211: the desktop shortcut exists so the WT form has something to
 ; upgrade; default checked — the WT experience is the owner-preferred default.
@@ -79,6 +103,24 @@ Name: "associatedefault"; Description: "Use Niubash for .sh when no default is s
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; niubash#1144: the shell-root skeleton niu prepares under its winuxcmd root
+; at every start (niubash_runtime::shell::SHELL_ROOT_SKELETON; the two lists
+; are pinned together by tests/installer_surface.rs). An all-users tree is
+; administrator-owned, so an unelevated session cannot create these: Setup
+; provisions them while it holds the rights. Never add a Permissions
+; parameter here: usr\local\bin heads every session's PATH, and a directory
+; ordinary accounts could write would let any of them plant commands that
+; every other account then runs. uninsalwaysuninstall removes each one when
+; empty, even where an earlier session created it before Setup logged it.
+[Dirs]
+Name: "{app}\winuxcmd\bin"; Flags: uninsalwaysuninstall
+Name: "{app}\winuxcmd\usr\bin"; Flags: uninsalwaysuninstall
+Name: "{app}\winuxcmd\usr\local\bin"; Flags: uninsalwaysuninstall
+Name: "{app}\winuxcmd\etc"; Flags: uninsalwaysuninstall
+Name: "{app}\winuxcmd\var"; Flags: uninsalwaysuninstall
+Name: "{app}\winuxcmd\dev"; Flags: uninsalwaysuninstall
+Name: "{app}\winuxcmd\dev\shm"; Flags: uninsalwaysuninstall
 
 ; niubash#313 (R4): [Files] overwrites but never removes — a file an earlier
 ; build shipped and the current payload retired survives every upgrade (and,
@@ -125,9 +167,14 @@ Type: files; Name: "{app}\winuxcmd\usr\bin\*.niu-old-*"
 ; Win10 hosts with conhost). When WT is detected after install, the
 ; --install-wt-shortcuts [Run] step rewrites the SAME link files in place to
 ; `wt.exe -p Niubash`; same paths keeps Inno's uninstall log authoritative.
+; niubash#1144: the working directory is the literal %USERPROFILE%, which
+; the shell expands when the link is launched, never a profile path expanded
+; at install time: in an all-users install these links sit in the shared
+; Start menu and desktop, and every account must start in its own profile,
+; not in the profile of whoever ran Setup.
 [Icons]
-Name: "{group}\Niubash"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\assets\niubash-icon.ico"
-Name: "{autodesktop}\Niubash"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\assets\niubash-icon.ico"; Tasks: desktopicon
+Name: "{group}\Niubash"; Filename: "{app}\{#AppExeName}"; WorkingDir: "%USERPROFILE%"; IconFilename: "{app}\assets\niubash-icon.ico"
+Name: "{autodesktop}\Niubash"; Filename: "{app}\{#AppExeName}"; WorkingDir: "%USERPROFILE%"; IconFilename: "{app}\assets\niubash-icon.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\winuxcmd\usr\bin\winuxcmd.exe"; Parameters: "wpm links rebuild --root ""{app}\winuxcmd"" --force"; WorkingDir: "{app}\winuxcmd\usr\bin"; StatusMsg: "Activating WinuxCmd command links..."; Flags: runhidden waituntilterminated
@@ -146,18 +193,35 @@ Filename: "{app}\{#AppExeName}"; Parameters: "--relink-bundled-shims --force --q
 ; inode when an update replaced niu.exe. The shims stay the fallback wherever
 ; hardlinks are unavailable.
 Filename: "{app}\{#AppExeName}"; Parameters: "--relink-shells --force --quiet"; WorkingDir: "{app}"; StatusMsg: "Linking bash and sh to the shell..."; Flags: runhidden waituntilterminated
-Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; StatusMsg: "Adding Windows Terminal profile..."; Flags: runhidden waituntilterminated; Tasks: wtprofile
+; niubash#1144: the profile lives in the user's own Windows Terminal
+; settings, so the step runs as the account that started Setup
+; (runasoriginaluser), not as the administrator account an all-users install
+; elevated into. A per-user install never elevates, so there it is the same
+; account either way.
+Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; StatusMsg: "Adding Windows Terminal profile..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: wtprofile
 ; niubash#211: after the profile lands, upgrade the shortcut files to the WT
 ; form (wt.exe resolved at runtime: WindowsApps alias -> PATH -> registry).
 ; --update-only so a declined desktopicon task never grows a desktop icon.
-Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-shortcuts --quiet --update-only --desktop ""{autodesktop}"" --start-menu ""{group}"""; StatusMsg: "Applying Windows Terminal shortcuts..."; Flags: runhidden waituntilterminated; Tasks: wtprofile
+; niubash#1144: per-user installs only. The WT form bakes one account's
+; wt.exe alias and profile into the link, while an all-users install's
+; links are shared by every account, so they keep the direct niu.exe form
+; that works for all of them.
+Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-shortcuts --quiet --update-only --desktop ""{autodesktop}"" --start-menu ""{group}"""; StatusMsg: "Applying Windows Terminal shortcuts..."; Flags: runhidden waituntilterminated; Tasks: wtprofile; Check: not IsAdminInstallMode
 Filename: "{app}\{#AppExeName}"; Parameters: "associate --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and not associatedefault
 Filename: "{app}\{#AppExeName}"; Parameters: "associate --set-default --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and associatedefault
 
 [Code]
 const
-  NiubashEnvironmentKey = 'Environment';
+  // niubash#1144: the two PATH values the installer may write. The per-user
+  // install (non-administrative mode) owns the HKCU one; only an all-users
+  // install (administrative mode) touches the system one under HKLM.
+  NiubashUserEnvironmentKey = 'Environment';
+  NiubashMachineEnvironmentKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
   NiubashPathValueName = 'Path';
+  // niubash#1144: Inno uninstall registration subkey shared by both modes
+  // (HKCU for per-user, HKLM for all-users). Used read-only in
+  // InitializeSetup to detect an opposite-mode installation.
+  NiubashUninstallSubkey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7D8B7341-8F4D-4C56-91F0-4AD220D41DB1}_is1';
   NiubashHwndBroadcast = $FFFF;
   NiubashSettingChangeMessage = $001A;
   NiubashSendMessageAbortIfHung = $0002;
@@ -174,13 +238,88 @@ begin
   end;
 end;
 
-function PathContainsDir(PathValue: string; Dir: string): Boolean;
+// niubash#1144: PATH values are edited entry by entry, never by substring.
+// A substring replace can clip a longer entry that merely starts with this
+// install's directory, and misses a spelling that differs only by case or a
+// trailing separator; on the system PATH such a slip would break every
+// account on the machine, so both scopes share this entry-exact form.
+function SamePathEntry(Entry: string; Dir: string): Boolean;
 begin
-  Result :=
-    Pos(
-      ';' + Uppercase(TrimPathSeparators(Dir)) + ';',
-      ';' + Uppercase(TrimPathSeparators(PathValue)) + ';'
-    ) > 0;
+  Result := SameText(TrimPathSeparators(RemoveQuotes(Trim(Entry))), TrimPathSeparators(Dir));
+end;
+
+function PathHasEntry(PathValue: string; Dir: string): Boolean;
+var
+  Rest: string;
+  Entry: string;
+  Separator: Integer;
+begin
+  Result := False;
+  Rest := PathValue;
+  while (not Result) and (Rest <> '') do
+  begin
+    Separator := Pos(';', Rest);
+    if Separator = 0 then
+    begin
+      Entry := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Entry := Copy(Rest, 1, Separator - 1);
+      Delete(Rest, 1, Separator);
+    end;
+    Result := SamePathEntry(Entry, Dir);
+  end;
+end;
+
+function PathWithEntryAppended(PathValue: string; Dir: string): string;
+begin
+  Result := PathValue;
+  if (Result <> '') and (Result[Length(Result)] <> ';') then
+  begin
+    Result := Result + ';';
+  end;
+  Result := Result + Dir;
+end;
+
+// Drop every entry naming AppDir or BinDir; every other entry, empty ones
+// and a trailing separator included, survives byte for byte.
+function PathWithoutEntries(PathValue: string; AppDir: string; BinDir: string): string;
+var
+  Rest: string;
+  Entry: string;
+  Separator: Integer;
+  KeptAny: Boolean;
+  Done: Boolean;
+begin
+  Result := '';
+  KeptAny := False;
+  Rest := PathValue;
+  Done := False;
+  while not Done do
+  begin
+    Separator := Pos(';', Rest);
+    if Separator = 0 then
+    begin
+      Entry := Rest;
+      Done := True;
+    end
+    else
+    begin
+      Entry := Copy(Rest, 1, Separator - 1);
+      Delete(Rest, 1, Separator);
+    end;
+    if not (SamePathEntry(Entry, AppDir) or SamePathEntry(Entry, BinDir)) then
+    begin
+      if KeptAny then
+      begin
+        Result := Result + ';';
+      end;
+      Result := Result + Entry;
+      KeptAny := True;
+    end;
+  end;
 end;
 
 procedure BroadcastEnvironmentChange();
@@ -198,7 +337,39 @@ begin
   );
 end;
 
-procedure AddAppDirToUserPath();
+// niubash#1144: the one read and the one write of each PATH scope.
+// MachineScope selects the system value under HKLM, otherwise the user value
+// under HKCU.
+function ReadPathValue(MachineScope: Boolean; var PathValue: string): Boolean;
+begin
+  if MachineScope then
+  begin
+    Result := RegQueryStringValue(HKEY_LOCAL_MACHINE, NiubashMachineEnvironmentKey, NiubashPathValueName, PathValue);
+  end
+  else
+  begin
+    Result := RegQueryStringValue(HKEY_CURRENT_USER, NiubashUserEnvironmentKey, NiubashPathValueName, PathValue);
+  end;
+end;
+
+procedure WritePathValue(MachineScope: Boolean; PathValue: string);
+begin
+  if MachineScope then
+  begin
+    // The system value is written by an administrative run only; nothing a
+    // per-user install executes can reach it.
+    if IsAdminInstallMode then
+    begin
+      RegWriteExpandStringValue(HKEY_LOCAL_MACHINE, NiubashMachineEnvironmentKey, NiubashPathValueName, PathValue);
+    end;
+  end
+  else
+  begin
+    RegWriteExpandStringValue(HKEY_CURRENT_USER, NiubashUserEnvironmentKey, NiubashPathValueName, PathValue);
+  end;
+end;
+
+procedure AddInstallDirsToPath(MachineScope: Boolean);
 var
   PathValue: string;
   AppDir: string;
@@ -207,76 +378,115 @@ var
 begin
   AppDir := ExpandConstant('{app}');
   // niubash#1140: {app}\winuxcmd\bin is the PATH entry directory for
-  // wpm-installed commands (niubash#376), and RemoveAppDirFromUserPath
-  // already sweeps it (niubash#313) — but the add side only ever wrote
-  // {app}, and exited early when {app} was already present, so no
-  // install ever added the bin entry and upgrades never gained it.
+  // wpm-installed commands (niubash#376), and the uninstall sweep already
+  // removed it (niubash#313) — but the add side only ever wrote {app}, and
+  // exited early when {app} was already present, so no install ever added
+  // the bin entry and upgrades never gained it.
   // Add each entry iff missing; write and broadcast once, only on change.
   WinuxCmdBinDir := AppDir + '\winuxcmd\bin';
-  if not RegQueryStringValue(HKEY_CURRENT_USER, NiubashEnvironmentKey, NiubashPathValueName, PathValue) then
+  if not ReadPathValue(MachineScope, PathValue) then
   begin
+    if MachineScope then
+    begin
+      // niubash#1144: the system PATH always exists. A read that fails must
+      // never turn into a write of a PATH that holds only these two entries.
+      Log('Niubash: the system PATH value could not be read; it was left unchanged.');
+      Exit;
+    end;
     PathValue := '';
   end;
 
   Changed := False;
-  if not PathContainsDir(PathValue, AppDir) then
+  if not PathHasEntry(PathValue, AppDir) then
   begin
-    if (PathValue <> '') and (PathValue[Length(PathValue)] <> ';') then
-    begin
-      PathValue := PathValue + ';';
-    end;
-    PathValue := PathValue + AppDir;
+    PathValue := PathWithEntryAppended(PathValue, AppDir);
     Changed := True;
   end;
-  if not PathContainsDir(PathValue, WinuxCmdBinDir) then
+  if not PathHasEntry(PathValue, WinuxCmdBinDir) then
   begin
-    if (PathValue <> '') and (PathValue[Length(PathValue)] <> ';') then
-    begin
-      PathValue := PathValue + ';';
-    end;
-    PathValue := PathValue + WinuxCmdBinDir;
+    PathValue := PathWithEntryAppended(PathValue, WinuxCmdBinDir);
     Changed := True;
   end;
 
   if Changed then
   begin
-    RegWriteExpandStringValue(HKEY_CURRENT_USER, NiubashEnvironmentKey, NiubashPathValueName, PathValue);
+    WritePathValue(MachineScope, PathValue);
     BroadcastEnvironmentChange();
   end;
 end;
 
-procedure RemoveAppDirFromUserPath();
+procedure RemoveInstallDirsFromPath(MachineScope: Boolean);
 var
   PathValue: string;
   NewValue: string;
   AppDir: string;
-  WinuxCmdBinDir: string;
 begin
   AppDir := ExpandConstant('{app}');
   // niubash#313 (R1): wpm's install-time `links rebuild` puts
-  // {app}\winuxcmd\bin on the user PATH, but the uninstall only removed
-  // {app} — every uninstall left that dangling entry behind. Sweep both.
-  WinuxCmdBinDir := AppDir + '\winuxcmd\bin';
-
-  if not RegQueryStringValue(HKEY_CURRENT_USER, NiubashEnvironmentKey, NiubashPathValueName, PathValue) then
+  // {app}\winuxcmd\bin on the PATH, but the uninstall only removed {app} —
+  // every uninstall left that dangling entry behind. Sweep both.
+  if not ReadPathValue(MachineScope, PathValue) then
   begin
     Exit;
   end;
 
-  NewValue := PathValue;
-  StringChangeEx(NewValue, WinuxCmdBinDir + ';', '', True);
-  StringChangeEx(NewValue, ';' + WinuxCmdBinDir, '', True);
-  StringChangeEx(NewValue, AppDir + ';', '', True);
-  StringChangeEx(NewValue, ';' + AppDir, '', True);
-  if SameText(NewValue, AppDir) or SameText(NewValue, WinuxCmdBinDir) then
-  begin
-    NewValue := '';
-  end;
-
+  NewValue := PathWithoutEntries(PathValue, AppDir, AppDir + '\winuxcmd\bin');
   if NewValue <> PathValue then
   begin
-    RegWriteExpandStringValue(HKEY_CURRENT_USER, NiubashEnvironmentKey, NiubashPathValueName, NewValue);
+    WritePathValue(MachineScope, NewValue);
     BroadcastEnvironmentChange();
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  OtherRoot: Integer;
+  OtherPath: string;
+  OtherModeLabel: string;
+  TargetModeLabel: string;
+  MessageText: string;
+begin
+  Result := True;
+  // niubash#1144 (acceptance #3): detect an existing installation of the
+  // opposite mode and prompt the user to uninstall it first instead of
+  // silently coexisting. Upgrades of the same mode keep their hive and
+  // pass through untouched.
+  if IsAdminInstallMode then
+  begin
+    OtherRoot := HKEY_CURRENT_USER;
+    OtherModeLabel := 'per-user';
+    TargetModeLabel := 'all-users';
+  end
+  else
+  begin
+    OtherRoot := HKEY_LOCAL_MACHINE;
+    OtherModeLabel := 'all-users';
+    TargetModeLabel := 'per-user';
+  end;
+
+  if RegKeyExists(OtherRoot, NiubashUninstallSubkey) then
+  begin
+    OtherPath := '';
+    RegQueryStringValue(OtherRoot, NiubashUninstallSubkey, 'Inno Setup: App Path', OtherPath);
+    if OtherPath <> '' then
+    begin
+      MessageText :=
+        'An existing ' + OtherModeLabel + ' Niubash installation was found at:' + #13#10 +
+        '  ' + OtherPath + #13#10#13#10 +
+        'To avoid conflicting installations on PATH, please uninstall the existing ' +
+        OtherModeLabel + ' copy from Windows Settings (Installed apps) before ' +
+        'installing in ' + TargetModeLabel + ' mode.';
+    end
+    else
+    begin
+      MessageText :=
+        'An existing ' + OtherModeLabel + ' Niubash installation was detected.' + #13#10#13#10 +
+        'To avoid conflicting installations on PATH, please uninstall the existing ' +
+        OtherModeLabel + ' copy from Windows Settings (Installed apps) before ' +
+        'installing in ' + TargetModeLabel + ' mode.';
+    end;
+    SuppressibleMsgBox(MessageText, mbError, MB_OK, IDOK);
+    Result := False;
   end;
 end;
 
@@ -292,9 +502,18 @@ begin
     now fails on locked files instead of force-killing the user's
     shell. }
 
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('path') then
+  if CurStep = ssPostInstall then
   begin
-    AddAppDirToUserPath();
+    // niubash#1144: each PATH task exists only in its own install mode (see
+    // the Check parameters in [Tasks]), so at most one of these runs.
+    if WizardIsTaskSelected('path') then
+    begin
+      AddInstallDirsToPath(False);
+    end;
+    if WizardIsTaskSelected('machinepath') then
+    begin
+      AddInstallDirsToPath(True);
+    end;
   end;
 end;
 
@@ -318,7 +537,16 @@ begin
   end;
   if CurUninstallStep = usPostUninstall then
   begin
-    RemoveAppDirFromUserPath();
+    // niubash#1144: at uninstall time IsAdminInstallMode is also True for an
+    // elevated uninstall of a per-user install, so it cannot tell the two
+    // scopes apart. Both sweeps are exact-entry (this install's directory
+    // and its winuxcmd\bin only), so the user sweep always runs and the
+    // system sweep runs whenever the uninstaller holds administrator rights.
+    RemoveInstallDirsFromPath(False);
+    if IsAdminInstallMode then
+    begin
+      RemoveInstallDirsFromPath(True);
+    end;
   end;
 end;
 
