@@ -42,19 +42,24 @@ fn niu_binary() -> PathBuf {
 }
 
 /// Runs a script body through the built niu binary and returns trimmed
-/// stdout. The body is written to an LF-terminated file so no host-shell
-/// quoting can perturb the bytes under test.
+/// stdout. The body is written to a unique LF-terminated file so no host-shell
+/// quoting can perturb the bytes under test and parallel nextest runs cannot
+/// race on one script path.
 #[cfg(windows)]
 fn run_script(body: &str) -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join("niubash-issue149");
     fs::create_dir_all(&dir).unwrap();
-    let script = dir.join("probe.sh");
+    let script = dir.join(format!("probe-{}-{seq}.sh", std::process::id()));
     fs::write(&script, format!("{body}\n")).unwrap();
     let output = Command::new(niu_binary())
         .arg(&script)
         .stdin(Stdio::null())
         .output()
         .expect("spawn niu");
+    let _ = fs::remove_file(&script);
     assert!(
         output.status.success(),
         "niu failed: {}",
