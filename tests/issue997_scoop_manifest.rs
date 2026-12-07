@@ -141,6 +141,26 @@ fn release_workflow_publishes_the_alias_zip_for_every_manifest_arch() {
     }
 }
 
+/// niubash#1113: the `.sh`/`.bash` association cleanup hook. Scoop runs
+/// `pre_uninstall` on `scoop update` too (old version out, new version in),
+/// so an unguarded hook would drop the user's association on every update;
+/// and a bare `niu` resolves through PATH, which may reach a different
+/// installation's binary. The hook must run only for `uninstall` and must
+/// run this installation's own `niu.exe`.
+#[test]
+fn association_cleanup_runs_only_on_uninstall_with_this_installs_binary() {
+    let manifest = manifest();
+    let hook = str_at(&manifest, "/pre_uninstall");
+    assert!(
+        hook.contains("$cmd -eq 'uninstall'"),
+        "pre_uninstall must be guarded to `scoop uninstall` (it also runs on update): {hook:?}"
+    );
+    assert!(
+        hook.contains(r#"& "$dir\niu.exe" associate --remove"#),
+        "pre_uninstall must run this installation's niu.exe, not PATH's `niu`: {hook:?}"
+    );
+}
+
 #[test]
 fn package_layout_matches_extract_dir_and_bin() {
     let script = repo_file("scripts/package-release.ps1");

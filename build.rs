@@ -96,6 +96,7 @@ fn readline_abi_exports() -> Vec<AbiExport> {
 fn main() {
     emit_rubash_revision();
     export_readline_abi();
+    delay_load_feature_dlls();
 
     // Gate on the TARGET OS, not the host: the .res only links into PE
     // binaries. `#[cfg(windows)]` here would describe the host and make
@@ -247,6 +248,55 @@ fn export_readline_abi() {
             );
         }
     }
+}
+
+/// System DLLs `niu.exe` imports only for interactive, network, installer
+/// or diagnostic features (niubash#352). The loader maps and initializes
+/// every static import before `main` runs, whether or not the invocation
+/// ever calls into it, and `niu -c` — the per-command face agents, CI and
+/// git hooks spawn — calls none of these:
+///
+/// * `user32.dll` — the line editor's clipboard and keyboard-layout
+///   translation, and the orphan-console window check (reached only for a
+///   console allocated to this process alone);
+/// * `shell32.dll` / `ole32.dll` — known folders, `ShellExecuteW`, `.lnk`
+///   shortcuts, and rubash's `/proc/<pid>/cmdline` view;
+/// * `winhttp.dll` — self-update and plugin downloads;
+/// * `ws2_32.dll` — rubash's `/dev/tcp` and `/dev/udp` redirections;
+/// * `iphlpapi.dll` — rubash's `/proc/net/dev` view.
+///
+/// A stand-alone probe importing exactly this set measured 19.2 ms per
+/// process start against 10.6 ms with the set delay-loaded (hyperfine, 80
+/// runs, Windows 10 x64), so the static imports alone cost every start
+/// ~8 ms. The MSVC delay-load helper binds each DLL on its first call, so
+/// the paths that do use them behave exactly as before. The set imports
+/// functions only (delay-loading cannot bind data imports).
+/// `tests/readline_abi_exports.rs` audits the built binary's import tables
+/// against this list (`pub` only so that `#[path]`-included test reaches it).
+pub const DELAY_LOADED_DLLS: [&str; 6] = [
+    "user32.dll",
+    "shell32.dll",
+    "ole32.dll",
+    "winhttp.dll",
+    "ws2_32.dll",
+    "iphlpapi.dll",
+];
+
+/// Delay-load [`DELAY_LOADED_DLLS`] into the `niu` executable. MSVC only:
+/// `/DELAYLOAD` is a link.exe (and lld-link) switch with no GNU ld
+/// counterpart, so the windows-gnu leg keeps static imports.
+fn delay_load_feature_dlls() {
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let target_env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    if target_os != "windows" || target_env != "msvc" {
+        return;
+    }
+    for dll in DELAY_LOADED_DLLS {
+        println!("cargo:rustc-link-arg-bin=niu=/DELAYLOAD:{dll}");
+    }
+    // The helper (`__delayLoadHelper2`) that resolves a delay-loaded import
+    // on its first call.
+    println!("cargo:rustc-link-arg-bin=niu=delayimp.lib");
 }
 
 /// Locate a sibling `rubash` checkout. Only consulted when rubash is a path

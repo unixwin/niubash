@@ -446,7 +446,20 @@ pub struct Shell {
 /// construction and by the post-rc / per-line re-resolution in
 /// `sync_niu_environment_from_engine`, so `export NIU_PROMPT_STYLE=...`
 /// selects the same backend in both places.
-fn build_floor_prompt(shell: &crate::config::ShellConfig) -> (PromptBackend, bool) {
+///
+/// `read_vcs` says whether the factory face's baked text may read the git
+/// segment (niubash#352). Construction passes `false`: in a fresh process
+/// the segment cache is always cold, and a cold read returns `None` at
+/// once (niubash#685), so the read never contributed a branch to the baked
+/// text. Its only effect was launching the cache's background
+/// `git status` from every full constructor, including `niu script.sh`,
+/// the `bash script` face git hooks reach, and the stdin route: runs that
+/// never render a prompt. In a console-less session that child also took
+/// a console of its own. The REPL warms the cache at `enter_interactive`
+/// instead, and `prompt_for_display` re-renders the face with the live
+/// segment on every pass. The mid-session re-resolution passes `true`, as
+/// before.
+fn build_floor_prompt(shell: &crate::config::ShellConfig, read_vcs: bool) -> (PromptBackend, bool) {
     // The template engine is the default backend off-Windows; the segment
     // engine is selected with NIU_PROMPT_STYLE=segments.
     // Factory default (owner adjudication 2026-10-12): on Windows an
@@ -463,10 +476,14 @@ fn build_floor_prompt(shell: &crate::config::ShellConfig) -> (PromptBackend, boo
     let prompt = if prompt_style == "gitbash" {
         #[cfg(windows)]
         {
+            let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+            let branch = if read_vcs {
+                crate::git_prompt::branch_segment(&cwd)
+            } else {
+                None
+            };
             PromptBackend::Bash(BashPrompt::new(
-                crate::git_prompt::render(
-                    &std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
-                ),
+                crate::git_prompt::render_with_segment(&cwd, branch.as_deref()),
                 String::new(),
             ))
         }
@@ -475,6 +492,7 @@ fn build_floor_prompt(shell: &crate::config::ShellConfig) -> (PromptBackend, boo
             // A config that names "gitbash" off-Windows falls back to the
             // template floor: the theme is a Windows-only surface (owner
             // adjudication) and src/git_prompt.rs does not compile there.
+            let _ = read_vcs;
             PromptBackend::Template(NiubashPrompt::new(None, None))
         }
     } else if prompt_style == "segments" {
@@ -999,7 +1017,7 @@ impl Shell {
                 false,
             )
         } else {
-            build_floor_prompt(&shell_config)
+            build_floor_prompt(&shell_config, false)
         };
 
         crate::startup_trace::tick("prompt backend");
@@ -1270,6 +1288,18 @@ impl Shell {
 
     pub fn enter_interactive(&mut self) {
         self.interactive = true;
+        // niubash#352: the factory floor face shows the git branch, and
+        // its cache read never waits (niubash#685) — a cold read launches
+        // the background refresh and the segment lands on a later pass.
+        // Launch it now, at interactive entry, so the refresh overlaps the
+        // startup files and the first prompt finds the segment ready, as
+        // when the construction-time render launched it. Only the REPL
+        // gets here; scripts and one-shot runs never spawn the probe.
+        #[cfg(windows)]
+        if self.gitbash_prompt_active {
+            let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+            let _ = crate::git_prompt::branch_segment(&cwd);
+        }
         if self.history_provider.is_none() {
             let provider = Rc::new(RefCell::new(
                 crate::history::RubashHistoryProvider::with_file(
@@ -2345,7 +2375,7 @@ impl Shell {
         let mut shell_config = load_config().shell;
         selection.apply_to(&mut shell_config);
         self.prompt_selection = selection;
-        let (floor, gitbash_prompt_active) = build_floor_prompt(&shell_config);
+        let (floor, gitbash_prompt_active) = build_floor_prompt(&shell_config, true);
         self.gitbash_prompt_active = gitbash_prompt_active;
         if !self.prompt_slot_claimed() {
             self.prompt = floor.clone();
@@ -6805,16 +6835,17 @@ fn prepare_shell_root(winuxcmd_path: Option<&Path>) -> anyhow::Result<Option<Pat
     // as the POSIX shared-memory scratch directory, and on the payload
     // root it is simply a real directory — the MSYS2/Cygwin arrangement,
     // where /dev/shm is likewise a plain directory in the install tree.
-    for relative in [
-        "bin",
-        "usr/bin",
-        "usr/local/bin",
-        "etc",
-        "var",
-        "dev",
-        "dev/shm",
-    ] {
-        std::fs::create_dir_all(root.join(relative))?;
+    //
+    // niubash#352: this runs on every shell start, and after the first
+    // start the whole tree exists. `create_dir_all` answers an existing
+    // directory only after a refused CreateDirectoryW plus a metadata
+    // probe, so probe the leaves (`dev` comes with its `dev/shm` leaf) and
+    // create just the missing ones: one cheap probe per leaf per start.
+    for relative in ["bin", "usr/bin", "usr/local/bin", "etc", "var", "dev/shm"] {
+        let dir = root.join(relative);
+        if !dir.is_dir() {
+            std::fs::create_dir_all(&dir)?;
+        }
     }
     Ok(Some(root))
 }
@@ -9996,6 +10027,25 @@ complete -F _envtooldyn_hook envtooldyn
         // niubash#758: the payload root carries the /dev/shm scratch
         // directory from first provisioning.
         assert!(configured.join("dev").join("shm").is_dir());
+        // niubash#352: the probe-first provisioning still lays down the
+        // whole tree, a re-run over an existing tree is a no-op, and a
+        // leaf removed between starts comes back on the next one.
+        let provisioned = ["bin", "usr/bin", "usr/local/bin", "etc", "var", "dev/shm"];
+        for relative in provisioned {
+            assert!(configured.join(relative).is_dir(), "{relative} missing");
+        }
+        std::fs::remove_dir(configured.join("etc")).unwrap();
+        std::fs::remove_dir(configured.join("dev").join("shm")).unwrap();
+        assert_eq!(
+            prepare_shell_root(Some(&winuxcmd)).unwrap(),
+            Some(configured.clone())
+        );
+        for relative in provisioned {
+            assert!(
+                configured.join(relative).is_dir(),
+                "{relative} not restored"
+            );
+        }
 
         let mut env = HashMap::new();
         env.insert(
@@ -11868,6 +11918,60 @@ complete -F _envtooldyn_hook envtooldyn
         assert_eq!(total_b, 1, "the cd costs exactly one background spawn");
         assert!(at_b.contains("other"), "{at_b:?}");
         assert_eq!(crate::git_prompt::read_status_call_count(&key_a), 1);
+    }
+
+    /// niubash#352: the factory floor face no longer reads the git
+    /// segment while the shell is constructed. A full-constructor shell
+    /// that never renders a prompt — `niu script.sh`, the `bash script`
+    /// face git hooks reach, the stdin route — spawns no `git status`
+    /// (in a console-less session that probe also took a console of its
+    /// own), and the REPL's interactive entry still warms the cache
+    /// exactly once, so the first prompt shows the branch.
+    #[cfg(windows)]
+    #[test]
+    fn issue352_constructor_spawns_no_git_probe_until_interactive_entry() {
+        let tmp = tempfile::tempdir().unwrap();
+        if !repo_on_branch(tmp.path(), "main") {
+            return;
+        }
+        write_shim_state("main");
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut names = vec!["PS1"];
+        names.extend_from_slice(crate::config::PROMPT_SELECTION_ENVS);
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&names);
+        for name in &names {
+            std::env::remove_var(name);
+        }
+        let _cwd_guard = CwdGuard::capture();
+        std::env::set_current_dir(tmp.path()).unwrap();
+        let key = crate::git_prompt::worktree_key_for(&std::env::current_dir().unwrap()).unwrap();
+
+        let mut shell = Shell::new().unwrap();
+        assert!(shell.gitbash_prompt_active, "the factory floor face");
+        assert!(crate::git_prompt_cache::wait_for_segment_cache_idle(
+            std::time::Duration::from_secs(30)
+        ));
+        assert_eq!(
+            crate::git_prompt_cache::read_status_call_count(&key),
+            0,
+            "constructing the shell must not probe git"
+        );
+
+        shell.enter_interactive();
+        assert!(crate::git_prompt_cache::wait_for_segment_cache_idle(
+            std::time::Duration::from_secs(30)
+        ));
+        assert_eq!(
+            crate::git_prompt_cache::read_status_call_count(&key),
+            1,
+            "interactive entry warms the cache exactly once"
+        );
+        let first = render_left_of(&shell.prompt_for_display());
+        assert!(
+            first.contains("main"),
+            "the first prompt finds the warmed segment: {first:?}"
+        );
+        assert_eq!(crate::git_prompt_cache::read_status_call_count(&key), 1);
     }
 
     /// starship's claim shape (src/init/starship.bash): PROMPT_COMMAND names

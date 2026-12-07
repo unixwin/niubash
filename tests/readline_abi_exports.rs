@@ -13,11 +13,24 @@
 //! is not on `PATH` in a plain shell, so a missing `dumpbin` skips with a
 //! clear message instead of failing: `cargo test` must stay runnable on a
 //! machine without the MSVC developer environment.
+//!
+//! The same file gates the other half of the executable's link surface that
+//! `build.rs` owns: on MSVC, the feature-only system DLLs it delay-loads
+//! (niubash#352) must stay out of the static import table, or every `niu`
+//! start pays to load them again. That check reads the PE import tables
+//! directly, so it needs no `dumpbin` and always runs on MSVC hosts.
 
 use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+
+// build.rs is included for its `DELAY_LOADED_DLLS` list, so the audit below
+// and the linker switches can never drift apart; everything else in it is
+// legitimately unused here (same edge allowance as tests/build_rs_dirty.rs).
+#[allow(dead_code)]
+#[path = "../build.rs"]
+mod build_rs;
 
 /// The checked-in inventory `build.rs` reads. One `F <name>` / `D <name>`
 /// entry per line; comments and blank lines ignored.
@@ -231,4 +244,111 @@ fn readline_abi_plugin_probe_symbols_are_dynamically_exported() {
          dlsym(RTLD_DEFAULT); without them the `loadable-builtin-niu` probe reports \
          add_defun=missing bind_key=missing line_buffer=absent."
     );
+}
+
+/// The DLL names in a PE image's static import table and in its delay-load
+/// import table, lowercased. A minimal reader of the two data directories —
+/// enough for the audit below, and free of any toolchain dependency.
+#[cfg(all(windows, target_env = "msvc"))]
+fn pe_import_dlls(image: &[u8]) -> (Vec<String>, Vec<String>) {
+    let u16_at = |offset: usize| u16::from_le_bytes([image[offset], image[offset + 1]]);
+    let u32_at = |offset: usize| u32::from_le_bytes(image[offset..offset + 4].try_into().unwrap());
+    let u64_at = |offset: usize| u64::from_le_bytes(image[offset..offset + 8].try_into().unwrap());
+
+    let pe = u32_at(0x3c) as usize;
+    assert_eq!(&image[pe..pe + 4], b"PE\0\0", "not a PE image");
+    let section_count = u16_at(pe + 6) as usize;
+    let optional = pe + 24;
+    let optional_size = u16_at(pe + 20) as usize;
+    let pe32_plus = u16_at(optional) == 0x20b;
+    let image_base = if pe32_plus {
+        u64_at(optional + 24)
+    } else {
+        u64::from(u32_at(optional + 28))
+    };
+    let directories = optional + if pe32_plus { 112 } else { 96 };
+    let sections: Vec<(u32, u32, u32)> = (0..section_count)
+        .map(|index| {
+            let header = optional + optional_size + 40 * index;
+            let virtual_size = u32_at(header + 8).max(u32_at(header + 16));
+            (u32_at(header + 12), virtual_size, u32_at(header + 20))
+        })
+        .collect();
+    let file_offset = |rva: u32| -> usize {
+        let (base, _, raw) = sections
+            .iter()
+            .copied()
+            .find(|(base, size, _)| rva >= *base && rva < base + size)
+            .unwrap_or_else(|| panic!("RVA {rva:#x} is outside every section"));
+        (rva - base + raw) as usize
+    };
+    let c_string = |offset: usize| {
+        let end = offset + image[offset..].iter().position(|byte| *byte == 0).unwrap();
+        String::from_utf8_lossy(&image[offset..end]).to_ascii_lowercase()
+    };
+
+    // IMAGE_IMPORT_DESCRIPTOR: 20 bytes, the DLL name RVA at +12; an
+    // all-zero entry ends the table.
+    let mut static_dlls = Vec::new();
+    let import_rva = u32_at(directories + 8);
+    if import_rva != 0 {
+        let mut entry = file_offset(import_rva);
+        while u32_at(entry + 12) != 0 {
+            static_dlls.push(c_string(file_offset(u32_at(entry + 12))));
+            entry += 20;
+        }
+    }
+    // ImgDelayDescr: 32 bytes, the DLL name at +4 — an RVA when bit 0 of
+    // the attributes word is set (every current linker), a VA before that.
+    let mut delay_dlls = Vec::new();
+    let delay_rva = u32_at(directories + 13 * 8);
+    if delay_rva != 0 {
+        let mut entry = file_offset(delay_rva);
+        while u32_at(entry + 4) != 0 {
+            let name = u32_at(entry + 4);
+            let name_rva = if u32_at(entry) & 1 == 1 {
+                name
+            } else {
+                (u64::from(name) - image_base) as u32
+            };
+            delay_dlls.push(c_string(file_offset(name_rva)));
+            entry += 32;
+        }
+    }
+    (static_dlls, delay_dlls)
+}
+
+/// niubash#352: the loader maps and initializes every static import before
+/// `main` runs, so the feature-only system DLLs build.rs delay-loads must
+/// never reappear in the static import table — a dependency bump or a new
+/// `windows-sys` call cannot silently put the ~8 ms back on every `niu -c`.
+/// The always-referenced ones (the editor's clipboard and the known-folder
+/// lookup) must show up in the delay-load table, proving the switches
+/// reached the linker rather than the imports merely vanishing.
+#[cfg(all(windows, target_env = "msvc"))]
+#[test]
+fn feature_only_system_dlls_stay_delay_loaded() {
+    let binary = env!("CARGO_BIN_EXE_niu");
+    let image = fs::read(binary).unwrap_or_else(|error| panic!("read {binary}: {error}"));
+    let (static_dlls, delay_dlls) = pe_import_dlls(&image);
+    assert!(
+        static_dlls.iter().any(|dll| dll == "kernel32.dll"),
+        "import table of {binary} did not parse: {static_dlls:?}"
+    );
+    let statically_imported: Vec<&str> = build_rs::DELAY_LOADED_DLLS
+        .iter()
+        .copied()
+        .filter(|dll| static_dlls.iter().any(|name| name == dll))
+        .collect();
+    assert!(
+        statically_imported.is_empty(),
+        "{binary} statically imports {statically_imported:?}; build.rs must keep every \
+         DELAY_LOADED_DLLS entry delay-loaded (static imports: {static_dlls:?})"
+    );
+    for dll in ["user32.dll", "shell32.dll"] {
+        assert!(
+            delay_dlls.iter().any(|name| name == dll),
+            "{dll} is missing from the delay-load table of {binary}: {delay_dlls:?}"
+        );
+    }
 }

@@ -7,8 +7,10 @@ git-for-windows C source rebuilt with MSVC — so a fresh machine has a working
 
 - [Which git does niu use?](#which-git-does-niu-use) — the bundled one by
   default; yours, with one switch.
+- [How does git credential authentication work?](#how-does-git-credential-authentication-work)
+  — automatic GCM/`wincred` seeding inside `niu`; user config outside.
 - [How do I use niu's git from other programs?](#how-do-i-use-nius-git-from-other-programs)
-  — one PATH entry, never `usr\bin`.
+  — one PATH entry (`winuxcmd\bin`), never `usr\bin`.
 
 ## Which git does niu use?
 
@@ -52,7 +54,49 @@ To use your own git, have it on `PATH` before niu starts, as you already
 would, and set `NIU_USER_PATH_FIRST=1` in the environment niu starts
 with (your user environment variables, or your terminal's profile) —
 the switch is read once, at startup, when the bundled directories are
-injected.
+injected. When your own `git` leads the effective `PATH` under
+`NIU_USER_PATH_FIRST=1`, niu also suppresses automatic credential seeding so
+your git's own configuration applies unchanged.
+
+Also note that `niu-git` itself has no MSYS runtime, while external or helper
+utilities not shipped in WinuxCmd (`gzip`, `perl`, `mount`, `tar`, `ssh`, `xz`)
+resolve via system `PATH` — falling through to Git for Windows'
+MSYS/GNU/mingw64 tree if installed. See
+[External tool provenance](windows-path-contract.md#external-tool-provenance-niubash1126).
+
+## How does git credential authentication work?
+
+Because `niu-git` ships without an MSYS tree or a bundled copy of Git
+Credential Manager, `niu` seeds a fallback `credential.helper` at session
+startup on Windows (niubash#1069, niubash#1112):
+
+- **When seeding runs (effective-`PATH` gate):** `niu` rebuilds the
+  session's effective `PATH` (bundled directories prepended by default, or
+  appended behind inherited `PATH` under `NIU_USER_PATH_FIRST=1`). Seeding
+  runs only when bundled `niu-git` leads that effective `PATH` — so having an
+  external `git` on your inherited `PATH` no longer suppresses seeding by
+  default, while setting `NIU_USER_PATH_FIRST=1` with your own `git` leading
+  `PATH` suppresses seeding cleanly.
+- **When user overrides stay in charge:** `niu` skips seeding if an unscoped
+  `[credential] helper = ...` already exists in `GIT_CONFIG_GLOBAL`,
+  `~/.gitconfig`, or `$XDG_CONFIG_HOME/git/config` (`~/.config/git/config`),
+  or if `GIT_ASKPASS`, `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=NUL|/dev/null`,
+  `GIT_CONFIG_PARAMETERS` (`credential.helper`), or `GIT_CONFIG_COUNT` already
+  configures `credential.helper`. (Scoped subsections such as
+  `[credential "https://github.com"]` do not suppress the fallback for other
+  hosts.)
+- **Probe order & `GIT_CONFIG_COUNT`:** when allowed, `niu` probes for host
+  Git Credential Manager (`git-credential-manager.exe` on `PATH` and standard
+  Windows install paths, checking the Git for Windows 2.56+ `ucrt64` layout
+  ahead of `mingw64`, plus legacy `git-credential-manager-core.exe`) and
+  seeds it via `GIT_CONFIG_COUNT` (appending to any existing entries). If no
+  host GCM is found, `niu` falls back to bundled `wincred`
+  (`<root>\opt\niugit\mingw64\libexec\git-core\git-credential-wincred.exe`).
+- **Outside a `niu` session:** standalone calls to `winuxcmd\bin\git.exe`
+  from PowerShell, `cmd.exe`, VS Code, or another IDE bypass `niu` startup
+  and do **not** receive `GIT_CONFIG_COUNT`. Standalone callers still need a
+  user-configured helper (for example `git config --global credential.helper
+  wincred`, or configuring your installed host Git Credential Manager).
 
 ## How do I use niu's git from other programs?
 
@@ -65,13 +109,21 @@ Everything a package installs has a hardlink there, and `git` is no exception:
   install already has `<root>\winuxcmd\bin\git.exe` (niubash#1052 — the 1.5.0
   packager dropped them; `wpm install niugit` inside niu produces the same
   links on 1.5.0 and earlier).
-- Point other programs at that directory and they resolve niu's git directly:
-  add `%LOCALAPPDATA%\Programs\Niubash\winuxcmd\bin` (per-user install) to the
-  **user** `PATH`, or configure your IDE/editor's git path to
+- **From v1.5.3** (`niubash#1141`), the Windows installer (`*-setup.exe`)
+  automatically adds both `{app}` and `{app}\winuxcmd\bin` to the user
+  `PATH` (`HKCU\Environment\Path`) on both fresh install and upgrade (keeping
+  `winuxcmd\usr\bin` off `PATH`). No manual `PATH` edit is needed after
+  running the installer.
+- For portable archive installs (`.tar.gz`, `.7z`, `.zip`) or explicit IDE
+  configuration, you can add `<install>\winuxcmd\bin` to the **user** `PATH`
+  or point your IDE/editor's git path directly at
   `<install>\winuxcmd\bin\git.exe`. The entry link *is* the git binary — a
   hardlink, not a launcher — so calling it from anywhere costs the same as
   calling `git.exe` itself (12.7 ms measured vs 32.2 ms through a forwarding
   wrapper, unixwin/niu-git#8).
+- Remember that standalone `winuxcmd\bin\git.exe` calls outside a `niu`
+  session still need an explicit `credential.helper` configured (see
+  [above](#how-does-git-credential-authentication-work)).
 
 **Do not put `winuxcmd\usr\bin` on `PATH`.** It holds the whole Unix command
 set; on a machine that also has Git for Windows, its `find`, `sort`, `sed`,

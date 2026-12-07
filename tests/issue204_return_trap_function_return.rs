@@ -32,15 +32,20 @@
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn niu_binary() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_niu"))
 }
 
-/// Runs a script body through the built niu binary and returns trimmed
-/// stdout, mirroring the oracle probe style (script file, LF endings).
+/// niubash#955 / #1166: one directory per call, cleaned up by the caller.
+///
+/// PID plus a counter, so two concurrent `cargo test` processes cannot land in
+/// the same directory — the case a fixed `niubash-issue204` name allowed. The
+/// sourced-script test below is the one that actually needs this: it writes a
+/// file that a spawned `niu` process then sources, so the write and the read
+/// straddle a process boundary and cannot be ordered by an in-process lock.
 fn unique_test_dir() -> PathBuf {
-    use std::sync::atomic::{AtomicUsize, Ordering};
     static SEQ: AtomicUsize = AtomicUsize::new(0);
     let seq = SEQ.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("niubash-issue204-{}-{seq}", std::process::id()));
@@ -48,9 +53,24 @@ fn unique_test_dir() -> PathBuf {
     dir
 }
 
+/// Runs a script body through the built niu binary and returns trimmed
+/// stdout, mirroring the oracle probe style (script file, LF endings).
+///
+/// Every call writes its own probe file, in its own directory. These tests
+/// run concurrently — as threads under `cargo test`, as separate processes
+/// under nextest, and (on a busy machine) as two checkouts sharing one
+/// `%TEMP%` — and a single shared `probe.sh` let one test execute another's
+/// body (the nightly nextest sweep caught
+/// `trace_attribute_function_fires_return_trap_on_return` printing a
+/// neighbour's output, niubash#955).
 fn run_script(body: &str) -> String {
+    static PROBES: AtomicUsize = AtomicUsize::new(0);
     let dir = unique_test_dir();
-    let script = dir.join("probe.sh");
+    let script = dir.join(format!(
+        "probe-{}-{}.sh",
+        std::process::id(),
+        PROBES.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::write(&script, format!("{body}\n")).unwrap();
     let output = Command::new(niu_binary())
         .arg(&script)
@@ -75,9 +95,9 @@ fn return_trap_fires_when_source_completes() {
     let dir = unique_test_dir();
     let sourced = dir.join("sourced_204.sh");
     std::fs::write(&sourced, "true\n").unwrap();
-    let sourced_str = sourced.to_string_lossy().replace('\\', "/");
+    let sourced = sourced.to_string_lossy().replace('\\', "/");
     let out = run_script(&format!(
-        "trap 'echo T-SRC' RETURN\n. '{sourced_str}'\necho done"
+        "trap 'echo T-SRC' RETURN\n. '{sourced}'\necho done"
     ));
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(out, "T-SRC\ndone");

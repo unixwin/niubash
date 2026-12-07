@@ -59,6 +59,16 @@ pe_exports=
 case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*)
         if ! command -v dumpbin >/dev/null 2>&1; then
+            # Loud on purpose (niubash#775): this branch exits 0, and callers
+            # that only look at the exit code would read that as "audit
+            # passed" when in fact no export table was inspected at all. Keep
+            # the exit-0 SKIP contract (a machine without the MSVC developer
+            # environment must still be able to run the audit) but say
+            # plainly what did not happen and which tool would fix it.
+            echo "WARNING: the readline ABI export audit DID NOT RUN for $binary." >&2
+            echo "WARNING: missing tool: dumpbin (Visual Studio C++ toolchain), not on PATH." >&2
+            echo "WARNING: the 274-symbol export claim is UNVERIFIED for this artifact. Run from a" >&2
+            echo "WARNING: Visual Studio developer prompt (or add dumpbin to PATH) to enforce it." >&2
             echo "SKIP: dumpbin not on PATH; run from a Visual Studio developer prompt to audit $binary" >&2
             exit 0
         fi

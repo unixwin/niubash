@@ -33,7 +33,9 @@ jobs:
       - name: Regenerate README auto blocks
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/readme-stats.py
+        run: |
+          python3 scripts/readme-stats.py
+          python3 scripts/readme-stats.py --readme README-zh.md
 
       - name: Open/update PR with refreshed blocks
         env:
@@ -41,8 +43,8 @@ jobs:
           # a BOT_TOKEN secret (maintainer PAT) takes over when present.
           GH_TOKEN: ${{ secrets.BOT_TOKEN || github.token }}
         run: |
-          git add README.md
-          if git diff --cached --quiet -- README.md; then
+          git add README.md README-zh.md
+          if git diff --cached --quiet -- README.md README-zh.md; then
             echo "README auto blocks unchanged; nothing to commit"
             exit 0
           fi

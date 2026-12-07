@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
 
+use crate::shell_links::{file_identity, same_file_bytes, FileIdentity};
+
 /// Locate `winuxcmd.exe` by checking, in order:
 ///   1. `$WINUXCMD_PATH` env var (file or directory)
 ///   2. `<exe_dir>/usr/bin/winuxcmd.exe`
@@ -65,9 +67,18 @@ struct WinuxCmdSearchReport {
 
 fn find_winuxcmd_with_report() -> WinuxCmdSearchReport {
     let override_path = std::env::var("WINUXCMD_PATH").ok().map(PathBuf::from);
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    // niubash#352: every bundled layout puts `winuxcmd.exe` beside a
+    // Windows `niu.exe`, so off Windows no candidate can ever match — yet
+    // the ancestor walk cost every shell start up to 7 names x 7 levels of
+    // stat calls (49 on a Termux prefix), with nothing to find. An explicit
+    // `WINUXCMD_PATH` override is still honored on every target.
+    let exe_dir = if cfg!(windows) {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    } else {
+        None
+    };
 
     find_winuxcmd_with_report_from_sources(
         override_path.as_deref(),
@@ -246,14 +257,20 @@ pub fn prepare_winuxcmd_with_override(override_path: Option<&Path>) -> Result<Pa
         .root
         .clone()
         .unwrap_or_else(|| installation_root(&exe));
+    // niubash#352: this is the costliest startup stage on Windows (it is
+    // all filesystem probes), so NIU_TRACE_STARTUP splits it by step; the
+    // caller's `winuxcmd selected` tick closes the credential-seed step.
+    crate::startup_trace::tick("winuxcmd: located");
     // niubash#1110: capture the PATH this session inherited before the
     // injection below rewrites it — the #1067 credential seed's gate
     // rebuilds the effective (post-injection) PATH from it.
     #[cfg(windows)]
     let inherited_path = std::env::var("PATH").unwrap_or_default();
     auto_activate_bundled_winuxcmd(&exe);
+    crate::startup_trace::tick("winuxcmd: links verified");
     prepend_root_dirs_to_path(&root, &exe)?;
     prepend_session_link_dirs(&exe);
+    crate::startup_trace::tick("winuxcmd: PATH injected");
     #[cfg(windows)]
     seed_niugit_credential_helper(&root, &exe, &inherited_path);
     Ok(exe)
@@ -1215,39 +1232,117 @@ fn has_required_command_links(bin_dir: &Path, engine: &Path) -> bool {
     // materialized copy must still BE the resolved image, though: a
     // package upgrade leaves a stale copy whose own link family would
     // otherwise pass.
+    //
+    // niubash#352: this gate runs on every shell start, and each identity
+    // read is a file open (CreateFileW + GetFileInformationByHandle on
+    // Windows). Every identity is therefore read exactly once — the engine
+    // image is no longer reopened for each comparison, and a file whose
+    // identity reads back needs no separate `is_file` probe — which takes
+    // a standard install from ~37 filesystem round trips to ~12.
     let materialized = bin_dir.join("winuxcmd.exe");
-    let engine = if materialized.is_file() {
-        if !super::shell_links::same_file(&materialized, engine)
-            && !super::shell_links::same_file_bytes(&materialized, engine)
-        {
-            return false;
+    let (engine, engine_id) = match file_identity(&materialized) {
+        Some(materialized_id) => {
+            // Unpackaged layouts keep their links beside the selected
+            // engine, so `materialized` IS `engine`: nothing to compare.
+            if materialized != engine
+                && file_identity(engine) != Some(materialized_id)
+                && !same_file_bytes(&materialized, engine)
+            {
+                return false;
+            }
+            (materialized, materialized_id)
         }
-        materialized
-    } else {
-        engine.to_path_buf()
+        None => match file_identity(engine) {
+            Some(engine_id) => (engine.to_path_buf(), engine_id),
+            // No engine image at all: no link can be current.
+            None => return false,
+        },
     };
     let builtins_ready = ["ls.exe", "cat.exe", "grep.exe", "ln.exe", "env.exe"]
         .iter()
-        .all(|name| {
-            let link = bin_dir.join(name);
-            link.is_file() && super::shell_links::same_file(&engine, &link)
-        });
+        .all(|name| file_identity(&bin_dir.join(name)) == Some(engine_id));
     let entry_env_ready = match bin_dir
         .parent()
         .filter(|usr| usr.file_name().is_some_and(|name| name == "usr"))
         .and_then(|usr| usr.parent())
         .map(|root| root.join("bin"))
-        .filter(|entry_bin| entry_bin.is_dir())
     {
         Some(entry_bin) => {
             let entry_env = entry_bin.join("env.exe");
-            entry_env.is_file()
-                && (super::shell_links::same_file(&engine, &entry_env)
-                    || super::shell_links::same_file_bytes(&engine, &entry_env))
+            match file_identity(&entry_env) {
+                Some(entry_env_id) => {
+                    entry_env_id == engine_id || same_file_bytes(&engine, &entry_env)
+                }
+                // The entry `bin` only owes an env.exe when it exists.
+                None => !entry_bin.is_dir(),
+            }
         }
         None => true,
     };
-    builtins_ready && entry_env_ready && bundled_shim_links_current(bin_dir, &engine)
+    builtins_ready
+        && entry_env_ready
+        && bundled_shim_links_current(
+            bin_dir,
+            &ShimImages::with_engine_id(&engine, engine_id, bin_dir),
+        )
+}
+
+/// The two images a bundled shim name may legitimately carry — the engine
+/// (`winuxcmd.exe`) and the `winuxcmd-shim.exe` forwarder in the links
+/// directory — with their identities read at most once per gate pass
+/// (niubash#352: the gate runs on every shell start, so it must not reopen
+/// the same images for every name it checks).
+struct ShimImages<'a> {
+    engine: &'a Path,
+    engine_id: Option<FileIdentity>,
+    forwarder: PathBuf,
+    /// Read on first use: an install whose shim names are all engine links
+    /// never opens the forwarder at all.
+    forwarder_id: std::cell::OnceCell<Option<FileIdentity>>,
+}
+
+impl<'a> ShimImages<'a> {
+    /// The images for the links in `bin_dir`, reading the engine identity
+    /// now.
+    fn new(engine: &'a Path, bin_dir: &Path) -> Self {
+        Self::from_parts(engine, file_identity(engine), bin_dir)
+    }
+
+    /// Same, for a caller that already holds the engine identity.
+    fn with_engine_id(engine: &'a Path, engine_id: FileIdentity, bin_dir: &Path) -> Self {
+        Self::from_parts(engine, Some(engine_id), bin_dir)
+    }
+
+    fn from_parts(engine: &'a Path, engine_id: Option<FileIdentity>, bin_dir: &Path) -> Self {
+        Self {
+            engine,
+            engine_id,
+            forwarder: bin_dir.join("winuxcmd-shim.exe"),
+            forwarder_id: std::cell::OnceCell::new(),
+        }
+    }
+
+    fn forwarder_id(&self) -> Option<FileIdentity> {
+        *self
+            .forwarder_id
+            .get_or_init(|| file_identity(&self.forwarder))
+    }
+
+    /// Whether `target` already carries the image it should: a real link to
+    /// `winuxcmd.exe` (or to the `winuxcmd-shim.exe` forwarder — the shape
+    /// wpm materializes on state-managed installs), or a byte-identical copy
+    /// of either, which is the documented fallback on file systems without
+    /// links.
+    fn carried_by(&self, target: &Path) -> bool {
+        let Some(target_id) = file_identity(target) else {
+            return false;
+        };
+        if self.engine_id == Some(target_id) || self.forwarder_id() == Some(target_id) {
+            return true;
+        }
+        (self.engine_id.is_some() && same_file_bytes(self.engine, target))
+            || (self.forwarder_id().is_some() && same_file_bytes(&self.forwarder, target))
+    }
 }
 
 /// The bundled-shim half of `has_required_command_links` (niubash#468,
@@ -1262,7 +1357,7 @@ fn has_required_command_links(bin_dir: &Path, engine: &Path) -> bool {
 /// bundled contract only exists for the `<root>\usr\bin` layout — a flat
 /// portable layout or the `bin` PATH-entry directory declares nothing and
 /// is always "current".
-fn bundled_shim_links_current(bin_dir: &Path, engine: &Path) -> bool {
+fn bundled_shim_links_current(bin_dir: &Path, images: &ShimImages<'_>) -> bool {
     let Some(usr) = bin_dir.parent() else {
         return true;
     };
@@ -1272,7 +1367,6 @@ fn bundled_shim_links_current(bin_dir: &Path, engine: &Path) -> bool {
     let Some(root) = usr.parent() else {
         return true;
     };
-    let forwarder = bin_dir.join("winuxcmd-shim.exe");
     for component in crate::setup_wizard::bundled_link_shim_components() {
         let opt = root.join("opt").join(component.opt_dir);
         for shim in component.shims {
@@ -1280,34 +1374,12 @@ fn bundled_shim_links_current(bin_dir: &Path, engine: &Path) -> bool {
             if !opt.join(shim).is_file() {
                 continue;
             }
-            let target = bin_dir.join(shim);
-            if !bundled_shim_is_current(&target, engine, &forwarder) {
+            if !images.carried_by(&bin_dir.join(shim)) {
                 return false;
             }
         }
     }
     true
-}
-
-/// Whether `target` already carries the image it should: a real link to
-/// `winuxcmd.exe` (or to the `winuxcmd-shim.exe` forwarder — the shape wpm
-/// materializes on state-managed installs), or a byte-identical copy of
-/// either, which is the documented fallback on file systems without links.
-fn bundled_shim_is_current(target: &Path, engine: &Path, forwarder: &Path) -> bool {
-    if !target.is_file() {
-        return false;
-    }
-    for image in [engine, forwarder] {
-        if !image.is_file() {
-            continue;
-        }
-        if super::shell_links::same_file(image, target)
-            || super::shell_links::same_file_bytes(image, target)
-        {
-            return true;
-        }
-    }
-    false
 }
 
 /// Create `target` as a hardlink of `source`, copying the bytes where the
@@ -1799,7 +1871,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 pub fn bundled_shim_shape_violations(root: &Path) -> Vec<(PathBuf, String)> {
     let bin = root.join("usr").join("bin");
     let engine = bin.join("winuxcmd.exe");
-    let forwarder = bin.join("winuxcmd-shim.exe");
+    let images = ShimImages::new(&engine, &bin);
     let mut violations = Vec::new();
     for component in crate::setup_wizard::bundled_link_shim_components() {
         let opt = root.join("opt").join(component.opt_dir);
@@ -1810,7 +1882,7 @@ pub fn bundled_shim_shape_violations(root: &Path) -> Vec<(PathBuf, String)> {
                 continue;
             }
             let target = bin.join(shim);
-            if target.is_file() && !bundled_shim_is_current(&target, &engine, &forwarder) {
+            if target.is_file() && !images.carried_by(&target) {
                 violations.push((
                     target.clone(),
                     format!(
