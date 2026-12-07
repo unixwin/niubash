@@ -1009,6 +1009,47 @@ fn initialize_setup_detects_opposite_mode_install_in_both_directions() {
         body.contains("SuppressibleMsgBox(") && body.contains("Result := False"),
         "InitializeSetup must prompt the user and abort when the opposite mode is installed"
     );
+    // Branch-scoped pins (captain round 6): whole-body token presence
+    // cannot tell which branch probes which hive — swapping the two
+    // assignments, or probing the mode's own hive, left every assertion
+    // above green. Pin each `OtherRoot :=` assignment to its branch.
+    let body_lines = &lines[header..end];
+    let if_pos = body_lines
+        .iter()
+        .position(|(_, line)| line.trim() == "if IsAdminInstallMode then")
+        .expect("InitializeSetup must branch with `if IsAdminInstallMode then`");
+    let else_pos = body_lines[if_pos + 1..]
+        .iter()
+        .position(|(_, line)| line.trim() == "else")
+        .map(|offset| if_pos + 1 + offset)
+        .expect("the IsAdminInstallMode branch in InitializeSetup must have an else arm");
+    let other_roots: Vec<(usize, &str)> = body_lines
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, (_, line))| {
+            line.trim()
+                .strip_prefix("OtherRoot :=")
+                .map(|rhs| (idx, rhs.trim().trim_end_matches(';')))
+        })
+        .collect();
+    assert_eq!(
+        other_roots.len(),
+        2,
+        "InitializeSetup must assign OtherRoot exactly once per install mode: {other_roots:?}"
+    );
+    let (admin_idx, admin_rhs) = other_roots[0];
+    assert!(
+        if_pos < admin_idx && admin_idx < else_pos && admin_rhs == "HKEY_CURRENT_USER",
+        "an all-users install must probe the per-user hive: the branch between \
+         `if IsAdminInstallMode` and `else` must set OtherRoot := HKEY_CURRENT_USER, \
+         found `{admin_rhs}`"
+    );
+    let (user_idx, user_rhs) = other_roots[1];
+    assert!(
+        else_pos < user_idx && user_rhs == "HKEY_LOCAL_MACHINE",
+        "a per-user install must probe the all-users hive: the else branch must set \
+         OtherRoot := HKEY_LOCAL_MACHINE, found `{user_rhs}`"
+    );
     let expected_subkey = niubash_runtime::install_scope::inno_uninstall_subkey();
     let subkey_decls = lines_matching(&lines, "NiubashUninstallSubkey =");
     assert_eq!(
