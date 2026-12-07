@@ -17,6 +17,28 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_TOOLCHAIN: stable
+  # niubash#1104/#1106/#1110: the twelve winuxcmd-staging-gated pins, as
+  # one nextest filterset shared by every workspace run that has no
+  # staged WINUXCMD_PATH. Those pins run for real only in the steps that
+  # carry the staged path. Excluding by name stays fail-loud: a renamed
+  # pin stops matching and runs unstaged, where the #1104 floor panics in
+  # CI. niubash#1110 re-scoped one pin
+  # (does_not_seed_when_user_git_is_first_on_path ->
+  # does_not_seed_when_user_git_leads_under_user_path_first) and added
+  # seeds_when_foreign_git_on_inherited_path_but_bundled_first; this list
+  # must move with the tests.
+  STAGED_PINS_FILTERSET: >-
+    not (test(seeds_host_gcm_when_present_and_unconfigured)
+    | test(falls_back_to_bundled_wincred_when_host_gcm_absent)
+    | test(does_not_override_user_unscoped_credential_helper)
+    | test(scoped_host_helper_does_not_suppress_fallback_helper)
+    | test(does_not_seed_when_user_git_leads_under_user_path_first)
+    | test(seeds_when_foreign_git_on_inherited_path_but_bundled_first)
+    | test(appends_to_existing_git_config_count_and_respects_git_askpass)
+    | test(env_exe_executes_bash_c_and_shebang_script_with_args)
+    | test(winuxcmd_ls_preserves_unicode_filenames) | test(native_backslash_drive_paths_work_for_winuxcmd)
+    | test(installed_layout_publishes_the_derived_shell_root_to_children)
+    | test(installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies))
 
 jobs:
   build-and-test:
@@ -115,40 +137,75 @@ jobs:
           }
           echo "exe=$exe" >> $env:GITHUB_OUTPUT
 
-      # niubash#1033: `cargo test` defaults to fail-fast -- the first failing
-      # target aborts the run, so everything queued after it never executes.
-      # build-and-test carries the known issue683 baseline red, which sits
-      # alphabetically before the niubash-runtime package in workspace order,
-      # so the whole runtime lib suite (1102 unit tests, incl. the 14 doctor
-      # classifier tests) never ran in CI -- only the X299 leg covered it.
-      # --no-fail-fast runs every target to completion; the step still fails
-      # if any target fails, so the gate loses nothing and gains full signal.
-      # (The cross-check job's `cargo test --lib` step is unix-only and
-      # informational -- it does not cover windows-latest.)
-      - name: cargo test (workspace)
-        # The eleven winuxcmd-staging-gated pins (niubash#1104/#1106) are named
-        # in --skip here and run for real in the dedicated step below,
-        # the only step that carries WINUXCMD_PATH. Skipping by name is
-        # fail-loud: if a pin is renamed, its skip stops matching and the
-        # pin runs here unstaged, where the #1104 floor panics in CI.
-        # niubash#1110 re-scopes one pin
-        # (does_not_seed_when_user_git_is_first_on_path ->
-        # does_not_seed_when_user_git_leads_under_user_path_first) and
-        # adds seeds_when_foreign_git_on_inherited_path_but_bundled_first;
-        # the worklist must move with the tests or CI panics here.
-        run: >-
-          cargo test --workspace --locked --no-fail-fast --
-          --skip seeds_host_gcm_when_present_and_unconfigured
-          --skip falls_back_to_bundled_wincred_when_host_gcm_absent
-          --skip does_not_override_user_unscoped_credential_helper
-          --skip scoped_host_helper_does_not_suppress_fallback_helper
-          --skip does_not_seed_when_user_git_leads_under_user_path_first
-          --skip seeds_when_foreign_git_on_inherited_path_but_bundled_first
-          --skip appends_to_existing_git_config_count_and_respects_git_askpass
-          --skip env_exe_executes_bash_c_and_shebang_script_with_args
-          --skip winuxcmd_ls_preserves_unicode_filenames
-          --skip installed_layout_publishes_the_derived_shell_root_to_children
-          --skip installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+
+      # niubash#955: the workspace gate runs through nextest's `ci` profile
+      # (.config/nextest.toml): a hung test is killed at 90s and fails BY
+      # NAME, instead of stalling the job until its 60-minute timeout -- a
+      # hang turned a red build into a stuck one -- and test binaries run
+      # in parallel. The nightly sweep has run this exact command over the
+      # whole workspace since niubash#1064.
+      # niubash#1033: --no-fail-fast still runs every test to completion (a
+      # fail-fast run hid the whole runtime lib suite behind one early red
+      # target); the step fails when any test fails, so the gate loses
+      # nothing and keeps full signal.
+      # The twelve winuxcmd-staging-gated pins (niubash#1104/#1106) are
+      # excluded by the shared STAGED_PINS_FILTERSET and run for real in the
+      # dedicated step below, the only step that carries WINUXCMD_PATH.
+      - name: cargo nextest run (workspace, bounded 90s per test)
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci -E "${{ env.STAGED_PINS_FILTERSET }}"
+
+      # nextest does not execute doctests; they stay in the gate here.
+      - name: cargo test --doc (workspace)
+        if: ${{ !cancelled() }}
+        run: cargo test --workspace --doc --locked
+
+      # niubash#775: tests/readline_abi_exports.rs is the MSVC half of the
+      # "274-symbol export" gate. It needs dumpbin, and when dumpbin is
+      # absent it returns early after an eprintln -- which libtest swallows
+      # on a green run, so this job could pass without inspecting a single
+      # export. The test itself is deliberately not changed here (its skip
+      # stays a skip and its assertions stay as written); this step only
+      # stages dumpbin from the runner's Visual Studio install and makes a
+      # remaining skip impossible to miss: a ::warning:: annotation naming
+      # the missing tool, instead of silent absence.
+      - name: Readline ABI export audit (MSVC, skip made loud)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Locate the runner image's Visual Studio dumpbin without assuming a
+          # VS edition/version path. find, not ls: the "Program Files" roots
+          # contain spaces and shellcheck (via actionlint) rejects ls-globbing.
+          dumpbin=""
+          for root in "/c/Program Files/Microsoft Visual Studio" \
+                      "/c/Program Files (x86)/Microsoft Visual Studio"; do
+            if [ -d "$root" ]; then
+              found=$(find "$root" -maxdepth 12 \
+                -path '*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe' \
+                2>/dev/null | sort -V | tail -n 1 || true)
+              if [ -n "$found" ]; then
+                dumpbin=$found
+              fi
+            fi
+          done
+          if [ -n "$dumpbin" ]; then
+            echo "dumpbin: $dumpbin"
+            PATH="$(dirname "$dumpbin"):$PATH"
+            export PATH
+          else
+            echo "::warning title=readline ABI export audit skipped::dumpbin was not found under the Visual Studio install on this runner; tests/readline_abi_exports.rs will skip and the 274-symbol export claim is UNVERIFIED for the MSVC binary."
+          fi
+          log="$RUNNER_TEMP/readline-abi-msvc.log"
+          cargo test --locked --test readline_abi_exports -- --nocapture 2>&1 | tee "$log"
+          if grep -q 'skipping readline ABI export check' "$log"; then
+            echo "WARNING: the readline ABI export audit DID NOT RUN: missing tool: dumpbin (Visual Studio C++ toolchain), not on PATH. The 274-symbol export claim is UNVERIFIED for the MSVC binary in this job." >&2
+            echo "::warning title=readline ABI export audit skipped::tests/readline_abi_exports.rs skipped because dumpbin is not on PATH; the 274-symbol export claim is UNVERIFIED for the MSVC binary."
+          else
+            echo "MSVC export audit ran (dumpbin on PATH); the two readline_abi tests above are the gate."
+          fi
 
       # niubash#1104: the staging-gated pins' CI home, and the acceptance
       # evidence that they executed. An early-returned pin also reports
@@ -171,6 +228,35 @@ jobs:
           # 7 in issue1067 (niubash#1110 split one pin into two) + 1 in
           # issue1002 + 3 in host_contract (niubash#1106).
           test "$staged" -eq 11
+
+      # niubash#955: the suites that need real winuxcmd command links on
+      # PATH are `#[ignore]`d on plain hosts, so until now they ran only by
+      # hand. Run them against the staged pinned release, with its link
+      # directory first on PATH exactly as their headers prescribe:
+      # tests/compat.rs (18 GNU-output fixtures), the WinuxCmd#1139 xargs
+      # option-boundary pins (fixed upstream), and the native-backslash
+      # host_contract pin. Only that one host_contract test is named: the
+      # file's other ignored test is a known rubash gap. All three run even
+      # when one fails (the --no-fail-fast rule); the step fails at the end.
+      # Known red, skipped by name until the engine fix lands (then drop the
+      # skip): compat `string_param` -- rubash's inline `tr` pipeline stage
+      # keeps the CTLESC quote marker in double-quoted sets
+      # (unixwin/rubash#4366; `tr " " "-"` emits 0x11, `tr "a-z" "A-Z"`
+      # gives AZZ), a regression this suite caught on its first run.
+      - name: Run winuxcmd-linked suites (niubash#955)
+        if: ${{ !cancelled() && steps.winuxcmd-stage.outcome == 'success' }}
+        shell: bash
+        env:
+          WINUXCMD_PATH: ${{ steps.winuxcmd-stage.outputs.exe }}
+        run: |
+          set -uo pipefail
+          links="$(dirname "$(cygpath -u "$WINUXCMD_PATH")")"
+          export PATH="$links:$PATH"
+          status=0
+          cargo test --locked --test compat -- --ignored || status=1
+          cargo test --locked --test issue156_xargs_option_boundary -- --ignored || status=1
+          cargo test --locked --test host_contract -- --ignored --exact native_backslash_drive_paths_work_for_winuxcmd || status=1
+          exit "$status"
 
       # Skill bundle golden check (niubash#188): the generated regions in
       # skills/niubash/ must match the corpus transcripts + applet inventory,
@@ -219,6 +305,17 @@ jobs:
 
       - name: cargo check (unix acceptance line)
         run: cargo check --workspace --locked
+
+      # niubash#955: every test target must also COMPILE on unix, as a hard
+      # gate. The test runs below stay informational until the wave-2 unix
+      # runtime lands -- and that is exactly how a compile failure hid
+      # there: under the toolchain action's RUSTFLAGS=-D warnings, Windows-
+      # only helpers left dead in the lib's non-Windows test build failed
+      # `cargo test --lib` on every run, so not one unix unit test executed
+      # while this job stayed green. Running may stay informational;
+      # building may not.
+      - name: cargo test --no-run (every unix test target compiles)
+        run: cargo test --workspace --locked --no-run
 
       # niubash#827: the interactive PTY gate RUNS here, as a hard
       # step — until this existed, the unix legs only ever proved the
@@ -543,6 +640,169 @@ jobs:
             exit 1
           fi
 
+  # niubash#775 / ruline#7: the readline ABI acceptance lane. Until this job
+  # existed the probe matrix in scripts/readline-plugin-probes/ had no CI
+  # reference at all, and it had only ever run against a debug build (its
+  # default was target/debug/niu). The issue's acceptance criteria name a
+  # *release* niu and a symbol-export audit that fails on accidental removal,
+  # so this job builds --release and runs the matrix against that exact
+  # artifact, plus scripts/check-readline-abi-exports.sh on it (the
+  # "274-symbol export" claim). Cargo.toml sets strip = "symbols" for
+  # release: that strips .symtab, not .dynsym, so the build.rs -rdynamic
+  # exports must survive -- this job is where that is proven.
+  #
+  # Blocking vs non-blocking, on purpose:
+  #   * Blocking: the deterministic, non-PTY probes -- readline-abi-exports
+  #     (a removed export), loadable-builtin-build, enable -f (a broken
+  #     dlopen/LoadLibrary route), fzf-bindx-register (bind -X round-trip),
+  #     bash-completion (byte-diff against a real GNU bash), inputrc-startup.
+  #     Each is observed by a one-shot `niu -c` and must stay green.
+  #   * Non-blocking (continue-on-error): every probe that drives a real pty
+  #     through pty_probes.py -- loadable-builtin-niu, fzf-bindx-roundtrip,
+  #     inputrc-reread, and loadable-builtin-gnu-bash (python3 is present on
+  #     the runner, so it takes its PTY branch). They have only ever been
+  #     baselined on Termux (README "Observed baseline"), so a hosted-runner
+  #     pty/timing failure is reported but does not gate yet. Promote one by
+  #     deleting its --probe from the informational step only after it has
+  #     been green twice in this lane; never drop a probe to make the lane
+  #     green.
+  readline-abi:
+    name: readline-abi (release, ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Checkout rubash path dependency
+        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1.11
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      # Same as every other job: no `cargo update -p rubash` under the
+      # [patch] override, the sibling clone is already latest master.
+
+      # The probe matrix probes the *shipped* profile, so build exactly what
+      # a release build produces (thin LTO, codegen-units = 1,
+      # strip = "symbols") -- a debug binary cannot answer the export or
+      # dlopen questions the issue asks.
+      - name: cargo build (release, bin niu)
+        run: cargo build --locked --release --bin niu
+
+      # Sibling step to the probe matrix: the same audit the probe emits as a
+      # matrix row, run as its own hard gate so the 274-symbol claim is a
+      # named step in the PR even if the matrix formatting changes. On ELF
+      # this reads the *dynamic* symbol table (nm -D, readelf fallback) of
+      # the release artifact. A SKIP here would mean the audit inspected
+      # nothing, so it fails instead of passing quietly (same rule the
+      # windows-gnu-link job applies to its PE audit).
+      - name: Audit release dynamic symbol table (274 readline ABI exports)
+        run: |
+          set -euo pipefail
+          bin=target/release/niu
+          test -x "$bin" || { echo "error: $bin not built" >&2; exit 1; }
+          log="$RUNNER_TEMP/readline-abi-release-audit.log"
+          if ! sh scripts/check-readline-abi-exports.sh "$bin" >"$log" 2>&1; then
+            cat "$log"
+            echo "error: the readline ABI export audit rejected the release binary" >&2
+            exit 1
+          fi
+          cat "$log"
+          if grep -q 'SKIP' "$log"; then
+            echo "error: the audit SKIPPED instead of reading the symbol table of $bin:" >&2
+            grep 'SKIP' "$log" >&2
+            exit 1
+          fi
+          # The audit prints `ok: <N> readline ABI symbols ...`. N must equal
+          # the inventory size, so a truncated symbol list cannot pass as
+          # "everything exported": the count is derived from the checked-in
+          # file, not hard-coded, so growing the ABI does not need this edit.
+          expected=$(awk '!/^[[:space:]]*(#|$)/ { n++ } END { print n + 0 }' \
+            scripts/readline-abi-exports.txt)
+          if [ "$expected" -lt 250 ]; then
+            echo "error: scripts/readline-abi-exports.txt lists only $expected symbols" >&2
+            exit 1
+          fi
+          grep -q "^ok: $expected readline ABI symbols" "$log" || {
+            echo "error: the audit did not report all $expected ABI symbols of $bin:" >&2
+            exit 1
+          }
+
+      # Non-PTY probes: the gate. The runner exits 1 on any FAIL and exits 0
+      # on PASS/SKIP, so the step also asserts no row SKIPPED -- every
+      # prerequisite (cc, bash, nm, python3) is present on ubuntu-latest, so a
+      # SKIP here is a broken lane input, not an exemption.
+      - name: Probe matrix (non-PTY, blocking)
+        shell: bash
+        # Deterministic work dir so the failure artifacts (logs, transcripts,
+        # the built .so) land somewhere the upload step can name. The runner
+        # otherwise uses mktemp under $TMPDIR, which is not $RUNNER_TEMP on
+        # this image.
+        env:
+          NIU_PROBE_OUT: ${{ runner.temp }}/niu-readline-probes/blocking
+        run: |
+          set -euo pipefail
+          bin=target/release/niu
+          log="$RUNNER_TEMP/readline-probes-blocking.log"
+          rc=0
+          sh scripts/readline-plugin-probes/run.sh --release --niu "$bin" \
+            --probe niu-build \
+            --probe readline-abi-exports \
+            --probe loadable-builtin-build \
+            --probe enable-f \
+            --probe fzf-bindx-register \
+            --probe bash-completion \
+            --probe inputrc-startup 2>&1 | tee "$log" || rc=$?
+          if grep -q '^SKIP' "$log"; then
+            echo "error: a blocking probe SKIPPED; its prerequisite must be provisioned in this job:" >&2
+            grep '^SKIP' "$log" >&2
+            exit 1
+          fi
+          if ! grep -q '^PASS readline-abi-exports ' "$log"; then
+            echo "error: the matrix never PASSed readline-abi-exports on the release binary" >&2
+            exit 1
+          fi
+          # The runner's own verdict last: a FAIL row from any probe above
+          # still fails this step with the runner's exit code.
+          if [ "$rc" -ne 0 ]; then
+            echo "error: the probe runner exited $rc (see $log)" >&2
+            exit "$rc"
+          fi
+
+      # PTY probes: informational until each is green twice on a hosted
+      # runner (see the job comment). continue-on-error keeps the log and the
+      # matrix visible without gating the PR.
+      - name: Probe matrix (PTY, informational)
+        continue-on-error: true
+        shell: bash
+        env:
+          NIU_PROBE_OUT: ${{ runner.temp }}/niu-readline-probes/pty
+        run: |
+          sh scripts/readline-plugin-probes/run.sh --release --niu target/release/niu \
+            --probe loadable-builtin-gnu-bash \
+            --probe loadable-builtin-niu \
+            --probe fzf-bindx-roundtrip \
+            --probe inputrc-reread
+
+      # Always upload the evidence this lane produced, whether a step passed
+      # or failed: both matrix work dirs above are deterministic so they exist
+      # on failure (the runner keeps them then), plus the blocking log and the
+      # audit log. `if-no-files-found: ignore` keeps a green PTY step from
+      # failing this upload step, since a passing runner deletes its work dir.
+      - name: Upload probe artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: readline-plugin-probes
+          path: |
+            ${{ runner.temp }}/niu-readline-probes
+            ${{ runner.temp }}/readline-probes-*.log
+            ${{ runner.temp }}/readline-abi-release-audit.log
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Per-asset timing budget trend (owner directive 2026-10-04): nightly run
   # of the same gate the release enforces (scripts/perf/asset-timing.py over
   # every theme/plugin asset of the pinned trusted sources). Records the
@@ -618,8 +878,11 @@ jobs:
           retention-days: 90
 
   # niubash#955: nightly / manual integration sweep with per-test hard-kill
-  # (.config/nextest.toml: 90s) on Windows and full unix-only integration
-  # target census on Ubuntu (see docs/test-tiers.md).
+  # (.config/nextest.toml: 90s). build-and-test runs the same bounded
+  # workspace command on every PR; this leg is the daily run against the
+  # latest rubash master when no PR moves, so upstream engine drift shows
+  # up within a day. The unix census below covers the other runners (see
+  # docs/test-tiers.md).
   integration-sweep-windows:
     name: integration sweep (nightly, windows)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -644,8 +907,8 @@ jobs:
       # niubash#1104: same winuxcmd staging as build-and-test (see that
       # job for the route rationale and for why the path is scoped to
       # the pin step instead of exported job-wide). The nextest run
-      # below excludes the eight gated pins by filterset; they run in
-      # the dedicated step with WINUXCMD_PATH scoped to it.
+      # below excludes the twelve gated pins by STAGED_PINS_FILTERSET;
+      # they run in the dedicated step with WINUXCMD_PATH scoped to it.
       - name: Stage winuxcmd.exe (pinned WinuxCmd v1.2.2 release)
         id: winuxcmd-stage
         run: |
@@ -687,26 +950,55 @@ jobs:
           cargo test --locked --test issue1067_niugit_credential_helper --test issue1002_usr_bin_env
           cargo test --locked --test host_contract -- --exact winuxcmd_ls_preserves_unicode_filenames installed_layout_publishes_the_derived_shell_root_to_children installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies
 
-      - name: cargo nextest run (workspace, bounded 90s per-test)
-        run: >-
-          cargo nextest run --workspace --locked --no-fail-fast --profile ci
-          -E 'not test(seeds_host_gcm_when_present_and_unconfigured)
-          and not test(falls_back_to_bundled_wincred_when_host_gcm_absent)
-          and not test(does_not_override_user_unscoped_credential_helper)
-          and not test(scoped_host_helper_does_not_suppress_fallback_helper)
-          and not test(does_not_seed_when_user_git_leads_under_user_path_first)
-          and not test(seeds_when_foreign_git_on_inherited_path_but_bundled_first)
-          and not test(appends_to_existing_git_config_count_and_respects_git_askpass)
-          and not test(env_exe_executes_bash_c_and_shebang_script_with_args)
-          and not test(winuxcmd_ls_preserves_unicode_filenames)
-          and not test(installed_layout_publishes_the_derived_shell_root_to_children)
-          and not test(installed_winuxcmd_links_back_logical_bin_namespaces_without_root_copies)'
+      # niubash#955: the winuxcmd-linked suites, same as build-and-test
+      # (including its rubash#4366 `string_param` skip).
+      - name: Run winuxcmd-linked suites (niubash#955)
+        if: ${{ !cancelled() && steps.winuxcmd-stage.outcome == 'success' }}
+        shell: bash
+        env:
+          WINUXCMD_PATH: ${{ steps.winuxcmd-stage.outputs.exe }}
+        run: |
+          set -uo pipefail
+          links="$(dirname "$(cygpath -u "$WINUXCMD_PATH")")"
+          export PATH="$links:$PATH"
+          status=0
+          cargo test --locked --test compat -- --ignored || status=1
+          cargo test --locked --test issue156_xargs_option_boundary -- --ignored || status=1
+          cargo test --locked --test host_contract -- --ignored --exact native_backslash_drive_paths_work_for_winuxcmd || status=1
+          exit "$status"
 
+      - name: cargo nextest run (workspace, bounded 90s per test)
+        if: ${{ !cancelled() }}
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci -E "${{ env.STAGED_PINS_FILTERSET }}"
+
+      # The JUnit census (.config/nextest.toml [profile.ci.junit]): per-test
+      # outcomes and durations for the nightly trend, without log scraping.
+      - name: Upload nextest JUnit census
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nextest-junit-windows
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+  # niubash#955: the unix census. Every workspace test target runs here
+  # nightly -- the lib suites, niubash-runtime's integration tests, the
+  # cross-platform host targets that no unix leg ran before, and the
+  # `#![cfg(unix)]` targets -- through the same bounded nextest profile as
+  # Windows, on both unix runners. NIU_INTERACTIVE_TESTS=1 makes a missing
+  # pty a hard failure instead of the driver's desktop skip, so the PTY
+  # targets execute too. Informational (continue-on-error) until the
+  # wave-2 unix runtime lands; the JUnit artifact is the census record.
   integration-sweep-unix:
-    name: integration sweep (nightly, unix)
+    name: integration sweep (nightly, ${{ matrix.os }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4.2.2
 
@@ -718,23 +1010,22 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
-      - name: cargo build (workspace)
-        run: cargo build --locked
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
 
-      - name: Run niubash-runtime integration tests (informational)
-        continue-on-error: true
-        run: cargo test -p niubash-runtime --tests --locked --no-fail-fast
-
-      - name: Run unix-only integration targets (informational)
+      - name: cargo nextest run (workspace census, bounded 90s per test, informational)
         continue-on-error: true
         env:
           NIU_INTERACTIVE_TESTS: "1"
-        run: >-
-          cargo test --locked --no-fail-fast
-          --test issue351_tput_oneshot_regressions
-          --test issue3605_exec_a_argv0
-          --test issue727_ffi_removed
-          --test issue769_suspend_cycle
-          --test issue974_unix_hangup
-          --test issue985_noediting_hangup
-          --test issue988_editor_hangup
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
+
+      - name: Upload nextest JUnit census
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nextest-junit-${{ matrix.os }}
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: warn
+          retention-days: 30

@@ -18,10 +18,13 @@ or the loadable-builtin path.
 # Existing target/debug/niu, no rebuild:
 sh scripts/readline-plugin-probes/run.sh
 
+# Existing target/release/niu (the profile CI gates on):
+sh scripts/readline-plugin-probes/run.sh --release
+
 # Build niu first, keep logs/transcripts/.so for inspection:
 sh scripts/readline-plugin-probes/run.sh --build --keep
 
-# One probe:
+# One probe (repeat --probe to select several):
 sh scripts/readline-plugin-probes/run.sh --probe enable-f --keep
 
 # List probe names:
@@ -171,26 +174,52 @@ scripts/readline-plugin-probes/
 ```
 
 `run.sh` writes logs, transcripts, the built `.so`, and `results.tsv` under
-`$TMPDIR/niu-readline-probes.XXXXXX` (kept on failure/`--keep`).
+`$TMPDIR/niu-readline-probes.XXXXXX` (kept on failure/`--keep`).  Set
+`NIU_PROBE_OUT` to a fixed directory instead — the CI job does, so it can
+upload the failure artifacts.
 
 ## CI notes
 
-The runner has no network dependency and no hidden state.  A CI job can:
+The runner has no network dependency and no hidden state.  The `readline-abi`
+job in `.github/workflows/ci.yml` runs it on a release build
+(`ubuntu-latest`):
 
 ```sh
-cargo build --locked --bin niu
-sh scripts/readline-plugin-probes/run.sh --probe readline-abi-exports
-sh scripts/readline-plugin-probes/run.sh --probe loadable-builtin-build
-sh scripts/readline-plugin-probes/run.sh --probe bash-completion
-sh scripts/readline-plugin-probes/run.sh --probe inputrc-startup
+cargo build --locked --release --bin niu
+# non-PTY gate (one invocation, repeatable --probe):
+sh scripts/readline-plugin-probes/run.sh --release --niu target/release/niu \
+  --probe niu-build --probe readline-abi-exports \
+  --probe loadable-builtin-build --probe enable-f \
+  --probe fzf-bindx-register --probe bash-completion \
+  --probe inputrc-startup
 ```
 
-Keep the PTY probes on a self-hosted/known-PTY lane.  On hosts without a
-usable pty or `python3`, they `SKIP` with that reason; on a host that claims
+The job splits the matrix deliberately: the deterministic, non-PTY probes
+(`niu-build`, `readline-abi-exports`, `loadable-builtin-build`, `enable-f`,
+`fzf-bindx-register`, `bash-completion`, `inputrc-startup`) are **blocking**,
+and every pty-driven probe (`loadable-builtin-gnu-bash`,
+`loadable-builtin-niu`, `fzf-bindx-roundtrip`, `inputrc-reread`) is
+`continue-on-error` until it has been green twice on a hosted runner — they
+have only ever been baselined on Termux.  A probe never leaves the matrix to
+make the lane green; a PTY probe is promoted by removing its `--probe` from
+the informational step.
+
+Both CI steps set `NIU_PROBE_OUT`, so the work dir (logs, transcripts, the
+built `.so`, `results.tsv`) has a fixed path the upload step can name; it is
+kept on failure and removed on success, exactly as with the default
+`$TMPDIR/niu-readline-probes.XXXXXX` work dir.
+
+On a host without a usable pty or `python3` the PTY probes `SKIP` with that
+reason, which is why they start out non-blocking; on a host that claims
 `NIU_INTERACTIVE_TESTS=1`-style support, a missing pty should be treated as a
 lane failure outside this script.  The loadable-builtin probe expects a
 dynamically linkable niu (not `crt-static`/musl-static), matching
 `build.rs`'s export gate.
+
+A remaining `SKIP` in the readline ABI audit is never silent: the audit script
+prints a `WARNING:` block naming the missing tool when `dumpbin` is absent, and
+the Windows job reprints it as a `::warning::` annotation so the 274-symbol
+claim cannot pass as verified when nothing was inspected.
 
 ## Manual-run list
 

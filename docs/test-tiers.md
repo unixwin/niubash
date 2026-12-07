@@ -9,7 +9,9 @@ The ~10k-test integration corpus (`crates/rubash/tests/`, 1,176 files / 10,352 `
 - **Upstream `rubash` coverage (`rubash#3600`):** `rubash/.github/workflows/ci.yml` now runs `pin-stem-census` (`scripts/ci-run-pin-stems.sh` + `scripts/ci-pin-exclusions.txt`) on `ubuntu-latest` with `nextest` `terminate-after = 3` (90s hard kill).
 - **`coproc_redirect_order_matters_both_ways`:** Lives in `rubash/tests/issue1644_1655_coproc_dup_stderr_regressions.rs` (not in `niubash`). It still hangs on Windows when invoked directly against `rubash` and is tracked upstream.
 
-Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 163 integration test files across `tests/` (153) and `crates/niubash-runtime/tests/` (10), organized into three explicit tiers below.
+Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 163 integration test files (153 top-level `tests/*.rs` + 10 in `crates/niubash-runtime/tests/`) plus the two crates' unit tests, organized into the three tiers below.
+
+Every workspace run of the test suite goes through the nextest `ci` profile (`.config/nextest.toml`): a test that runs past 30s is reported as slow and is killed at 90s, so a hang fails **by name** instead of stalling the job until its timeout. The profile also writes `target/nextest/ci/junit.xml`, which the nightly sweeps upload as their census record.
 
 ---
 
@@ -17,11 +19,23 @@ Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 163 integrat
 
 | Job | Platform | Timeout | What runs | Notes |
 | --- | --- | --- | --- | --- |
-| `build-and-test` | `windows-latest` | 60m | `cargo fmt --check --all`, `cargo clippy -p niubash-runtime --all-targets --locked -- -D warnings`, `cargo build --locked`, `cargo test --workspace --locked --no-fail-fast`, `scripts/harvest` unit tests, `scripts/test-skill-bundle.py` | Runs all non-ignored, non-unix-only unit and integration tests. Hosted-CI ConPTY interactive tests skip via `require_pty_or_skip()` unless `NIU_INTERACTIVE_TESTS=1`. |
-| `cross-check` | `ubuntu-latest`, `macos-latest` | 45m | `cargo check --workspace --locked`, `cargo test --test issue827_pty_gate --locked`, `cargo test --test issue731_k3_pty --locked` (with `NIU_INTERACTIVE_TESTS=1`) | Also runs `cargo test --workspace --lib --locked` and `cargo test -p niubash-runtime --tests --locked --no-fail-fast` with `continue-on-error: true` (informational until wave-2 Unix runtime lands). |
+| `build-and-test` | `windows-latest` | 60m | `cargo fmt --check --all`, `cargo clippy -p niubash-runtime --all-targets --locked -- -D warnings`, `cargo build --locked`, `cargo nextest run --workspace --locked --no-fail-fast --profile ci` (minus the staging-gated pins), `cargo test --workspace --doc --locked`, the winuxcmd-staged pins, the winuxcmd-linked suites, `scripts/harvest` unit tests, `scripts/test-skill-bundle.py` | Runs every non-ignored unit and integration test. Hosted-CI ConPTY interactive tests skip via `require_pty_or_skip()` unless `NIU_INTERACTIVE_TESTS=1`. |
+| `cross-check` | `ubuntu-latest`, `macos-latest` | 45m | `cargo check --workspace --locked`, `cargo test --workspace --locked --no-run`, `cargo test --test issue827_pty_gate --locked`, `cargo test --test issue731_k3_pty --locked` (with `NIU_INTERACTIVE_TESTS=1`) | `--no-run` makes "every test target compiles on unix" a hard gate. Also runs `cargo test --workspace --lib --locked` and `cargo test -p niubash-runtime --tests --locked --no-fail-fast` with `continue-on-error: true` (informational until wave-2 Unix runtime lands). |
 | `cross-target-check` | `ubuntu-latest` | 30m | `cargo check --workspace --locked --target <triple>` | Covers `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-ohos`, `aarch64-linux-android`, `armv7-linux-androideabi`. |
 | `cross-target-smoke` | `ubuntu-22.04` | 30m | Release build + 4 static-binary smoke checks | `x86_64-unknown-linux-musl`. |
 | `windows-gnu-link` | `ubuntu-latest` | 60m | `cargo build --locked --target x86_64-pc-windows-gnu --bin niu` + PE export table audit | Verifies MinGW PE export count `< 65535` and readline ABI symbols. |
+
+### Staging-gated pins and winuxcmd-linked suites
+
+`build-and-test` stages the pinned WinuxCmd release (version + SHA-256 in the workflow) and runs two groups against it, each in a step that carries `WINUXCMD_PATH`:
+
+- **Staged pins (niubash#1104/#1106/#1110):** the eleven pins named in the workflow's `STAGED_PINS_FILTERSET`. The workspace nextest run excludes them by that filterset, and the staged step proves they executed by counting their `winuxcmd staging:` lines (it fails unless all eleven appear).
+- **Linked suites (niubash#955):** `tests/compat.rs` (`--ignored`, 18 GNU-output fixtures), `tests/issue156_xargs_option_boundary.rs` (`--ignored`, the WinuxCmd#1139 xargs option-boundary pins), and `host_contract::native_backslash_drive_paths_work_for_winuxcmd` (`--ignored --exact`). These are `#[ignore]`d on plain hosts because they need real command links on `PATH`; the step prepends the staged link directory, as their headers prescribe.
+- **Known red in the linked suites:** `compat::string_param` is skipped by name until [unixwin/rubash#4366](https://github.com/unixwin/rubash/issues/4366) lands. The fixture caught that regression on its first run: rubash's inline `tr` pipeline stage keeps the CTLESC quote marker in double-quoted sets, so `tr " " "-"` emits 0x11 and `tr "a-z" "A-Z"` gives `AZZ`. It shipped in v1.5.3. Drop the skip with the engine fix.
+
+### Why `--no-run` is a hard gate on unix
+
+Until niubash#955's follow-up, the unix legs ran `cargo test --lib` and `cargo test -p niubash-runtime --tests` as informational steps only. Under the toolchain action's `RUSTFLAGS=-D warnings`, two Windows-only helpers left dead in the lib's non-Windows test build (`setup_wizard.rs`) made both steps fail to **compile** on every run, so not one unix unit test executed while the job stayed green. Execution may stay informational; compilation may not.
 
 ---
 
@@ -31,28 +45,26 @@ Triggered on `schedule` (`cron: "23 3 * * *"`) or `workflow_dispatch`:
 
 | Job | Platform | Timeout | What runs | Notes |
 | --- | --- | --- | --- | --- |
-| `integration-sweep-windows` | `windows-latest` | 60m | `cargo nextest run --workspace --locked --no-fail-fast --profile ci` | Uses `.config/nextest.toml` (`slow-timeout = 30s`, `terminate-after = 3`) so any hung test is killed at 90s and reported by name instead of stalling the runner. |
-| `integration-sweep-unix` | `ubuntu-latest` | 45m | `cargo test -p niubash-runtime --tests --locked --no-fail-fast` + `#![cfg(unix)]` integration targets (`issue351_tput_oneshot_regressions`, `issue3605_exec_a_argv0`, `issue727_ffi_removed`, `issue769_suspend_cycle`, `issue974_unix_hangup`, `issue985_noediting_hangup`, `issue988_editor_hangup`) with `NIU_INTERACTIVE_TESTS=1` | `continue-on-error: true` while wave-2 Unix runtime work is in progress; provides a complete nightly census of Unix-only targets that `cross-check` does not run. |
+| `integration-sweep-windows` | `windows-latest` | 60m | The same workspace nextest run as `build-and-test`, plus the staged pins and the winuxcmd-linked suites | The daily run against the latest `rubash` master when no PR moves, so upstream engine drift shows up within a day. Uploads `nextest-junit-windows`. |
+| `integration-sweep-unix` | `ubuntu-latest`, `macos-latest` | 60m | `cargo nextest run --workspace --locked --no-fail-fast --profile ci` with `NIU_INTERACTIVE_TESTS=1` | The unix census: every workspace target — both lib suites, `niubash-runtime`'s integration tests, the cross-platform host targets that no unix leg ran before, the `#![cfg(unix)]` targets, and the PTY targets. `continue-on-error: true` while wave-2 Unix runtime work is in progress. Uploads `nextest-junit-<os>`. |
 | `perfbudget-trend` | `windows-2025` | 75m | `scripts/perf/asset-timing.py` over pinned `oh-my-bash` and `bash-it` | Scheduled nightly trend gate. |
 
 ---
 
 ## Tier 3 — Local-Only / Environment-Gated Tests
 
-These tests compile in CI (`cargo test --no-run`) but do not execute in hosted PR CI by design:
+These tests compile in CI but do not execute in hosted CI by design:
 
 1. **Windows ConPTY Interactive Suites (`NIU_INTERACTIVE_TESTS=1`)**
    - Targets: `tests/interactive.rs`, `tests/repl_pty_suite.rs`, `tests/issue373.rs`, `tests/issue535_stty_conpty.rs`, `tests/issue631_completion_interaction.rs`, `tests/issue731_k3_pty.rs`, `tests/issue742_completion_zsh.rs`, `tests/issue821_menu_enter_accepts.rs`, `tests/issue827_pty_gate.rs`.
-   - Reason: Hosted GitHub Windows runners expose a ConPTY session model whose timing and console behavior are not representative of desktop terminals (`tests/interactive/driver.rs` `require_pty_or_skip()`).
+   - Reason: Hosted GitHub Windows runners expose a ConPTY session model whose timing and console behavior are not representative of desktop terminals (`tests/interactive/driver.rs` `require_pty_or_skip()`). The cross-platform targets in this list (all but the `#![cfg(windows)]` `interactive.rs` and `issue535_stty_conpty.rs`) do run on unix ptys: `issue827_pty_gate` and `issue731_k3_pty` as hard `cross-check` gates, and every one of them in the nightly unix census.
    - Local run: `NIU_INTERACTIVE_TESTS=1 cargo test --test interactive --locked -- --nocapture`
 
-2. **`winuxcmd` Command-Link Suites (`#[ignore]`)**
-   - Targets: `tests/compat.rs`, `tests/host_contract.rs` (`requires real winuxcmd.exe command links`), `tests/issue156_xargs_option_boundary.rs`.
-   - Reason: Require an installed `winuxcmd` command-link directory on `PATH`.
-   - Local run: `cargo test --test compat --locked -- --ignored`
-
-3. **Known-Red Pins & Forensic Probes (`#[ignore]`)**
+2. **Known-Red Pins & Forensic Probes (`#[ignore]`)**
    - `tests/host_contract.rs` (`export a` / `export A` Windows env-block case collision — known `rubash` gap)
    - `tests/issue149_export_boundary.rs` (`HOME` seeding — `niubash#149`)
    - `tests/interactive.rs::ctrl_z_at_prompt_is_ignored_but_shell_survives` (`rubash#287` residual)
    - `tests/keyevent_record_probe.rs` (3 forensic probes for `#341`; spawns `rustc` + ConPTY)
+
+3. **Winuxcmd-linked suites, locally (`#[ignore]`)**
+   - CI runs them in the staged step (Tier 1). Locally they need an installed WinuxCmd command-link directory on `PATH`: `cargo test --test compat --locked -- --ignored`.

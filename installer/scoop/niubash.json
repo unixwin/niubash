@@ -16,7 +16,8 @@
         }
     },
     "bin": "niu.exe",
-    "notes": "Run 'niu setup' once to create the interactive rc (~/.niubashrc). Project docs: https://github.com/unixwin/niubash",
+    "pre_uninstall": "if ($cmd -eq 'uninstall') { & \"$dir\\niu.exe\" associate --remove --quiet }",
+    "notes": "Run 'niu setup' once to create the interactive rc (~/.niubashrc). Optional: run 'niu associate' to add Niubash to the Windows 'Open with' list for .sh and .bash files. Project docs: https://github.com/unixwin/niubash",
     "checkver": {
         "github": "https://github.com/unixwin/niubash"
     },

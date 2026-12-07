@@ -4,6 +4,10 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Windows `.sh`/`.bash` Open-with file association (`niu associate`, #1113)**: registers the per-user `Niubash.Script` ProgID and `OpenWithProgids` entries across the `niu associate` CLI (`--set-default`, `--status`, `--remove`), Inno Setup, Scoop, and MSIX without touching Explorer's hash-protected `UserChoice`.
+
 ### Fixed
 
 - **Ctrl+D at an empty prompt ends the session in the remaining #1129 faces** (the exit-freeze half shipped in 1.5.3 through #1132). A child that leaves the Windows console in VT input mode — an aborted agent CLI, a killed TUI, a `PROMPT_COMMAND` helper, or the parent that launched niu — no longer leaves Ctrl+D (and every control chord) dead at the prompt — under ConPTY not even Enter got through, so a typed line was displayed but never ran: the console re-encoded those keys into records without a virtual key, which the editor dropped. The stdin console mode is now re-asserted at the read boundary itself (after the prompt hooks, before typeahead reinjection), the startup baseline is sanitized, and the editor's console reader decodes such records as the terminal bytes they are (vendored crossterm, delta 3 — which also decodes Ctrl+letter by key identity, so a non-Latin keyboard layout no longer turns Ctrl+D into Ctrl+'в'). Ctrl+D also keeps GNU's pre-dispatch EOF on an empty line when the key is rebound: restating `"\C-d": delete-char` (any `bind -p` dump saved as `~/.inputrc`) or putting a `bind -x` widget on it used to remove EOF entirely. `delete-char-or-list` no longer lists every command on an empty line, and `--noediting` on a Windows console treats a line that starts with Ctrl+D as EOF.
