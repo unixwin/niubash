@@ -3,3 +3,9 @@
 # runner until the job timeout. Slow tests log after 30s and are terminated
 # at 90s (matching rubash#3600).
 slow-timeout = { period = "30s", terminate-after = 3, grace-period = "10s" }
+
+[profile.ci.junit]
+# niubash#955: per-test outcomes and durations, written to
+# target/nextest/ci/junit.xml; the nightly sweeps upload it as the census
+# record (passing counts that mean something, without log scraping).
+path = "junit.xml"

@@ -60,6 +60,7 @@ macro_rules! eprintln {
     };
 }
 
+pub mod associate;
 pub mod autosuggest;
 pub mod completion;
 pub mod config;

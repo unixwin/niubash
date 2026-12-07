@@ -2664,6 +2664,88 @@ jobs:
           echo "hashed $count artifacts:"
           cat SHA256SUMS
 
+      # The ARM64 caveat is generated from the manifest, not hardcoded: the
+      # v1.5.3 draft inherited prose saying niugit had no ARM64 artifact even
+      # though the 2.56.0.3 pin carries windows-arm64. A pin map is the
+      # authoritative intent here; reading it at release time keeps the body
+      # correct when the next package gains or loses an architecture.
+      - name: Generate the pre-install availability release-body section
+        id: preinstall_availability
+        run: |
+          set -euo pipefail
+          manifest="scripts/release/preinstall.json"
+          section_file="$(mktemp)"
+          x64_list="$(jq -r '[.packages[] | select(.sha256["windows-x64"] != null) | "`" + .name + "`"] | join(", ")' "$manifest")"
+          arm64_list="$(jq -r '[.packages[] | select(.sha256["windows-arm64"] != null) | "`" + .name + "`"] | join(", ")' "$manifest")"
+          x64_missing="$(jq -r '[.packages[] | select(.sha256["windows-x64"] == null) | "`" + .name + "`"] | join(", ")' "$manifest")"
+          arm64_missing="$(jq -r '[.packages[] | select(.sha256["windows-arm64"] == null) | "`" + .name + "`"] | join(", ")' "$manifest")"
+          missing=""
+          if [ -n "$x64_missing" ]; then
+            missing="$x64_missing on x64"
+          fi
+          if [ -n "$arm64_missing" ]; then
+            if [ -n "$missing" ]; then
+              missing="$missing; $arm64_missing on ARM64"
+            else
+              missing="$arm64_missing on ARM64"
+            fi
+          fi
+          {
+            echo "Pre-install is best-effort, not a promise. Architecture coverage is generated from the pinned manifest at release time:"
+            echo
+            echo "- Windows x64: ${x64_list:-none}"
+            echo "- Windows ARM64: ${arm64_list:-none}"
+            echo
+            if [ -n "$missing" ]; then
+              echo "On a leg where a package has no pinned artifact (currently $missing), the package ships WITHOUT that entry. Entries with no artifact for your architecture cannot be added with wpm until one is published; entries skipped by a transport or pin-verification failure can be retried after install with \`winuxcmd wpm install <name>\`."
+            else
+              echo "Every manifest package pins both Windows architectures for this release; a transport or pin-verification failure still follows the loud fail-open contract on non-primary legs."
+            fi
+            echo "The pre-install list and its recorded exclusions live in \`scripts/release/preinstall.json\`."
+          } > "$section_file"
+          {
+            echo "section<<PREINSTALL_SECTION_EOF"
+            cat "$section_file"
+            echo "PREINSTALL_SECTION_EOF"
+          } >> "$GITHUB_OUTPUT"
+          cat "$section_file"
+
+      # Release highlights extracted from CHANGELOG.md for the tagged version
+      # (between `## [<version>]` and `### Full list`), so curated highlights
+      # such as #1141, #1069/#1112, and #1132 stay aligned with CHANGELOG.md
+      # without hand-editing workflow YAML on every release.
+      - name: Generate the Highlights release-body section
+        id: highlights
+        run: |
+          set -euo pipefail
+          version="${{ steps.release.outputs.version }}"
+          section_file="$(mktemp)"
+          awk -v ver="$version" '
+            BEGIN { in_ver = 0; printed_header = 0 }
+            $0 ~ "^## \\[" ver "\\]" { in_ver = 1; next }
+            in_ver && /^## \[/ { exit }
+            in_ver && /^### Full list/ { exit }
+            in_ver {
+              if (!printed_header) {
+                if ($0 ~ /^[[:space:]]*$/) next
+                print "## Highlights"
+                print ""
+                printed_header = 1
+              }
+              print
+            }
+          ' CHANGELOG.md > "$section_file"
+          if [ ! -s "$section_file" ]; then
+            echo "::error::CHANGELOG.md is missing a highlights section for ## [$version]"
+            exit 1
+          fi
+          {
+            echo "section<<HIGHLIGHTS_SECTION_EOF"
+            cat "$section_file"
+            echo "HIGHLIGHTS_SECTION_EOF"
+          } >> "$GITHUB_OUTPUT"
+          cat "$section_file"
+
       # Payload license hygiene: the Windows packages bundle GPL payloads via
       # the pre-install step (gawk GPL-3.0-or-later incl. its libreadline8 DLL
       # closure, niugit GPL-2.0-only) beside permissive ones (ripgrep, fd,
@@ -2726,11 +2808,13 @@ jobs:
             Engine: rubash git ${{ needs.build-windows.outputs.rubash_revision }} — every platform build in this release compiled that same revision, pinned by `scripts/release/rubash-pin.json` and fail-hard verified at fetch time (rubash#827). The release compiles the pinned engine, not "whatever rubash master was when the pipeline ran".
             Verify locally with `niu --version`, which prints the same revision.
 
-            Windows (x64, ARM64): Inno Setup installers (`*-setup.exe`) add user PATH and Windows Terminal profile integration; portable archives bundle `niu` with WinuxCmd and bash/sh shims.
+            Windows (x64, ARM64): Inno Setup installers (`*-setup.exe`) add both `{app}` and `{app}\winuxcmd\bin` to user `PATH` on fresh install and upgrade (keeping `winuxcmd\usr\bin` off `PATH`), plus Windows Terminal profile integration; portable archives bundle `niu` with WinuxCmd and bash/sh shims.
 
             Portable download guide (niubash#470): prefer `*.tar.gz` — it is hardlink-native. The bundled payload ships real NTFS hardlinks (the whole `git.exe` family is one shared binary, `awk`/`gawk` likewise, exactly what `wpm install` lays down), so the tarball is roughly half the zip's download size and unpacks to a much smaller on-disk tree; `tar -xf <file>.tar.gz` works out of the box on Windows 10 1803+ and any modern Linux/macOS, and on a filesystem without hardlink support (FAT32/exFAT) extraction degrades gracefully to independent byte-identical copies with no loss of function. `*.7z` is the smallest download (solid LZMA already collapses the shared payloads) but current 7-Zip releases restore the shared families as independent copies — every file is byte-identical, only disk usage grows. The classic `*.zip` is unchanged, stores every payload in full, and remains for tooling that only speaks zip.
 
-            Windows packages come with the must-install bundle pre-installed (niubash#189, niubash#209): niugit (native Windows git — the full plugin distro's five entries install through git, so a fresh machine without git.exe no longer fails `niu setup`), gawk 5.4.1 with plain `awk` working too, plus ripgrep (`rg`) and fd — all landing in the bundled WinuxCmd root as wpm JSON-package payloads, assembled at CI time with no runtime downloads, no runtime archive formats, and no symlinks. Pre-install is best-effort, not a promise: on legs where the package index has no matching artifact (currently niugit and gawk on the ARM64 builds; ripgrep and fd have ARM64 artifacts) the package ships WITHOUT that entry — run `winuxcmd wpm install <name>` once after installing to add it. The pre-install list and its recorded exclusions live in `scripts/release/preinstall.json`.
+            Windows packages come with the must-install bundle pre-installed (niubash#189, niubash#209): niugit (native Windows git — the full plugin distro's five entries install through git, so a fresh machine without git.exe no longer fails `niu setup`), gawk 5.4.1 with plain `awk` working too, plus ripgrep (`rg`) and fd — all landing in the bundled WinuxCmd root as wpm JSON-package payloads, assembled at CI time with no runtime downloads, no runtime archive formats, and no symlinks.
+
+            ${{ steps.preinstall_availability.outputs.section }}
 
             `niubash-skill-v<version>.zip` is the AI agent skill bundle (SKILL.md + references, WinuxCmd-skill layout): unpack it into an agent skills directory, or let the shell do it — `niu skill install` embeds the same content.
 
@@ -2741,6 +2825,8 @@ jobs:
             Every artifact was smoke-verified on the build OS of the job that produced it, before upload: `niu -c 'echo ok'`, `printf 'a\nb\n' | niu -c 'sort | head -1'`, an offline `NIU_PLUGIN_SPEC=<empty> niu plugin sync --bootstrap` (exit 0, no output, no network), and a `niu --version` check against this tag and the engine revision.
 
             Integrity (niubash#311): `SHA256SUMS` lists the SHA-256 of every shipped artifact, and each Windows installer has a `.sha256` sidecar beside it. `niu --self-update` verifies the installer against the sidecar before running it and aborts rather than execute anything it cannot verify. The same digests feed the winget manifest `InstallerSha256`.
+
+            ${{ steps.highlights.outputs.section }}
 
             ${{ steps.licenses.outputs.section }}
           files: |

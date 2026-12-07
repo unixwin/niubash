@@ -13,7 +13,7 @@ a WSL2 distro installed; opencode, codex (forked), ZCode). Entries added in
 the 2026-10-21 expansion are marked **source-verified** when the claim comes
 from reading shipped code rather than a live run; entries from upstream issue
 threads are marked as reported. Behaviour statements track the current
-release, v1.5.0.
+release, v1.5.3.
 
 ## `--ec` — the verbatim handoff cookbook
 
@@ -93,11 +93,17 @@ function o$(e, r) { return Xc(process.env.SHELL, void 0, r, e) ?? n$(e); }
 opencode has no niu-specific code at all (zero occurrences of `niu` in the
 binary) and no config field for the shell; `$SHELL` is the whole mechanism.
 
-The catch: `$SHELL` is **not persisted** by anything. It exists only in
-processes descended from a niu session. Start the agent from the Start menu or
-Explorer instead and `$SHELL` is empty, so the same agent falls through to
-`which("bash")`, which on a machine with WSL resolves to
-`C:\Windows\System32\bash.exe` and runs your commands in **Linux**.
+The catch — the **`$SHELL` parent-session boundary**: `$SHELL` is
+session-scoped and **not persisted** by anything (the installer writes only
+`HKCU\Environment\Path`, never `SHELL`). It exists only in processes descended
+from an active `niu` parent session. Start the agent **externally** — from the
+Start menu, Explorer, a PowerShell tab, or an IDE launcher — and `$SHELL` is
+empty, so external launches require **per-agent configuration** (or persisting
+`SHELL` / relying on the `git`-derived `PATH` probe, which finds
+`winuxcmd\bin\bash.exe` when `{app}\winuxcmd\bin` is on user `PATH`). Without
+one of those, an agent such as `opencode` falls through to `which("bash")`,
+which on a machine with WSL resolves to `C:\Windows\System32\bash.exe` and runs
+your commands in **Linux**.
 
 ## The four mechanisms
 
@@ -438,8 +444,8 @@ command above are the self-serve route; field reports welcome.
 
 | Path | Serves | Status |
 |---|---|---|
-| `SHELL` exported to session children | mechanism 1, for agents launched from niu | ✅ works today |
-| `SHELL` persisted to the user environment | mechanism 1 for every launch path | ⬜ open — one `HKCU\Environment` value; the installer does not write it yet |
+| `SHELL` exported to session children | mechanism 1, for agents launched from a `niu` parent session | ✅ works today (session-scoped) |
+| `SHELL` persisted to the user environment | mechanism 1 for external launches | ⬜ open — one `HKCU\Environment` value; the installer does not write it yet, so external launches require per-agent config |
 | `<root>\bin\{bash,sh}.exe`, `<root>\winuxcmd\bin\{bash,sh}.exe` | mechanism 4 bare-name users, the git-derived probes | ✅ hardlinked `argv[0]` faces via `niu --relink-shells` (installer's `[Run]`), forwarding-shim fallback off NTFS |
 | `...\winuxcmd\opt\niugit\bin\{bash,sh}.exe` | opencode's updater probe (`git --exec-path` up three) | ✅ placed by the niu-git package manifest, kept by `wpm` refresh |
 | `C:\Program Files[ (x86)]\Git\bin\{bash,sh}.exe` | mechanism 3 probe 1 (Claude Code, VS Code family) | ❌ **deliberately unclaimed** — niubash#398 ruling, tested invariant; revisit needs an accepted opt-in elevated task |
@@ -486,6 +492,26 @@ the remaining complete answer is telling callers to use `sh`, which has no
 Two things not to do: do not add `winuxcmd\usr\bin` to `PATH` (hundreds of
 names, including ones `System32` owns), and do not replace
 `C:\Windows\System32\bash.exe`.
+
+## Installing the niubash skill bundle
+
+`niu.exe` embeds the AI agent skill bundle (`SKILL.md` + `references/` +
+`agents/`, identical to the `niubash-skill-v<version>.zip` release asset) and
+installs or verifies it directly without a separate download:
+
+```sh
+niu skill install                       # defaults to --target claude
+niu skill install --target all          # codex, claude, zcode, cursor
+niu skill install --target codex        # single named target
+niu skill install --target dir:skills   # custom skills root -> skills/niubash/
+niu skill status --target all           # byte-compare installed files & print sha256
+```
+
+Named targets install under the user's home directory (`~/.codex/skills/niubash`,
+`~/.claude/skills/niubash`, `~/.zcode/skills/niubash`, `~/.cursor/skills/niubash`).
+Path-shaped targets (containing `/` or `\`, or starting with `.` or `~`) and
+`dir:<path>` install into `<dir>/niubash/` (with POSIX leading-`/` paths
+resolved through the shell's own path rules on Windows, niubash#1084).
 
 ## Known traps
 
