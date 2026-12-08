@@ -7709,6 +7709,9 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
     println!("{}", welcome);
     if first_run && crate::terminal::stdio_is_interactive() {
         print_first_run_hint();
+        // niubash#1144 §8.5: defensive first-run association offer
+        // (per-machine installs with no association in either scope).
+        crate::dual_layer::maybe_offer_user_association();
     }
 
     // Typeahead guard (niubash#167): from here until the first (and every)

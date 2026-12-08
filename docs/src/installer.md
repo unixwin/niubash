@@ -168,9 +168,10 @@ What the all-users mode (Inno Setup's administrative install mode) changes:
 | Uninstall entry | `HKCU` | `HKLM` |
 | PATH task | the user `PATH` (`HKCU\Environment`) | the system `PATH` (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`) |
 | Start menu and desktop links | yours | shared by every account; each starts in the launching account's `%USERPROFILE%` |
-| Windows Terminal profile | yours | written for the account that ran the installer; every other account runs `niu --install-wt-profile` once |
-| WT-form shortcut rewrite | applied when Windows Terminal is present | skipped: a shared link cannot carry one account's `wt.exe` alias and profile, so it stays on the direct `niu.exe` form |
-| `niu --self-update` | runs as you | asks for administrator approval |
+| Windows Terminal profile | a fragment in your `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\Niubash` | a fragment in the shared `%ProgramData%\Microsoft\Windows Terminal\Fragments\Niubash`, visible to every account after a WT restart |
+| Shortcuts | direct `niu.exe`, start in `%USERPROFILE%` | the same single form, in the shared Start menu / public desktop |
+| File association ("Open with") | your `HKCU\Software\Classes` | `HKLM\Software\Classes` — every account sees it; your own `niu associate` (user scope) still overrides it for you |
+| `niu --self-update` | runs as you | asks for administrator approval on an interactive desktop; fails fast with instructions in CI/SSH/no-console sessions and under `--no-elevate` |
 
 - **Upgrades keep their mode; opposite modes prompt to uninstall first.** The
   installer finds its own registration and reuses that install's mode without
@@ -187,10 +188,11 @@ What the all-users mode (Inno Setup's administrative install mode) changes:
   `usr\local\bin`, `etc`, `var`, `dev\shm`) while it holds the rights — with
   no extra permissions, because `usr\local\bin` heads every session's `PATH`
   — and a session that still finds one missing in a read-only tree carries on
-  without it instead of failing. Changes inside the tree (`wpm install`,
-  `wpm update winuxcmd`) need an elevated shell, and `/var` and `/dev/shm`
-  are read-only for ordinary accounts; `/tmp` is always the account's own
-  temp directory.
+  without it instead of failing. Machine-layer changes
+  (`wpm install --scope machine`, `wpm update winuxcmd --scope machine`)
+  need an elevated shell; each account's `/var` and `/dev/shm` live in
+  its own writable user layer (below), and `/tmp` is always the
+  account's own temp directory.
 - **Self-update asks first.** For an all-users install, niu requests
   administrator rights itself before the installer starts. Declining the
   prompt (or a standard account without administrator credentials) changes
@@ -205,6 +207,53 @@ What the all-users mode (Inno Setup's administrative install mode) changes:
   entry keeps its spelling and order. Both scopes are edited entry by entry,
   never by substring; `scripts/installer-path-probe.py` runs those editing
   functions of the real installer script through Inno Setup's own engine.
+  Each uninstall touches only its own mode's `PATH` hive and associations,
+  and never traverses other users' profiles: every account's
+  `~/.niubash`, `%LOCALAPPDATA%\Niubash\root`, HKCU associations and WT
+  `settings.json` survive a per-machine uninstall.
+
+- **Two layers at runtime (all-users installs).** The machine layer
+  (`<install>\winuxcmd`) is shared and read-only for ordinary sessions.
+  Each account also gets a user layer at `%LOCALAPPDATA%\Niubash\root`
+  (created lazily on first need): it is that account's writable shell
+  root (`NIU_ROOT`), and `wpm` installs into it by default — an admin in
+  an elevated shell still defaults to the user scope; machine writes are
+  always explicit (`wpm install <pkg> --scope machine`). Inside `niu`,
+  the user layer's `bin` directories precede the machine layer's, so a
+  user copy shadows the machine copy; `WPM_SCOPE_PRIORITY=machine`
+  flips that order. `/etc/profile` is read from the user layer first
+  and falls back to the machine layer per file, so an image can
+  pre-seed a global profile that users can still override.
+- **Your user layer is not on your Windows PATH by default.** Windows
+  composes the process PATH as HKLM-then-HKCU, so an HKCU entry could
+  never shadow a same-named machine command in external shells anyway —
+  automatic registration would promise a shadowing it cannot deliver.
+  Brand-new (non-shadowing) commands become visible externally only
+  after the explicit opt-in `niu path --add-user-bin` (undo with
+  `niu path --remove-user-bin`). Inside `niu`, shadowing always works
+  via the session PATH injection above.
+- **Before switching modes**, record `wpm installed` output and
+  reinstall your packages in the new mode; there is no automatic
+  cross-mode migration.
+
+### Unattended / CI per-machine installs
+
+The canonical silent per-machine install (self-hosted runners, Packer
+images, Windows containers — run as SYSTEM or the built-in admin):
+
+```
+niubash-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /LOG=install.log /MERGETASKS="!desktopicon"
+```
+
+The resulting HKLM system PATH then serves the non-admin service
+account that later runs jobs. Processes started in the *same* process
+tree as the installer keep the installer's environment block — re-read
+the PATH or start a fresh shell; that is Windows environment-block
+semantics, not an installer defect. Fragment and association writes
+never block or prompt under `/VERYSILENT`; failures are logged and do
+not mask payload install success. On such machines
+`niu --self-update` follows the CI fail-fast rule above — update via
+your image/installer pipeline instead.
 
 Other channels:
 

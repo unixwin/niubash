@@ -53,6 +53,7 @@ pub struct SelfUpdateOptions {
     pub check: bool,
     pub dry_run: bool,
     pub force: bool,
+    pub no_elevate: bool,
     pub repo: String,
 }
 
@@ -62,8 +63,70 @@ impl Default for SelfUpdateOptions {
             check: false,
             dry_run: false,
             force: false,
+            no_elevate: false,
             repo: DEFAULT_REPO.to_string(),
         }
+    }
+}
+
+/// Whether `CI` counts as truthy (design §9.1): `1`/`true`/`yes`,
+/// case-insensitive.
+fn ci_truthy(value: Option<&str>) -> bool {
+    value.is_some_and(|raw| {
+        let raw = raw.trim();
+        raw == "1" || raw.eq_ignore_ascii_case("true") || raw.eq_ignore_ascii_case("yes")
+    })
+}
+
+/// The §9.1 fail-fast decision, pure form: a non-elevated per-machine
+/// self-update must not prompt — and must stop before any download —
+/// when any non-interactive condition holds.
+fn elevation_blocked(
+    scope: InstallScope,
+    process_elevated: bool,
+    no_elevate: bool,
+    ci: Option<&str>,
+    ssh_session: bool,
+    has_console: bool,
+) -> bool {
+    if scope != InstallScope::AllUsers || process_elevated {
+        return false;
+    }
+    no_elevate || ci_truthy(ci) || ssh_session || !has_console
+}
+
+/// The live §9.1 guard. `Some(message)` means: print it, exit non-zero,
+/// download nothing, show no UAC prompt.
+fn non_interactive_update_block(options: &SelfUpdateOptions) -> Option<String> {
+    #[cfg(windows)]
+    {
+        let ssh_session = std::env::var_os("SSH_CONNECTION").is_some()
+            || std::env::var_os("SSH_CLIENT").is_some();
+        // SAFETY: GetConsoleWindow takes no arguments; NULL means this
+        // process has no attached console.
+        let has_console = unsafe {
+            windows_sys::Win32::System::Console::GetConsoleWindow() != std::ptr::null_mut()
+        };
+        if elevation_blocked(
+            active_install_scope(),
+            niubash_runtime::install_scope::process_is_elevated(),
+            options.no_elevate,
+            std::env::var("CI").ok().as_deref(),
+            ssh_session,
+            has_console,
+        ) {
+            return Some(
+                "niu: this is a machine-wide installation; re-run 'niu --self-update' \
+                 from an elevated shell"
+                    .to_string(),
+            );
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = options;
+        None
     }
 }
 
@@ -220,6 +283,11 @@ fn run_with_manager(
     let options = parse_options(args)?;
     if !self_update_supported() {
         anyhow::bail!("self-update is not supported on this platform yet");
+    }
+    // niubash#1144 §9.1: fail fast before any download when elevation
+    // would be needed but prompting is not allowed here.
+    if let Some(message) = non_interactive_update_block(&options) {
+        anyhow::bail!("{message}");
     }
     let release = resolve_latest_release(&options.repo, HTTP_TIMEOUT_MS)?;
     run_resolved_update(&options, release)
@@ -445,6 +513,7 @@ fn parse_options(args: &[String]) -> Result<SelfUpdateOptions> {
             "--check" => options.check = true,
             "--dry-run" => options.dry_run = true,
             "--force" => options.force = true,
+            "--no-elevate" => options.no_elevate = true,
             "--repo" => {
                 i += 1;
                 let Some(repo) = args.get(i) else {
@@ -460,9 +529,11 @@ fn parse_options(args: &[String]) -> Result<SelfUpdateOptions> {
 }
 
 fn print_self_update_usage() {
-    println!("Usage: niu update [--check|--dry-run] [--force] [--repo owner/name]");
-    println!("       niu --self-update [--check|--dry-run] [--force] [--repo owner/name]");
-    println!("       self-update [--check|--dry-run] [--force] [--repo owner/name]");
+    println!("Usage: niu update [--check|--dry-run] [--force] [--no-elevate] [--repo owner/name]");
+    println!(
+        "       niu --self-update [--check|--dry-run] [--force] [--no-elevate] [--repo owner/name]"
+    );
+    println!("       self-update [--check|--dry-run] [--force] [--no-elevate] [--repo owner/name]");
     println!();
     println!("Inside the Niubash REPL, run `self-update` or `update-niubash`; the current shell exits after handing off the update.");
 }
@@ -1450,6 +1521,70 @@ mod tests {
                 assert!(parameters.contains(arg), "{arg} missing: {parameters}");
             }
         }
+    }
+
+    /// §9.1 matrix: each non-interactive condition blocks a
+    /// non-elevated all-users update; an interactive desktop session,
+    /// an already-elevated shell, and non-machine scopes never block.
+    #[test]
+    fn elevation_blocked_matches_the_no_prompt_matrix() {
+        let machine = InstallScope::AllUsers;
+        // Interactive desktop baseline: UAC path stays available.
+        assert!(!elevation_blocked(machine, false, false, None, false, true));
+        // Each condition alone blocks (acceptance A3's four rows).
+        assert!(elevation_blocked(machine, false, true, None, false, true));
+        assert!(elevation_blocked(
+            machine,
+            false,
+            false,
+            Some("true"),
+            false,
+            true
+        ));
+        assert!(elevation_blocked(
+            machine,
+            false,
+            false,
+            Some("YES"),
+            false,
+            true
+        ));
+        assert!(elevation_blocked(machine, false, false, None, true, true));
+        assert!(elevation_blocked(machine, false, false, None, false, false));
+        // CI=0 / false is not truthy.
+        assert!(!elevation_blocked(
+            machine,
+            false,
+            false,
+            Some("0"),
+            false,
+            true
+        ));
+        assert!(!elevation_blocked(
+            machine,
+            false,
+            false,
+            Some("false"),
+            false,
+            true
+        ));
+        // Elevated shells and other scopes are never blocked.
+        assert!(!elevation_blocked(
+            machine,
+            true,
+            true,
+            Some("1"),
+            true,
+            false
+        ));
+        assert!(!elevation_blocked(
+            InstallScope::CurrentUser,
+            false,
+            true,
+            Some("1"),
+            true,
+            false
+        ));
     }
 
     /// Only an all-users tree asks for administrator rights, and never from

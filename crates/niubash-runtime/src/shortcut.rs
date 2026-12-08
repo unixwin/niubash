@@ -1,23 +1,15 @@
-//! Desktop / Start-menu shortcut generation (niubash#211).
+//! Desktop / Start-menu shortcut generation (niubash#211, revised by
+//! niubash#1144 §7.1).
 //!
-//! Win10 has no "default terminal application" setting, so a shortcut that
-//! points straight at `niu.exe` is hosted by conhost — poor fonts, poor
-//! colors, no Nerd Font glyphs. When Windows Terminal is present (and the
-//! Niubash WT profile is registered, so `wt.exe -p Niubash` resolves), the
-//! shortcuts are generated in the WT form instead; machines without WT keep
-//! the conhost baseline unchanged.
-//!
-//! The `wt.exe` resolution follows a deliberately robust order (issue #211
-//! point 3: the WindowsApps execution alias is shared between WT stable and
-//! Preview, and the OS hands it to whichever install won — resolving the
-//! alias file itself, rather than a package-specific path, sidesteps the
-//! preemption question entirely):
-//!
-//! 1. the per-user WindowsApps execution alias
-//!    (`%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe`),
-//! 2. the process `PATH` (scoop / chocolatey / manual unpackaged installs),
-//! 3. the `App Paths` registry key (`HKCU` then `HKLM`), which some
-//!    unpackaged distributions register.
+//! Exactly one shortcut form ships: target `{app}\niu.exe`, no
+//! arguments, start-in the literal `%USERPROFILE%`, the bundled `.ico`.
+//! The Windows-Terminal rewrite form is deleted: WT is not universal,
+//! the OS "default terminal application" delegation already opens a
+//! direct `niu.exe` shortcut inside WT when the user configures it,
+//! in-place rewriting breaks taskbar/start pins, and a rewritten link
+//! cannot work for the other users of a per-machine install. The WT
+//! *profile* is delivered separately, as a fragment
+//! (`windows_terminal::install_niubash_fragment`).
 //!
 //! The `.lnk` files are written through the shell link COM object. The
 //! windows-sys 0.59 surface carries COM free functions but no interface
@@ -32,207 +24,34 @@
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
-/// The `wt.exe` arguments a WT-form shortcut carries: launch the Niubash
-/// profile (font / color scheme / `startingDirectory: %USERPROFILE%` come
-/// from the registered profile, not the shortcut).
-pub const WT_SHORTCUT_ARGUMENTS: &str = "-p Niubash";
-
 /// The link file name inside the desktop / Start-menu group directories.
 /// Must match the installer's `[Icons]` entry (`Name: "...\Niubash"`), so a
 /// post-install rewrite replaces the same file Inno logged for uninstall.
 pub const LNK_FILE_NAME: &str = "Niubash.lnk";
 
-/// Which launch form a generated shortcut takes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ShortcutForm {
-    /// `wt.exe -p Niubash` — routed through Windows Terminal so Win10
-    /// sessions escape conhost.
-    WindowsTerminal {
-        /// The resolved `wt.exe` (alias, PATH hit, or registry entry).
-        wt_exe: PathBuf,
-    },
-    /// Direct `niu.exe` — the conhost baseline for machines without a
-    /// usable WT (or without the registered profile the `-p` form needs).
-    Conhost,
-}
-
 /// Everything a `.lnk` needs, decided once and testable without COM.
+/// The single form of design §7.1 — there is no variant to select.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutPlan {
-    pub form: ShortcutForm,
     pub target: PathBuf,
     pub arguments: String,
-    /// `%USERPROFILE%` — never System32 (issue #211: a conhost-inherited
-    /// CWD lands there when the parent process's directory leaks in).
+    /// The literal `%USERPROFILE%` — the shell expands it per account at
+    /// launch, so a shared per-machine link starts every user in their
+    /// own profile. Never a profile path frozen at generation time.
     pub working_directory: PathBuf,
     pub icon: Option<PathBuf>,
 }
 
 impl ShortcutPlan {
-    /// The niubash#211 shortcut branch: a resolved `wt.exe` produces the
-    /// WT form; `None` (WT absent) keeps the conhost status quo — the
-    /// direct-exe shortcut the installer has always created.
-    pub fn build(
-        wt_exe: Option<&Path>,
-        niu_exe: &Path,
-        icon: Option<&Path>,
-        working_directory: &Path,
-    ) -> ShortcutPlan {
-        match wt_exe {
-            Some(wt) => ShortcutPlan {
-                form: ShortcutForm::WindowsTerminal {
-                    wt_exe: wt.to_path_buf(),
-                },
-                target: wt.to_path_buf(),
-                arguments: WT_SHORTCUT_ARGUMENTS.to_string(),
-                working_directory: working_directory.to_path_buf(),
-                icon: icon.map(Path::to_path_buf),
-            },
-            None => ShortcutPlan {
-                form: ShortcutForm::Conhost,
-                target: niu_exe.to_path_buf(),
-                arguments: String::new(),
-                working_directory: working_directory.to_path_buf(),
-                icon: icon.map(Path::to_path_buf),
-            },
+    /// The one plan generator: direct `niu.exe`, empty arguments.
+    pub fn build(niu_exe: &Path, icon: Option<&Path>, working_directory: &Path) -> ShortcutPlan {
+        ShortcutPlan {
+            target: niu_exe.to_path_buf(),
+            arguments: String::new(),
+            working_directory: working_directory.to_path_buf(),
+            icon: icon.map(Path::to_path_buf),
         }
     }
-}
-
-/// Resolve `wt.exe` on this machine: WindowsApps alias → PATH → App Paths
-/// registry (`HKCU`, then `HKLM`). `None` when none of the tiers yields an
-/// existing file — the caller falls back to the conhost shortcut form.
-pub fn resolve_wt_exe() -> Option<PathBuf> {
-    let alias =
-        dirs::data_local_dir().map(|dir| dir.join("Microsoft").join("WindowsApps").join("wt.exe"));
-    let path_dirs = std::env::var_os("PATH")
-        .map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
-        .unwrap_or_default();
-    let registry = wt_app_paths_registry_candidates();
-    resolve_wt_exe_from(alias.as_deref(), &path_dirs, &registry)
-}
-
-/// Testable form of [`resolve_wt_exe`]: the caller supplies the alias path
-/// candidate, the PATH directories, and the registry-derived candidates;
-/// this function owns the priority order.
-pub fn resolve_wt_exe_from(
-    alias: Option<&Path>,
-    path_dirs: &[PathBuf],
-    registry_candidates: &[PathBuf],
-) -> Option<PathBuf> {
-    if alias.is_some_and(|path| path.is_file()) {
-        return alias.map(Path::to_path_buf);
-    }
-    if let Some(hit) = path_dirs
-        .iter()
-        .map(|dir| dir.join("wt.exe"))
-        .find(|candidate| candidate.is_file())
-    {
-        return Some(hit);
-    }
-    registry_candidates
-        .iter()
-        .find(|candidate| candidate.is_file())
-        .cloned()
-}
-
-/// Default-value candidates of the `App Paths\wt.exe` registry key, HKCU
-/// before HKLM (a per-user install should win over a machine-wide one).
-/// Empty on read failure — the registry is the last tier, not a hard
-/// dependency.
-#[cfg(windows)]
-fn wt_app_paths_registry_candidates() -> Vec<PathBuf> {
-    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
-    use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE,
-        KEY_READ, REG_EXPAND_SZ, REG_SZ,
-    };
-
-    const APP_PATHS_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\wt.exe";
-
-    fn to_wide(value: &str) -> Vec<u16> {
-        value.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-
-    let mut candidates = Vec::new();
-    for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
-        let mut key: HKEY = std::ptr::null_mut();
-        let opened =
-            unsafe { RegOpenKeyExW(root, to_wide(APP_PATHS_KEY).as_ptr(), 0, KEY_READ, &mut key) };
-        if opened != ERROR_SUCCESS {
-            continue;
-        }
-        let mut buffer = vec![0u16; 1024];
-        let mut len = buffer.len() as u32;
-        let mut kind = 0u32;
-        let status = unsafe {
-            RegQueryValueExW(
-                key,
-                std::ptr::null(),
-                std::ptr::null_mut(),
-                &mut kind,
-                buffer.as_mut_ptr() as *mut u8,
-                &mut len,
-            )
-        };
-        unsafe {
-            RegCloseKey(key);
-        }
-        if status != ERROR_SUCCESS || (kind != REG_SZ && kind != REG_EXPAND_SZ) {
-            continue;
-        }
-        let value = wide_to_string(&buffer);
-        if value.is_empty() {
-            continue;
-        }
-        // REG_EXPAND_SZ values may carry %env% references.
-        candidates.push(PathBuf::from(expand_env_strings(&value)));
-    }
-    candidates
-}
-
-#[cfg(windows)]
-fn expand_env_strings(value: &str) -> String {
-    // %VAR% expansion without a full shell: only WindowsApps-style
-    // percentages appear in App Paths defaults in practice.
-    let mut out = String::with_capacity(value.len());
-    let mut rest = value;
-    while let Some(start) = rest.find('%') {
-        let after = &rest[start + 1..];
-        match after.find('%') {
-            Some(end) => {
-                let name = &after[..end];
-                out.push_str(&rest[..start]);
-                match std::env::var(name) {
-                    Ok(expanded) => out.push_str(&expanded),
-                    Err(_) => {
-                        // Unknown variable: keep the literal text.
-                        out.push('%');
-                        out.push_str(name);
-                        out.push('%');
-                    }
-                }
-                rest = &after[end + 1..];
-            }
-            None => break,
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-#[cfg(not(windows))]
-fn wt_app_paths_registry_candidates() -> Vec<PathBuf> {
-    Vec::new()
-}
-
-#[cfg(windows)]
-fn wide_to_string(buffer: &[u16]) -> String {
-    let end = buffer
-        .iter()
-        .position(|&unit| unit == 0)
-        .unwrap_or(buffer.len());
-    String::from_utf16_lossy(&buffer[..end])
 }
 
 /// Outcome of one shortcut install pass: which links were (re)written and
@@ -285,29 +104,7 @@ pub fn default_shortcut_paths() -> Option<(PathBuf, PathBuf)> {
 
 #[cfg(windows)]
 pub fn plan_for_installation(niu_exe: &Path, icon: Option<&Path>) -> ShortcutPlan {
-    let working_directory = dirs::home_dir().unwrap_or_else(|| {
-        niu_exe
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from("."))
-    });
-    let resolved = resolve_wt_exe();
-    let wt_exe = resolved.as_deref().filter(|exe| {
-        wt_form_eligible(
-            Some(exe),
-            super::windows_terminal::niubash_profile_registered(),
-        )
-    });
-    ShortcutPlan::build(wt_exe, niu_exe, icon, &working_directory)
-}
-
-/// The niubash#211 eligibility rule in one place: the WT shortcut form
-/// requires BOTH a resolvable `wt.exe` AND a registered Niubash profile —
-/// `wt -p` against an unknown profile name errors out, so a machine whose
-/// profile task was skipped (or that has no WT at all) keeps launching
-/// through the conhost baseline.
-pub fn wt_form_eligible(wt_exe: Option<&Path>, profile_registered: bool) -> bool {
-    wt_exe.is_some() && profile_registered
+    ShortcutPlan::build(niu_exe, icon, Path::new("%USERPROFILE%"))
 }
 
 #[cfg(windows)]
@@ -668,173 +465,23 @@ fn known_folder(folder: &GUID) -> Option<PathBuf> {
 #[cfg(all(windows, test))]
 mod tests {
     use super::*;
-    use crate::windows_terminal::{NIU_PROFILE_GUID, NIU_PROFILE_NAME};
-    use serde_json::json;
-
-    fn staging(alias_dir: &Path, path_dir: &Path) -> (PathBuf, Vec<PathBuf>) {
-        let alias = alias_dir
-            .join("Microsoft")
-            .join("WindowsApps")
-            .join("wt.exe");
-        std::fs::create_dir_all(alias.parent().unwrap()).unwrap();
-        std::fs::write(&alias, b"alias").unwrap();
-        let path_dirs = vec![path_dir.to_path_buf()];
-        (alias, path_dirs)
-    }
 
     #[test]
-    fn arguments_address_the_registered_profile_name() {
-        // The WT-form arguments must address the profile the installer
-        // registers (windows_terminal::NIU_PROFILE_NAME) — a rename drift
-        // between the two modules would break every generated shortcut.
-        assert_eq!(WT_SHORTCUT_ARGUMENTS, format!("-p {NIU_PROFILE_NAME}"));
-    }
-
-    #[test]
-    fn resolve_prefers_windowsapps_alias_over_path_and_registry() {
-        let temp = tempfile::tempdir().unwrap();
-        let (alias, path_dirs) = staging(temp.path(), &temp.path().join("bin"));
-        let registry_alias = temp.path().join("registry").join("wt.exe");
-        std::fs::create_dir_all(registry_alias.parent().unwrap()).unwrap();
-        std::fs::write(&registry_alias, b"registry").unwrap();
-
-        assert_eq!(
-            resolve_wt_exe_from(
-                Some(&alias),
-                &path_dirs,
-                std::slice::from_ref(&registry_alias)
-            ),
-            Some(alias)
-        );
-    }
-
-    #[test]
-    fn resolve_falls_back_to_path_then_registry() {
-        let temp = tempfile::tempdir().unwrap();
-        let path_dir = temp.path().join("bin");
-        std::fs::create_dir_all(&path_dir).unwrap();
-        std::fs::write(path_dir.join("wt.exe"), b"path").unwrap();
-        let registry = temp.path().join("registry").join("wt.exe");
-        std::fs::create_dir_all(registry.parent().unwrap()).unwrap();
-        std::fs::write(&registry, b"registry").unwrap();
-        let absent_alias = temp.path().join("none").join("wt.exe");
-
-        // Alias missing: PATH wins over the registry tier.
-        assert_eq!(
-            resolve_wt_exe_from(
-                Some(&absent_alias),
-                std::slice::from_ref(&path_dir),
-                std::slice::from_ref(&registry)
-            ),
-            Some(path_dir.join("wt.exe"))
-        );
-        // PATH missing too: the registry candidate is used.
-        let empty = temp.path().join("empty-bin");
-        std::fs::create_dir_all(&empty).unwrap();
-        assert_eq!(
-            resolve_wt_exe_from(
-                Some(&absent_alias),
-                &[empty],
-                std::slice::from_ref(&registry)
-            ),
-            Some(registry)
-        );
-    }
-
-    #[test]
-    fn resolve_returns_none_when_all_tiers_missing() {
-        let temp = tempfile::tempdir().unwrap();
-        let empty = temp.path().join("empty");
-        std::fs::create_dir_all(&empty).unwrap();
-        assert_eq!(
-            resolve_wt_exe_from(
-                Some(&temp.path().join("none").join("wt.exe")),
-                &[empty],
-                &[temp.path().join("none2").join("wt.exe")]
-            ),
-            None
-        );
-    }
-
-    #[test]
-    fn plan_uses_wt_form_when_wt_resolved() {
-        let wt = Path::new("C:/Users/me/AppData/Local/Microsoft/WindowsApps/wt.exe");
-        let niu = Path::new("C:/Users/me/AppData/Local/Programs/Niubash/niu.exe");
-        let ico = Path::new("C:/Users/me/AppData/Local/Programs/Niubash/assets/niubash-icon.ico");
-        let home = Path::new("C:/Users/me");
-
-        let plan = ShortcutPlan::build(Some(wt), niu, Some(ico), home);
-
-        assert_eq!(
-            plan.form,
-            ShortcutForm::WindowsTerminal {
-                wt_exe: wt.to_path_buf()
-            }
-        );
-        assert_eq!(plan.target, wt);
-        assert_eq!(plan.arguments, WT_SHORTCUT_ARGUMENTS);
-        assert_eq!(plan.working_directory, home);
+    fn plan_is_the_single_direct_form() {
+        let niu = Path::new("C:/Program Files/Niubash/niu.exe");
+        let ico = Path::new("C:/Program Files/Niubash/assets/niubash-icon.ico");
+        let plan = ShortcutPlan::build(niu, Some(ico), Path::new("%USERPROFILE%"));
+        assert_eq!(plan.target, niu);
+        assert_eq!(plan.arguments, "");
+        assert_eq!(plan.working_directory, Path::new("%USERPROFILE%"));
         assert_eq!(plan.icon, Some(ico.to_path_buf()));
     }
 
     #[test]
-    fn plan_keeps_conhost_form_without_wt() {
-        let niu = Path::new("C:/Users/me/AppData/Local/Programs/Niubash/niu.exe");
-        let home = Path::new("C:/Users/me");
-
-        let plan = ShortcutPlan::build(None, niu, None, home);
-
-        assert_eq!(plan.form, ShortcutForm::Conhost);
+    fn plan_for_installation_starts_in_the_literal_user_profile() {
+        let niu = Path::new("C:/Program Files/Niubash/niu.exe");
+        let plan = plan_for_installation(niu, None);
         assert_eq!(plan.target, niu);
-        assert_eq!(plan.arguments, "");
-        assert_eq!(plan.working_directory, home);
-    }
-
-    #[test]
-    fn profile_registered_gate_matches_wt_form_eligibility() {
-        // The full eligibility rule (wt_form_eligible): wt.exe resolved AND
-        // the Niubash profile registered in one of the candidate
-        // settings.json files. Stage a profileless machine and a registered
-        // one; only the latter may take the WT form.
-        let temp = tempfile::tempdir().unwrap();
-        let settings = temp.path().join("settings.json");
-        std::fs::write(
-            &settings,
-            serde_json::to_string_pretty(&json!({
-                "profiles": {
-                    "list": [
-                        { "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
-                          "name": "Windows PowerShell" }
-                    ]
-                }
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-        let wt = Path::new("C:/Users/me/AppData/Local/Microsoft/WindowsApps/wt.exe");
-
-        // Profile absent -> not eligible even though wt.exe resolved.
-        assert!(!crate::windows_terminal::niubash_profile_registered_in(
-            std::slice::from_ref(&settings)
-        ));
-        assert!(!wt_form_eligible(Some(wt), false));
-
-        // Profile present in the settings file -> eligible.
-        std::fs::write(
-            &settings,
-            serde_json::to_string_pretty(&json!({
-                "profiles": {
-                    "list": [ { "guid": NIU_PROFILE_GUID, "name": NIU_PROFILE_NAME } ]
-                }
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-        assert!(crate::windows_terminal::niubash_profile_registered_in(&[
-            settings
-        ]));
-        assert!(wt_form_eligible(Some(wt), true));
-        // And a WT-less machine is never eligible, registered or not.
-        assert!(!wt_form_eligible(None, true));
+        assert_eq!(plan.working_directory, PathBuf::from("%USERPROFILE%"));
     }
 }

@@ -428,6 +428,14 @@ fn check_no_foreign_locations(lines: &[(usize, String)]) -> Result<(), String> {
         if raw_line.trim() == SANCTIONED_DEFAULT_DIR {
             continue;
         }
+        // niubash#1144 §7.2: the exact WT fragment paths are sanctioned
+        // (only that path — any other {commonappdata} use still folds
+        // to a foreign absolute path below).
+        if raw_line.contains("{commonappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash")
+            || raw_line.contains("{localappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash")
+        {
+            continue;
+        }
         let expanded = expand_foreign_inno_constants(raw_line);
         // A drive-letter absolute path: `X:` followed by `\` or `/`, where
         // the letter starts a word (this excludes URL schemes like `https:`).
@@ -478,6 +486,12 @@ fn file_write_and_delete_surfaces_stay_under_the_app_directory() {
 }
 
 fn check_app_confined_file_surfaces(lines: &[(usize, String)]) -> Result<(), String> {
+    // niubash#1144 §7.2: the WT fragment directories are the one
+    // sanctioned exception — the fragment lives in WT's own folders.
+    const FRAGMENT_DIRS: [&str; 2] = [
+        "{commonappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
+        "{localappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
+    ];
     for section in ["Files", "Dirs", "InstallDelete", "UninstallDelete"] {
         let keyword = if section == "Files" {
             "DestDir"
@@ -486,12 +500,16 @@ fn check_app_confined_file_surfaces(lines: &[(usize, String)]) -> Result<(), Str
         };
         for (number, value) in section_entries(lines, section, keyword) {
             let bare = value.trim_start_matches('"').trim_end_matches('"');
-            if !(bare == "{app}" || bare.starts_with("{app}\\")) {
-                return Err(format!(
-                    "[{section}] line {number} writes outside the app tree: {value:?} — \
-                     niubash#398: the installer's filesystem surface is {{app}}-confined"
-                ));
+            if bare == "{app}" || bare.starts_with("{app}\\") {
+                continue;
             }
+            if section == "UninstallDelete" && FRAGMENT_DIRS.contains(&bare) {
+                continue;
+            }
+            return Err(format!(
+                "[{section}] line {number} writes outside the app tree: {value:?} — \
+                 niubash#398: the installer's filesystem surface is {{app}}-confined"
+            ));
         }
     }
     Ok(())
@@ -896,11 +914,11 @@ fn row_value<'a>(row: &'a [(String, String)], key: &str) -> Option<&'a str> {
 /// silently:
 /// - each PATH task exists in its own mode only (`path` writes the user
 ///   PATH, `machinepath` the system PATH);
-/// - the Windows Terminal profile is a per-user setting, so its step runs
-///   as the account that started Setup, not the elevated administrator;
-/// - the WT-form shortcut rewrite bakes one account's `wt.exe` alias and
-///   profile into a link, so it runs in per-user installs only — an
-///   all-users install's shared links keep the direct `niu.exe` form.
+/// - the WT fragment lands per mode (§7.2): per-user as the account that
+///   started Setup, per-machine into ProgramData with the elevated
+///   token; the WT-shortcut rewrite step no longer exists (§7.1);
+/// - file association lands per mode (§8.3): HKCU via
+///   `runasoriginaluser` per-user, HKLM without it per-machine.
 #[test]
 fn install_mode_specific_steps_are_gated() {
     let lines = script_lines();
@@ -932,37 +950,85 @@ fn check_mode_gates(lines: &[(usize, String)]) -> Result<(), String> {
     }
 
     let run = section_rows(lines, "Run");
-    let step = |needle: &str| -> Result<Vec<(String, String)>, String> {
-        let found: Vec<_> = run
-            .iter()
+    let steps = |needle: &str| -> Vec<Vec<(String, String)>> {
+        run.iter()
             .filter(|(_, row)| row_value(row, "Parameters").is_some_and(|p| p.contains(needle)))
-            .collect();
-        match found.as_slice() {
-            [(_, row)] => Ok(row.clone()),
-            _ => Err(format!(
-                "[Run] must carry exactly one `{needle}` step: {found:?}"
-            )),
-        }
+            .map(|(_, row)| row.clone())
+            .collect()
+    };
+    let has_flag = |row: &[(String, String)], flag: &str| {
+        row_value(row, "Flags")
+            .unwrap_or_default()
+            .split_whitespace()
+            .any(|f| f == flag)
     };
 
-    let profile = step("--install-wt-profile")?;
-    let flags = row_value(&profile, "Flags").unwrap_or_default();
-    if !flags
-        .split_whitespace()
-        .any(|flag| flag == "runasoriginaluser")
-    {
+    // niubash#1144 §7.2: exactly two WT-fragment steps, one per mode.
+    let profiles = steps("--install-wt-profile");
+    if profiles.len() != 2 {
         return Err(format!(
-            "the --install-wt-profile step must run as the original user \
-             (runasoriginaluser): {profile:?}"
+            "[Run] must carry exactly two --install-wt-profile steps (one per mode): {profiles:?}"
         ));
     }
+    for (scope, check, original_user) in [
+        ("user", "not IsAdminInstallMode", true),
+        ("machine", "IsAdminInstallMode", false),
+    ] {
+        let needle = format!("--install-wt-profile --scope {scope}");
+        let Some(row) = profiles
+            .iter()
+            .find(|row| row_value(row, "Parameters").is_some_and(|p| p.contains(&needle)))
+        else {
+            return Err(format!("[Run] is missing the `{needle}` step"));
+        };
+        if row_value(row, "Check") != Some(check) {
+            return Err(format!(
+                "the `{needle}` step must be gated `Check: {check}`: {row:?}"
+            ));
+        }
+        if has_flag(row, "runasoriginaluser") != original_user {
+            return Err(format!(
+                "the `{needle}` step must {}carry runasoriginaluser: {row:?}",
+                if original_user { "" } else { "not " }
+            ));
+        }
+    }
 
-    let shortcuts = step("--install-wt-shortcuts")?;
-    if row_value(&shortcuts, "Check") != Some("not IsAdminInstallMode") {
+    // §7.1: the WT-shortcut rewrite step is gone for good.
+    if !steps("--install-wt-shortcuts").is_empty() {
+        return Err("[Run] must not carry a --install-wt-shortcuts step (deprecated no-op)".into());
+    }
+
+    // §8.3 regression pin: associate lands by mode — user scope as the
+    // original user into HKCU, machine scope with the elevated token
+    // into HKLM (never the installing admin's HKCU).
+    let associate = steps("associate");
+    if associate.len() != 4 {
         return Err(format!(
-            "the --install-wt-shortcuts step must be gated `Check: not IsAdminInstallMode` \
-             — all-users links are shared by every account: {shortcuts:?}"
+            "[Run] must carry exactly four associate steps (scope x default): {associate:?}"
         ));
+    }
+    for (scope, original_user) in [("user", true), ("machine", false)] {
+        let needle = format!("associate --scope {scope}");
+        let found: Vec<_> = associate
+            .iter()
+            .filter(|row| row_value(row, "Parameters").is_some_and(|p| p.contains(&needle)))
+            .collect();
+        if found.len() != 2 {
+            return Err(format!(
+                "[Run] must carry two `{needle}` steps (plain and --set-default): {associate:?}"
+            ));
+        }
+        for row in found {
+            if has_flag(row, "runasoriginaluser") != original_user {
+                return Err(format!(
+                    "the `{needle}` step must {}carry runasoriginaluser — the \
+                     association must land in {} not the installing admin's HKCU: {row:?}",
+                    if original_user { "" } else { "not " },
+                    if original_user { "HKCU" } else { "HKLM" },
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -1424,23 +1490,24 @@ fn issue1144_mutations_are_rejected() {
     let err = check_shortcut_working_dirs(&m).unwrap_err();
     assert!(err.contains("%USERPROFILE%"), "{err}");
 
-    // 15. The WT profile step written as the elevated account.
+    // 15. The per-user WT fragment step written as the elevated account.
     let m = mutate_lines(
         &base,
-        |l| l.contains("--install-wt-profile --quiet"),
-        r#"Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; Flags: runhidden waituntilterminated; Tasks: wtprofile"#,
+        |l| l.contains("--install-wt-profile --scope user --quiet"),
+        r#"Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --scope user --quiet"; Flags: runhidden waituntilterminated; Tasks: wtprofile; Check: not IsAdminInstallMode"#,
     );
     let err = check_mode_gates(&m).unwrap_err();
     assert!(err.contains("runasoriginaluser"), "{err}");
 
-    // 16. The WT-form rewrite let loose on shared all-users links.
+    // 16. The 2026-12-08 bug shape: the machine association written as
+    // the original user (lands in that user's HKCU, not HKLM).
     let m = mutate_lines(
         &base,
-        |l| l.contains("--install-wt-shortcuts --quiet"),
-        r#"Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-shortcuts --quiet --update-only"; Flags: runhidden waituntilterminated; Tasks: wtprofile"#,
+        |l| l.contains("associate --scope machine --quiet"),
+        r#"Filename: "{app}\{#AppExeName}"; Parameters: "associate --scope machine --quiet"; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: associate and not associatedefault; Check: IsAdminInstallMode"#,
     );
     let err = check_mode_gates(&m).unwrap_err();
-    assert!(err.contains("not IsAdminInstallMode"), "{err}");
+    assert!(err.contains("runasoriginaluser"), "{err}");
 
     // 17. The system PATH task offered in a per-user install.
     let m = mutate_lines(

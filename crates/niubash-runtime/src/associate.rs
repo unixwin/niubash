@@ -23,6 +23,46 @@ pub const INSTALL_ROOT_VALUE: &str = "InstallRoot";
 pub const SH_EXTENSION: &str = ".sh";
 pub const BASH_EXTENSION: &str = ".bash";
 
+/// Which registry hive an association operation lands in (niubash#1144
+/// §8.3). The subkey layout under `Software\Classes` is identical in both
+/// scopes; only the hive — and therefore who can see and write it —
+/// differs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssociationScope {
+    /// `HKCU\Software\Classes` of the invoking user (default).
+    User,
+    /// `HKLM\Software\Classes`: one write, visible to every user.
+    Machine,
+}
+
+impl AssociationScope {
+    pub fn label(self) -> &'static str {
+        match self {
+            AssociationScope::User => "user",
+            AssociationScope::Machine => "machine",
+        }
+    }
+}
+
+/// The §8.3 scope guards, checked before any write: machine scope is
+/// valid only under a per-machine install, and never self-elevates.
+/// Error strings are contractual.
+pub fn validate_scope_use(
+    scope: AssociationScope,
+    install_scope: crate::install_scope::InstallScope,
+    process_elevated: bool,
+) -> anyhow::Result<()> {
+    if scope == AssociationScope::Machine {
+        if install_scope != crate::install_scope::InstallScope::AllUsers {
+            anyhow::bail!("niu: associate --scope machine requires a per-machine installation");
+        }
+        if !process_elevated {
+            anyhow::bail!("niu: this scope requires an elevated shell");
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssociationRegisterSummary {
     pub install_root: String,
@@ -389,6 +429,7 @@ pub fn status_in_store(store: &impl AssociationStore, exe_path: &Path) -> Associ
 #[cfg(windows)]
 pub struct HkcuAssociationStore {
     classes_prefix: String,
+    machine: bool,
 }
 
 #[cfg(windows)]
@@ -396,6 +437,31 @@ impl HkcuAssociationStore {
     pub fn user_classes() -> Self {
         Self {
             classes_prefix: "Software\\Classes".to_string(),
+            machine: false,
+        }
+    }
+
+    /// The machine-scope store: same `Software\Classes` layout rooted at
+    /// `HKLM` (niubash#1144 §8.2).
+    pub fn machine_classes() -> Self {
+        Self {
+            classes_prefix: "Software\\Classes".to_string(),
+            machine: true,
+        }
+    }
+
+    pub fn for_scope(scope: AssociationScope) -> Self {
+        match scope {
+            AssociationScope::User => Self::user_classes(),
+            AssociationScope::Machine => Self::machine_classes(),
+        }
+    }
+
+    fn root_key(&self) -> windows_sys::Win32::System::Registry::HKEY {
+        if self.machine {
+            windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE
+        } else {
+            windows_sys::Win32::System::Registry::HKEY_CURRENT_USER
         }
     }
 
@@ -403,6 +469,7 @@ impl HkcuAssociationStore {
     pub fn with_prefix(classes_prefix: impl Into<String>) -> Self {
         Self {
             classes_prefix: classes_prefix.into(),
+            machine: false,
         }
     }
 
@@ -419,8 +486,8 @@ impl HkcuAssociationStore {
 mod win_reg {
     use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegEnumValueW, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER,
-        KEY_READ, KEY_WRITE, REG_EXPAND_SZ, REG_NONE, REG_OPTION_NON_VOLATILE, REG_SZ,
+        RegCloseKey, RegEnumValueW, RegOpenKeyExW, RegQueryValueExW, HKEY, KEY_READ, KEY_WRITE,
+        REG_EXPAND_SZ, REG_NONE, REG_OPTION_NON_VOLATILE, REG_SZ,
     };
 
     #[link(name = "advapi32")]
@@ -452,17 +519,14 @@ mod win_reg {
         value.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    pub(super) fn read_string_value(full_subkey: &str, value_name: Option<&str>) -> Option<String> {
+    pub(super) fn read_string_value(
+        root: HKEY,
+        full_subkey: &str,
+        value_name: Option<&str>,
+    ) -> Option<String> {
         let mut key: HKEY = std::ptr::null_mut();
-        let opened = unsafe {
-            RegOpenKeyExW(
-                HKEY_CURRENT_USER,
-                to_wide(full_subkey).as_ptr(),
-                0,
-                KEY_READ,
-                &mut key,
-            )
-        };
+        let opened =
+            unsafe { RegOpenKeyExW(root, to_wide(full_subkey).as_ptr(), 0, KEY_READ, &mut key) };
         if opened != ERROR_SUCCESS {
             return None;
         }
@@ -496,6 +560,7 @@ mod win_reg {
     }
 
     pub(super) fn write_string_value(
+        root: HKEY,
         full_subkey: &str,
         value_name: Option<&str>,
         value: &str,
@@ -503,7 +568,7 @@ mod win_reg {
         let mut key: HKEY = std::ptr::null_mut();
         let created = unsafe {
             RegCreateKeyExW(
-                HKEY_CURRENT_USER,
+                root,
                 to_wide(full_subkey).as_ptr(),
                 0,
                 std::ptr::null(),
@@ -543,11 +608,15 @@ mod win_reg {
         Ok(())
     }
 
-    pub(super) fn write_none_value(full_subkey: &str, value_name: &str) -> anyhow::Result<()> {
+    pub(super) fn write_none_value(
+        root: HKEY,
+        full_subkey: &str,
+        value_name: &str,
+    ) -> anyhow::Result<()> {
         let mut key: HKEY = std::ptr::null_mut();
         let created = unsafe {
             RegCreateKeyExW(
-                HKEY_CURRENT_USER,
+                root,
                 to_wide(full_subkey).as_ptr(),
                 0,
                 std::ptr::null(),
@@ -573,17 +642,14 @@ mod win_reg {
         Ok(())
     }
 
-    pub(super) fn delete_value(full_subkey: &str, value_name: Option<&str>) -> anyhow::Result<()> {
+    pub(super) fn delete_value(
+        root: HKEY,
+        full_subkey: &str,
+        value_name: Option<&str>,
+    ) -> anyhow::Result<()> {
         let mut key: HKEY = std::ptr::null_mut();
-        let opened = unsafe {
-            RegOpenKeyExW(
-                HKEY_CURRENT_USER,
-                to_wide(full_subkey).as_ptr(),
-                0,
-                KEY_WRITE,
-                &mut key,
-            )
-        };
+        let opened =
+            unsafe { RegOpenKeyExW(root, to_wide(full_subkey).as_ptr(), 0, KEY_WRITE, &mut key) };
         if opened == ERROR_FILE_NOT_FOUND {
             return Ok(());
         }
@@ -605,17 +671,10 @@ mod win_reg {
         Ok(())
     }
 
-    pub(super) fn list_value_names(full_subkey: &str) -> Vec<String> {
+    pub(super) fn list_value_names(root: HKEY, full_subkey: &str) -> Vec<String> {
         let mut key: HKEY = std::ptr::null_mut();
-        let opened = unsafe {
-            RegOpenKeyExW(
-                HKEY_CURRENT_USER,
-                to_wide(full_subkey).as_ptr(),
-                0,
-                KEY_READ,
-                &mut key,
-            )
-        };
+        let opened =
+            unsafe { RegOpenKeyExW(root, to_wide(full_subkey).as_ptr(), 0, KEY_READ, &mut key) };
         if opened != ERROR_SUCCESS {
             return Vec::new();
         }
@@ -651,7 +710,7 @@ mod win_reg {
         names
     }
 
-    pub(super) fn delete_known_tree(full_subkey: &str) -> anyhow::Result<()> {
+    pub(super) fn delete_known_tree(root: HKEY, full_subkey: &str) -> anyhow::Result<()> {
         let leaves = [
             format!("{full_subkey}\\shell\\open\\command"),
             format!("{full_subkey}\\shell\\open"),
@@ -660,7 +719,7 @@ mod win_reg {
             full_subkey.to_string(),
         ];
         for key_path in leaves {
-            let status = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, to_wide(&key_path).as_ptr()) };
+            let status = unsafe { RegDeleteKeyW(root, to_wide(&key_path).as_ptr()) };
             if status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND {
                 // Keep sweeping upward best-effort; if the root still fails for
                 // another reason, surface it on the root key.
@@ -676,46 +735,55 @@ mod win_reg {
 #[cfg(windows)]
 impl AssociationStore for HkcuAssociationStore {
     fn read_default(&self, subkey: &str) -> Option<String> {
-        win_reg::read_string_value(&self.full_subkey(subkey), None)
+        win_reg::read_string_value(self.root_key(), &self.full_subkey(subkey), None)
     }
 
     fn write_default(&mut self, subkey: &str, value: &str) -> anyhow::Result<()> {
-        win_reg::write_string_value(&self.full_subkey(subkey), None, value)
+        win_reg::write_string_value(self.root_key(), &self.full_subkey(subkey), None, value)
     }
 
     fn delete_default(&mut self, subkey: &str) -> anyhow::Result<()> {
-        win_reg::delete_value(&self.full_subkey(subkey), None)
+        win_reg::delete_value(self.root_key(), &self.full_subkey(subkey), None)
     }
 
     fn read_string(&self, subkey: &str, name: &str) -> Option<String> {
-        win_reg::read_string_value(&self.full_subkey(subkey), Some(name))
+        win_reg::read_string_value(self.root_key(), &self.full_subkey(subkey), Some(name))
     }
 
     fn write_string(&mut self, subkey: &str, name: &str, value: &str) -> anyhow::Result<()> {
-        win_reg::write_string_value(&self.full_subkey(subkey), Some(name), value)
+        win_reg::write_string_value(
+            self.root_key(),
+            &self.full_subkey(subkey),
+            Some(name),
+            value,
+        )
     }
 
     fn write_none_value(&mut self, subkey: &str, name: &str) -> anyhow::Result<()> {
-        win_reg::write_none_value(&self.full_subkey(subkey), name)
+        win_reg::write_none_value(self.root_key(), &self.full_subkey(subkey), name)
     }
 
     fn delete_value(&mut self, subkey: &str, name: &str) -> anyhow::Result<()> {
-        win_reg::delete_value(&self.full_subkey(subkey), Some(name))
+        win_reg::delete_value(self.root_key(), &self.full_subkey(subkey), Some(name))
     }
 
     fn list_value_names(&self, subkey: &str) -> Vec<String> {
-        win_reg::list_value_names(&self.full_subkey(subkey))
+        win_reg::list_value_names(self.root_key(), &self.full_subkey(subkey))
     }
 
     fn delete_key_tree(&mut self, subkey: &str) -> anyhow::Result<()> {
-        win_reg::delete_known_tree(&self.full_subkey(subkey))
+        win_reg::delete_known_tree(self.root_key(), &self.full_subkey(subkey))
     }
 
     fn read_user_choice_prog_id(&self, ext: &str) -> Option<String> {
         let key = format!(
             "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\{ext}\\UserChoice"
         );
-        win_reg::read_string_value(&key, Some("ProgId"))
+        win_reg::read_string_value(
+            windows_sys::Win32::System::Registry::HKEY_CURRENT_USER,
+            &key,
+            Some("ProgId"),
+        )
     }
 }
 
@@ -742,8 +810,27 @@ fn notify_association_change() {
 
 #[cfg(windows)]
 pub fn register_current_exe(set_default: bool) -> anyhow::Result<AssociationRegisterSummary> {
+    register_current_exe_scoped(AssociationScope::User, set_default)
+}
+
+/// Register in the given scope (niubash#1144 §8.3). Machine scope is
+/// guarded by [`validate_scope_use`] before the first write, so a refused
+/// call leaves no partial state.
+#[cfg(windows)]
+pub fn register_current_exe_scoped(
+    scope: AssociationScope,
+    set_default: bool,
+) -> anyhow::Result<AssociationRegisterSummary> {
     let exe = std::env::current_exe()?;
-    let mut store = HkcuAssociationStore::user_classes();
+    if scope == AssociationScope::Machine {
+        let install_root = install_root_for_exe(&exe);
+        validate_scope_use(
+            scope,
+            crate::install_scope::InstallScope::of(&install_root),
+            crate::install_scope::process_is_elevated(),
+        )?;
+    }
+    let mut store = HkcuAssociationStore::for_scope(scope);
     let summary = register_in_store(&mut store, &exe, set_default)?;
     notify_association_change();
     Ok(summary)
@@ -754,10 +841,33 @@ pub fn register_current_exe(_set_default: bool) -> anyhow::Result<AssociationReg
     anyhow::bail!("`niu associate` is only supported on Windows")
 }
 
+#[cfg(not(windows))]
+pub fn register_current_exe_scoped(
+    _scope: AssociationScope,
+    _set_default: bool,
+) -> anyhow::Result<AssociationRegisterSummary> {
+    anyhow::bail!("`niu associate` is only supported on Windows")
+}
+
 #[cfg(windows)]
 pub fn remove_current_exe() -> anyhow::Result<AssociationRemoveOutcome> {
+    remove_current_exe_scoped(AssociationScope::User)
+}
+
+#[cfg(windows)]
+pub fn remove_current_exe_scoped(
+    scope: AssociationScope,
+) -> anyhow::Result<AssociationRemoveOutcome> {
     let exe = std::env::current_exe()?;
-    let mut store = HkcuAssociationStore::user_classes();
+    if scope == AssociationScope::Machine {
+        let install_root = install_root_for_exe(&exe);
+        validate_scope_use(
+            scope,
+            crate::install_scope::InstallScope::of(&install_root),
+            crate::install_scope::process_is_elevated(),
+        )?;
+    }
+    let mut store = HkcuAssociationStore::for_scope(scope);
     let outcome = remove_in_store(&mut store, &exe)?;
     if matches!(outcome, AssociationRemoveOutcome::Removed { .. }) {
         notify_association_change();
@@ -770,15 +880,33 @@ pub fn remove_current_exe() -> anyhow::Result<AssociationRemoveOutcome> {
     anyhow::bail!("`niu associate` is only supported on Windows")
 }
 
+#[cfg(not(windows))]
+pub fn remove_current_exe_scoped(
+    _scope: AssociationScope,
+) -> anyhow::Result<AssociationRemoveOutcome> {
+    anyhow::bail!("`niu associate` is only supported on Windows")
+}
+
 #[cfg(windows)]
 pub fn status_current_exe() -> anyhow::Result<AssociationStatus> {
+    status_current_exe_scoped(AssociationScope::User)
+}
+
+/// Status for one scope; read-only, so machine scope needs no elevation.
+#[cfg(windows)]
+pub fn status_current_exe_scoped(scope: AssociationScope) -> anyhow::Result<AssociationStatus> {
     let exe = std::env::current_exe()?;
-    let store = HkcuAssociationStore::user_classes();
+    let store = HkcuAssociationStore::for_scope(scope);
     Ok(status_in_store(&store, &exe))
 }
 
 #[cfg(not(windows))]
 pub fn status_current_exe() -> anyhow::Result<AssociationStatus> {
+    anyhow::bail!("`niu associate` is only supported on Windows")
+}
+
+#[cfg(not(windows))]
+pub fn status_current_exe_scoped(_scope: AssociationScope) -> anyhow::Result<AssociationStatus> {
     anyhow::bail!("`niu associate` is only supported on Windows")
 }
 
@@ -1010,5 +1138,53 @@ mod tests {
         let exe = Path::new(r"C:\Users\alice\AppData\Local\Programs\Niubash\niu.exe");
         assert!(register_in_store(&mut store, exe, true).is_err());
         assert_eq!(store.read_default(".sh"), None);
+    }
+
+    /// §8.3 guards: machine scope under a per-user/portable install, and
+    /// machine scope without elevation, both fail with the contractual
+    /// messages; user scope is never guarded.
+    #[test]
+    fn machine_scope_guards_match_the_contract() {
+        use crate::install_scope::InstallScope;
+        let err = validate_scope_use(AssociationScope::Machine, InstallScope::CurrentUser, true)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "niu: associate --scope machine requires a per-machine installation"
+        );
+        let err = validate_scope_use(AssociationScope::Machine, InstallScope::Unregistered, true)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "niu: associate --scope machine requires a per-machine installation"
+        );
+        let err = validate_scope_use(AssociationScope::Machine, InstallScope::AllUsers, false)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "niu: this scope requires an elevated shell"
+        );
+        assert!(
+            validate_scope_use(AssociationScope::Machine, InstallScope::AllUsers, true).is_ok()
+        );
+        assert!(
+            validate_scope_use(AssociationScope::User, InstallScope::Unregistered, false).is_ok()
+        );
+    }
+
+    /// The two scopes are independent stores: a machine registration does
+    /// not make the user scope "registered", and removing one scope
+    /// leaves the other intact (§8.3 per-scope ownership).
+    #[test]
+    fn scopes_register_and_remove_independently() {
+        let exe = Path::new(r"C:\Program Files\Niubash\niu.exe");
+        let mut user_store = InMemoryAssociationStore::new();
+        let mut machine_store = InMemoryAssociationStore::new();
+        register_in_store(&mut machine_store, exe, false).unwrap();
+        assert!(status_in_store(&machine_store, exe).this_install_registered);
+        assert!(!status_in_store(&user_store, exe).this_install_registered);
+        let outcome = remove_in_store(&mut machine_store, exe).unwrap();
+        assert!(matches!(outcome, AssociationRemoveOutcome::Removed { .. }));
+        assert!(!status_in_store(&machine_store, exe).this_install_registered);
     }
 }
