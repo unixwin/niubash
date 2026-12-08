@@ -2049,6 +2049,7 @@ mod tests {
             check: false,
             dry_run: false,
             force: false,
+            no_elevate: false,
         };
         let current = GitHubRelease {
             tag_name: format!("v{}", env!("CARGO_PKG_VERSION")),
