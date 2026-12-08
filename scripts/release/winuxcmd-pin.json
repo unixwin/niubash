@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "winuxcmd_tag": "v1.2.4",
+  "winuxcmd_tag": "v1.2.5",
   "description": "WinuxCmd release pin for niubash releases (niubash#312). Tag-push releases bundle exactly this WinuxCmd tag: the workflow downloads the matching WinuxCmd-*-win-<arch>.zip asset and fails unless its SHA-256 equals the value recorded here. workflow_dispatch releases must instead pass the same information explicitly via the winuxcmd_tag and winuxcmd_sha256 inputs; this file is then only the reference for what the last pinned release used.",
   "sha256": {
-    "windows-x64": "9d2f48416418a8115b39d85189aa29199dbf68678e2050ff924ca55617c5d653",
-    "windows-arm64": "8be4dd17ad84f5457a2374bb9e492d568e7bb7ff4a185f9dbdcda0f52db64583"
+    "windows-x64": "71dd9e3d579a3046f4fe7059fe3a6f7d1a33b8af6376524aedc411bf35343b46",
+    "windows-arm64": "7844e4daa8db49591b28f45847c31d66f2fea9f00cf64b16010698795e8eaa29"
   },
   "notes": [
     "Recorded from WinuxCmd v1.1.20 (2026-10-22); values taken from the v1.1.20 GitHub Release asset digests.",
@@ -15,6 +15,7 @@
     "Bumped to WinuxCmd v1.2.1 (2026-11-03) for the niubash 1.5.0 release; values taken from the v1.2.1 GitHub Release asset digests (WinuxCmd-1.2.1-win-<arch>.zip).",
     "Bumped to WinuxCmd v1.2.2 (2026-11-22) for the niubash 1.5.1 release; values taken from the v1.2.2 GitHub Release asset digests (WinuxCmd-1.2.2-win-<arch>.zip).",
     "Bumped to WinuxCmd v1.2.3 (2026-11-25) for the niubash 1.5.2 release; values taken from the v1.2.3 GitHub Release asset digests (WinuxCmd-1.2.3-win-<arch>.zip).",
-    "Bumped to WinuxCmd v1.2.4 (2026-12-02) for the niubash 1.5.3 release; values taken from the v1.2.4 GitHub Release asset digests (WinuxCmd-1.2.4-win-<arch>.zip)."
+    "Bumped to WinuxCmd v1.2.4 (2026-12-02) for the niubash 1.5.3 release; values taken from the v1.2.4 GitHub Release asset digests (WinuxCmd-1.2.4-win-<arch>.zip).",
+    "Bumped to WinuxCmd v1.2.5 (2026-12-08): matches the published v1.2.5 GitHub Release asset digests and wpm-source index (WinuxCmd-1.2.5-win-<arch>.zip)."
   ]
 }
