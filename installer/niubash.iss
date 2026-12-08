@@ -82,10 +82,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 ; choice.
 Name: "path"; Description: "Add Niubash to my user PATH"; Flags: checkedonce; Check: not IsAdminInstallMode
 Name: "machinepath"; Description: "Add Niubash to the system PATH for all users"; Flags: checkedonce; Check: IsAdminInstallMode
-; The Windows Terminal profile is a per-user setting: in an all-users install
-; it is written for the account that started Setup (the [Run] step below
-; runs as that original user); every other account runs
-; `niu --install-wt-profile` once for its own profile.
+; niubash#1144: the Windows Terminal profile ships as a WT fragment, never
+; by rewriting settings.json. Its home follows the install mode: a per-user
+; install writes it into the starting account's LocalAppData fragments,
+; an all-users install into the ProgramData fragments every account sees
+; (the two [Run] steps below split along exactly that line).
 Name: "wtprofile"; Description: "Add or update the Windows Terminal profile"; Flags: checkedonce
 ; niubash#211: the desktop shortcut exists so the WT form has something to
 ; upgrade; default checked — the WT experience is the owner-preferred default.
@@ -162,11 +163,20 @@ Type: files; Name: "{app}\winuxcmd\bin\*.niu-old-*"
 Type: files; Name: "{app}\winuxcmd\usr\bin\*.bak-*"
 Type: files; Name: "{app}\winuxcmd\usr\bin\*.old-*"
 Type: files; Name: "{app}\winuxcmd\usr\bin\*.niu-old-*"
+; niubash#1144: the Windows Terminal fragment directory, deleted per
+; install mode. The per-user fragment lives in the uninstalling account's
+; LocalAppData; the all-users fragment lives in the machine-wide app-data
+; root, shared by every account. These are the only two [UninstallDelete]
+; names outside {app}; tests/installer_surface.rs sanctions exactly these
+; two paths and nothing else under those roots.
+Type: filesandordirs; Name: "{localappdata}\Microsoft\Windows Terminal\Fragments\Niubash"; Check: not IsAdminInstallMode
+Type: filesandordirs; Name: "{commonappdata}\Microsoft\Windows Terminal\Fragments\Niubash"; Check: IsAdminInstallMode
 
-; niubash#211: these are the conhost-baseline forms (direct niu.exe — what
-; Win10 hosts with conhost). When WT is detected after install, the
-; --install-wt-shortcuts [Run] step rewrites the SAME link files in place to
-; `wt.exe -p Niubash`; same paths keeps Inno's uninstall log authoritative.
+; niubash#211/#1144: the one and only shortcut form — direct niu.exe in
+; both install modes. The WT-form rewrite that used to replace these links
+; after install is retired (§6): if the default terminal delegation is
+; Windows Terminal the link opens there, otherwise in conhost, and neither
+; case ever changes the .lnk.
 ; niubash#1144: the working directory is the literal %USERPROFILE%, which
 ; the shell expands when the link is launched, never a profile path expanded
 ; at install time: in an all-users install these links sit in the shared
@@ -193,22 +203,32 @@ Filename: "{app}\{#AppExeName}"; Parameters: "--relink-bundled-shims --force --q
 ; inode when an update replaced niu.exe. The shims stay the fallback wherever
 ; hardlinks are unavailable.
 Filename: "{app}\{#AppExeName}"; Parameters: "--relink-shells --force --quiet"; WorkingDir: "{app}"; StatusMsg: "Linking bash and sh to the shell..."; Flags: runhidden waituntilterminated
-; niubash#1144: the profile lives in the user's own Windows Terminal
-; settings, so the step runs as the account that started Setup
-; (runasoriginaluser), not as the administrator account an all-users install
-; elevated into. A per-user install never elevates, so there it is the same
-; account either way.
-Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; StatusMsg: "Adding Windows Terminal profile..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: wtprofile
-; niubash#211: after the profile lands, upgrade the shortcut files to the WT
-; form (wt.exe resolved at runtime: WindowsApps alias -> PATH -> registry).
-; --update-only so a declined desktopicon task never grows a desktop icon.
-; niubash#1144: per-user installs only. The WT form bakes one account's
-; wt.exe alias and profile into the link, while an all-users install's
-; links are shared by every account, so they keep the direct niu.exe form
-; that works for all of them.
-Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-shortcuts --quiet --update-only --desktop ""{autodesktop}"" --start-menu ""{group}"""; StatusMsg: "Applying Windows Terminal shortcuts..."; Flags: runhidden waituntilterminated; Tasks: wtprofile; Check: not IsAdminInstallMode
-Filename: "{app}\{#AppExeName}"; Parameters: "associate --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and not associatedefault
-Filename: "{app}\{#AppExeName}"; Parameters: "associate --set-default --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and associatedefault
+; niubash#1144: the WT profile step writes a fragment whose home follows
+; the install mode, so it is split in two. Per-user: the fragment belongs
+; to the account that started Setup, so the step runs as that account
+; (runasoriginaluser), not as any administrator the install elevated into.
+; All-users: the fragment belongs in the machine-wide fragments folder, so
+; the step deliberately keeps Setup's elevated identity (NO
+; runasoriginaluser) — running it as the original user would strand the
+; fragment in the installing administrator's own LocalAppData, where no
+; other account would ever see it.
+Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; StatusMsg: "Adding Windows Terminal profile..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: wtprofile; Check: not IsAdminInstallMode
+Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-profile --quiet"; StatusMsg: "Adding Windows Terminal profile..."; Flags: runhidden waituntilterminated; Tasks: wtprofile; Check: IsAdminInstallMode
+; niubash#1144: no --install-wt-shortcuts step. Both modes keep the single
+; direct niu.exe shortcut form (the [Icons] entries above); the retired
+; command stays as a deprecated no-op for external scripts only.
+; niubash#1144: the associate step is split by install mode for the same
+; reason. Per-user writes the starting account's HKCU classes
+; (runasoriginaluser as an explicit guard — a per-user install never
+; elevates anyway). All-users writes HKLM through `--scope machine` and
+; must NOT carry runasoriginaluser: the step borrows Setup's elevated
+; identity, so the entries land in the machine hive every account can
+; see — never in the installing administrator's own HKCU, where no other
+; account could find them.
+Filename: "{app}\{#AppExeName}"; Parameters: "associate --scope user --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: associate and not associatedefault; Check: not IsAdminInstallMode
+Filename: "{app}\{#AppExeName}"; Parameters: "associate --scope machine --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and not associatedefault; Check: IsAdminInstallMode
+Filename: "{app}\{#AppExeName}"; Parameters: "associate --set-default --scope user --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: associate and associatedefault; Check: not IsAdminInstallMode
+Filename: "{app}\{#AppExeName}"; Parameters: "associate --set-default --scope machine --quiet"; WorkingDir: "{app}"; StatusMsg: "Registering .sh and .bash file associations..."; Flags: runhidden waituntilterminated; Tasks: associate and associatedefault; Check: IsAdminInstallMode
 
 [Code]
 const
@@ -517,15 +537,32 @@ begin
   end;
 end;
 
+// niubash#1144: association removal mirrors the two [Run] rows — an
+// all-users install removes its HKLM entries (`--scope machine`), a
+// per-user install its HKCU ones (`--scope user`). The mode is probed from
+// the uninstall registration itself (an HKLM registration means all-users),
+// because at uninstall time IsAdminInstallMode is also True for an elevated
+// uninstall of a per-user install and cannot tell the scopes apart. A
+// failed removal surfaces only in the uninstall log; it never blocks the
+// uninstall.
 procedure RemoveAppFileAssociations();
 var
   AppExe: string;
   ResultCode: Integer;
+  ScopeArgs: string;
 begin
   AppExe := ExpandConstant('{app}\{#AppExeName}');
   if FileExists(AppExe) then
   begin
-    Exec(AppExe, 'associate --remove --quiet', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if RegKeyExists(HKEY_LOCAL_MACHINE, NiubashUninstallSubkey) then
+    begin
+      ScopeArgs := 'associate --remove --scope machine --quiet';
+    end
+    else
+    begin
+      ScopeArgs := 'associate --remove --scope user --quiet';
+    end;
+    Exec(AppExe, ScopeArgs, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;
 

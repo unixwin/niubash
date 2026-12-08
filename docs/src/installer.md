@@ -206,6 +206,23 @@ What the all-users mode (Inno Setup's administrative install mode) changes:
   never by substring; `scripts/installer-path-probe.py` runs those editing
   functions of the real installer script through Inno Setup's own engine.
 
+### Unattended Installs for CI and Machine Images
+
+For CI runners and pre-built machine images, the recommended all-users
+invocation (run it from an elevated prompt) is:
+
+```pwsh
+niubash-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /MERGETASKS="!desktopicon"
+```
+
+`/ALLUSERS` selects the mode explicitly, so no install-mode dialog (and no
+mode guess) is involved; `/MERGETASKS="!desktopicon"` keeps the shared
+desktop clean while leaving every other default task — including the
+system `PATH` task — in its `checkedonce` state. The per-user equivalent
+drops `/ALLUSERS` for `/CURRENTUSER` and needs no elevation. Task
+selections are remembered per machine, so a later interactive run on the
+same machine reuses them.
+
 Other channels:
 
 - **Scoop**: `scoop install --global niubash` from an elevated shell installs
