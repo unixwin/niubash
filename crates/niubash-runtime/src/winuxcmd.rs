@@ -270,6 +270,11 @@ pub fn prepare_winuxcmd_with_override(override_path: Option<&Path>) -> Result<Pa
     crate::startup_trace::tick("winuxcmd: links verified");
     prepend_root_dirs_to_path(&root, &exe)?;
     prepend_session_link_dirs(&exe);
+    // niubash#1144 (§4.3): an all-users install has a second, per-user
+    // layer; arrange both layers as one ordered block. No-op elsewhere.
+    crate::shell_roots::arrange_dual_layer_path(
+        &crate::shell_roots::ShellRoots::around_machine_root(&root),
+    );
     crate::startup_trace::tick("winuxcmd: PATH injected");
     #[cfg(windows)]
     seed_niugit_credential_helper(&root, &exe, &inherited_path);
@@ -294,6 +299,9 @@ pub fn ensure_on_path_with_override(override_path: Option<&Path>) -> Result<Path
     auto_activate_bundled_winuxcmd(&exe);
     prepend_root_dirs_to_path(&root, &exe)?;
     prepend_session_link_dirs(&exe);
+    crate::shell_roots::arrange_dual_layer_path(
+        &crate::shell_roots::ShellRoots::around_machine_root(&root),
+    );
     Ok(root.join("usr").join("bin"))
 }
 
@@ -516,7 +524,7 @@ fn prepend_session_link_dirs(exe: &Path) {
 /// The `NIU_USER_PATH_FIRST` escape hatch (niubash#1050): only the
 /// exact value `1` flips PATH priority; unset, `0`, or anything else
 /// keeps the bundled-first default.
-fn user_path_first() -> bool {
+pub(crate) fn user_path_first() -> bool {
     std::env::var("NIU_USER_PATH_FIRST")
         .map(|value| value.trim() == "1")
         .unwrap_or(false)
@@ -959,7 +967,7 @@ fn host_gcm_candidates_from_env(
 /// never duplicates them; every other entry keeps its place — in
 /// user-first mode the inherited order is the user's decision, taken
 /// whole.
-fn path_with_dirs_appended(current_path: &str, dirs: &[PathBuf]) -> String {
+pub(crate) fn path_with_dirs_appended(current_path: &str, dirs: &[PathBuf]) -> String {
     let desired = dirs
         .iter()
         .map(|dir| comparable_path_entry(&dir.to_string_lossy()))
@@ -983,7 +991,7 @@ fn path_with_dirs_prepended(current_path: &str, dirs: &[PathBuf]) -> String {
     path_with_dirs_prepended_impl(current_path, dirs, true)
 }
 
-fn path_with_dirs_prepended_impl(
+pub(crate) fn path_with_dirs_prepended_impl(
     current_path: &str,
     dirs: &[PathBuf],
     strip_winuxcmd_entries: bool,
@@ -1084,6 +1092,28 @@ fn auto_activate_bundled_winuxcmd(exe: &Path) {
     }
 
     if has_required_command_links(&link_bin, exe) {
+        return;
+    }
+
+    // niubash#1144 (§4.2): in an all-users install the link family lives
+    // in the administrator-owned machine layer, and the installer
+    // already provisioned it. An unelevated session must not attempt
+    // the writes below (links rebuild, shim reconcile, the fallback
+    // activation script): a damaged set is only recorded here and
+    // reported by `niu doctor` as needing an administrator repair —
+    // the start itself neither fails nor retries the writes. Layouts
+    // whose link family lives in a writable root (MSIX) never reach
+    // this guard: their links root is not the installation root.
+    #[cfg(windows)]
+    if session_links_root(exe) == installation_root(exe)
+        && crate::shell_roots::machine_layer_write_forbidden(&installation_root(exe))
+    {
+        log::debug!(
+            "winuxcmd links in {} are not current, but the all-users machine \
+             layer is read-only for this unelevated session; leaving them for \
+             an administrator repair (niubash#1144)",
+            link_bin.display()
+        );
         return;
     }
 
@@ -1212,6 +1242,17 @@ fn bundled_activation_script(exe: &Path) -> Option<PathBuf> {
     let dir = exe.parent()?;
     let script = dir.join("activate-winuxcmd.sh");
     script.is_file().then_some(script)
+}
+
+/// Whether the machine layer's own link family is current: the links
+/// in `<machine_root>\usr\bin` all carry the image of the `winuxcmd.exe`
+/// beside them. The doctor reports a stale set on an all-users install
+/// as needing an administrator repair (niubash#1144, §4.2/§4.6).
+#[cfg(windows)]
+pub fn machine_links_ready(machine_root: &Path) -> bool {
+    let bin_dir = machine_root.join("usr").join("bin");
+    let engine = bin_dir.join("winuxcmd.exe");
+    has_required_command_links(&bin_dir, &engine)
 }
 
 fn has_required_command_links(bin_dir: &Path, engine: &Path) -> bool {

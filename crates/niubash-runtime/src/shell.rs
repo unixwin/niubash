@@ -2512,7 +2512,7 @@ impl Shell {
     /// skipped silently (open_startup_file's failed fopen is not an error).
     fn login_profile_paths(&self) -> Vec<PathBuf> {
         let mut files = Vec::new();
-        let system_profile = self.session().resolve_shell_path("/etc/profile");
+        let system_profile = self.system_profile_path();
         if system_profile.exists() {
             files.push(system_profile);
         }
@@ -2530,6 +2530,27 @@ impl Shell {
             }
         }
         files
+    }
+
+    /// The `/etc/profile` candidate. In a dual-layer (all-users)
+    /// layout the file resolves per file across the layers — the user
+    /// layer's `etc\profile` when it exists, the machine layer's
+    /// otherwise (niubash#1144 §4.4, through the one resolution
+    /// function every host `/etc` read shares,
+    /// [`crate::shell_roots::ShellRoots::etc_candidate`]). Every other
+    /// layout keeps the session's own shell-root resolution.
+    fn system_profile_path(&self) -> PathBuf {
+        #[cfg(windows)]
+        {
+            if let Ok(exe) = std::env::current_exe() {
+                let install_root = crate::shell_links::find_installation_root(&exe);
+                let roots = crate::shell_roots::ShellRoots::discover(&install_root);
+                if roots.is_dual() {
+                    return roots.etc_candidate("profile");
+                }
+            }
+        }
+        self.session().resolve_shell_path("/etc/profile")
     }
 
     /// Source the login profile chain (see [`Self::login_profile_paths`]),
@@ -6887,16 +6908,45 @@ fn prepare_shell_root(winuxcmd_path: Option<&Path>) -> anyhow::Result<Option<Pat
         return Ok(None);
     }
 
-    let root = std::env::var_os("NIU_ROOT")
-        .filter(|value| !value.is_empty())
-        .map(|value| PathBuf::from(shell_path_to_host_path(&value.to_string_lossy())))
-        .or_else(|| winuxcmd_path.map(winuxcmd::installation_root));
-    let Some(root) = root else {
+    // An explicit `NIU_ROOT` always wins, in every layout (the MSIX
+    // writable root arrives this way, via `msix::apply_writable_shell_root`).
+    if let Some(value) = std::env::var_os("NIU_ROOT").filter(|value| !value.is_empty()) {
+        let root = PathBuf::from(shell_path_to_host_path(&value.to_string_lossy()));
+        provision_shell_root_skeleton(&root)?;
+        return Ok(Some(root));
+    }
+    let Some(winuxcmd_path) = winuxcmd_path else {
         return Ok(None);
     };
 
-    provision_shell_root_skeleton(&root)?;
-    Ok(Some(root))
+    let machine_root = winuxcmd::installation_root(winuxcmd_path);
+    // niubash#1144 (§4.1): in an all-users install the session's shell
+    // root is the per-user layer — created on first run, writable
+    // without elevation — while the machine layer is only ever read
+    // (§4.2's guard), never provisioned from an ordinary session.
+    let roots = crate::shell_roots::ShellRoots::around_machine_root(&machine_root);
+    if let Some(user_root) = roots.user_root() {
+        let user_root = user_root.to_path_buf();
+        provision_user_root(&user_root)?;
+        return Ok(Some(user_root));
+    }
+
+    provision_shell_root_skeleton(&machine_root)?;
+    Ok(Some(machine_root))
+}
+
+/// Create the shell-root skeleton in a user layer root, plus the `.wpm`
+/// state directory the layer's package state lives under (spec §5.1).
+/// The user layer is the session's own directory, so creation failures
+/// keep the ordinary semantics: only a read-only tree's refusal is
+/// absorbed, as in [`provision_shell_root_skeleton`].
+fn provision_user_root(root: &Path) -> std::io::Result<()> {
+    provision_shell_root_skeleton(root)?;
+    let wpm_state = root.join(".wpm");
+    if !wpm_state.is_dir() {
+        tolerate_read_only_tree(&wpm_state, std::fs::create_dir_all(&wpm_state))?;
+    }
+    Ok(())
 }
 
 /// Create the [`SHELL_ROOT_SKELETON`] under `root`.
@@ -10242,6 +10292,20 @@ complete -F _envtooldyn_hook envtooldyn
             assert!(root.join(relative).is_dir(), "{relative} was not created");
         }
         provision_shell_root_skeleton(&root).unwrap();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// niubash#1144 (§4.1/§5.1): a user layer root receives the shared
+    /// skeleton plus its `.wpm` state directory on first run.
+    #[test]
+    fn user_root_provisioning_adds_the_wpm_state_directory() {
+        let root = unique_temp_dir("niubash-user-root");
+        provision_user_root(&root).unwrap();
+        for relative in SHELL_ROOT_SKELETON {
+            assert!(root.join(relative).is_dir(), "{relative} was not created");
+        }
+        assert!(root.join(".wpm").is_dir(), ".wpm was not created");
+        provision_user_root(&root).unwrap();
         let _ = std::fs::remove_dir_all(root);
     }
 

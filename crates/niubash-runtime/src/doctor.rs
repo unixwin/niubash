@@ -363,8 +363,70 @@ pub fn run_doctor(skill_files: &[crate::skill::SkillFile]) -> anyhow::Result<()>
     if platform.checks_windows_command_layer() {
         if let Ok(exe) = std::env::current_exe() {
             let root = crate::shell_links::find_installation_root(&exe);
-            let scope = crate::install_scope::InstallScope::of(&root);
-            writeln!(out, "  {info}{}", install_scope_row(scope, &root))?;
+            let roots = crate::shell_roots::ShellRoots::discover(&root);
+            writeln!(out, "  {info}{}", install_scope_row(roots.scope(), &root))?;
+
+            // ── Dual-layer layout (niubash#1144 §4.6) ─────────────────
+            // An all-users install resolves through two roots; naming
+            // both, the effective shell root, the layer health and the
+            // association state turns "access denied" surprises into
+            // expected, repairable states.
+            if roots.is_dual() {
+                writeln!(
+                    out,
+                    "  {info} machine layer       {}",
+                    display(roots.machine_root())
+                )?;
+                if let Some(user_root) = roots.user_root() {
+                    writeln!(out, "  {info} user layer          {}", display(user_root))?;
+                }
+                let explicit_root = std::env::var_os("NIU_ROOT")
+                    .filter(|value| !value.is_empty())
+                    .map(PathBuf::from);
+                let effective = explicit_root
+                    .as_deref()
+                    .unwrap_or_else(|| roots.effective_root());
+                writeln!(
+                    out,
+                    "  {info} shell root          {}{}",
+                    display(effective),
+                    if explicit_root.is_some() {
+                        " (NIU_ROOT)"
+                    } else {
+                        ""
+                    }
+                )?;
+
+                let (priority, invalid) = crate::shell_roots::scope_priority();
+                if let Some(row) = scope_priority_row(
+                    std::env::var("WPM_SCOPE_PRIORITY").ok().as_deref(),
+                    priority,
+                    invalid,
+                ) {
+                    let tone = if invalid { warn } else { info };
+                    writeln!(out, "  {tone}{row}")?;
+                }
+
+                #[cfg(windows)]
+                let links_ready = crate::winuxcmd::machine_links_ready(roots.machine_root());
+                #[cfg(not(windows))]
+                let links_ready = true;
+                let (tone, row) = machine_link_health_row(
+                    links_ready,
+                    crate::install_scope::process_is_elevated(),
+                );
+                let mark = match tone {
+                    RowTone::Ok => ok,
+                    RowTone::Warn => warn,
+                    RowTone::Info => info,
+                };
+                writeln!(out, "  {mark}{row}")?;
+
+                let (user_assoc, machine_assoc) = crate::shell_roots::association_layers();
+                if let Some(row) = associate_scope_note(true, user_assoc, machine_assoc) {
+                    writeln!(out, "  {warn}{row}")?;
+                }
+            }
         }
     }
 
@@ -785,6 +847,71 @@ fn install_scope_row(scope: crate::install_scope::InstallScope, root: &Path) -> 
              Microsoft Store, or a development build)",
             display(root)
         ),
+    }
+}
+
+/// The `WPM_SCOPE_PRIORITY` advisory row (niubash#1144 §2.3): printed
+/// only when the value deserves attention — an invalid value (ignored,
+/// default applies) or the non-default `machine` priority in effect.
+fn scope_priority_row(
+    raw: Option<&str>,
+    priority: crate::shell_roots::ScopePriority,
+    invalid: bool,
+) -> Option<String> {
+    if invalid {
+        return Some(format!(
+            " scope priority      WPM_SCOPE_PRIORITY={} is not `machine` or `user` — \
+             ignored, the user layer wins",
+            raw.unwrap_or_default()
+        ));
+    }
+    match priority {
+        crate::shell_roots::ScopePriority::Machine => Some(
+            " scope priority      machine (WPM_SCOPE_PRIORITY) — the machine layer wins \
+             name resolution in niu sessions"
+                .to_string(),
+        ),
+        crate::shell_roots::ScopePriority::User => None,
+    }
+}
+
+/// The machine-layer link health row (niubash#1144 §4.2/§4.6). A stale
+/// link set in an unelevated session is an administrator repair, not a
+/// retry: the session must not write the machine layer.
+fn machine_link_health_row(ready: bool, elevated: bool) -> (RowTone, String) {
+    if ready {
+        (RowTone::Ok, " machine links       current".to_string())
+    } else if elevated {
+        (
+            RowTone::Warn,
+            " machine links       stale — run `wpm links rebuild` (this shell is elevated)"
+                .to_string(),
+        )
+    } else {
+        (
+            RowTone::Warn,
+            " machine links       stale — needs administrator repair: from an elevated \
+             shell run `wpm links rebuild` (this session cannot write the machine layer)"
+                .to_string(),
+        )
+    }
+}
+
+/// The §9.4 association note: on an all-users machine whose
+/// associations exist only in the current user's HKCU (the pre-1.5.5
+/// installer defect wrote them into the installing administrator's
+/// HKCU), point at the machine-scope repair. `None` whenever the state
+/// is healthy or not applicable.
+fn associate_scope_note(dual: bool, user_assoc: bool, machine_assoc: bool) -> Option<String> {
+    if dual && user_assoc && !machine_assoc {
+        Some(
+            " file associations   registered only for the current user — on an all-users \
+             install other users cannot see them; an administrator can repair with \
+             `niu associate --scope machine`"
+                .to_string(),
+        )
+    } else {
+        None
     }
 }
 
@@ -1575,6 +1702,56 @@ mod tests {
         for row in [&all, &user, &loose] {
             assert!(row.starts_with(" install scope       "), "{row}");
         }
+    }
+
+    /// niubash#1144 (§2.3): an invalid WPM_SCOPE_PRIORITY is flagged
+    /// (and falls back to the user layer), the machine priority is
+    /// named, and the default stays silent.
+    #[test]
+    fn scope_priority_rows_flag_only_what_needs_attention() {
+        use crate::shell_roots::ScopePriority;
+        assert_eq!(scope_priority_row(None, ScopePriority::User, false), None);
+        assert_eq!(
+            scope_priority_row(Some("user"), ScopePriority::User, false),
+            None
+        );
+        let machine = scope_priority_row(Some("machine"), ScopePriority::Machine, false)
+            .expect("machine priority is named");
+        assert!(machine.contains("machine"), "{machine}");
+        let invalid = scope_priority_row(Some("both"), ScopePriority::User, true)
+            .expect("invalid values are flagged");
+        assert!(invalid.contains("both"), "{invalid}");
+        assert!(invalid.contains("ignored"), "{invalid}");
+    }
+
+    /// niubash#1144 (§4.2/§4.6): a stale machine link set reads as an
+    /// administrator repair for an unelevated session, as a rebuild
+    /// hint for an elevated one, and a current set is a pass.
+    #[test]
+    fn machine_link_health_rows_match_the_sessions_rights() {
+        let (tone, row) = machine_link_health_row(true, false);
+        assert_eq!(tone, RowTone::Ok);
+        assert!(row.contains("current"), "{row}");
+
+        let (tone, row) = machine_link_health_row(false, false);
+        assert_eq!(tone, RowTone::Warn);
+        assert!(row.contains("administrator repair"), "{row}");
+
+        let (tone, row) = machine_link_health_row(false, true);
+        assert_eq!(tone, RowTone::Warn);
+        assert!(row.contains("wpm links rebuild"), "{row}");
+        assert!(!row.contains("administrator repair"), "{row}");
+    }
+
+    /// niubash#1144 (§9.4): the association note fires only for a
+    /// dual-layer machine whose associations live solely in HKCU.
+    #[test]
+    fn associate_scope_note_targets_the_hkcu_only_defect() {
+        let note = associate_scope_note(true, true, false).expect("defect state is noted");
+        assert!(note.contains("niu associate --scope machine"), "{note}");
+        assert_eq!(associate_scope_note(true, true, true), None);
+        assert_eq!(associate_scope_note(true, false, false), None);
+        assert_eq!(associate_scope_note(false, true, false), None);
     }
 
     // ── niubash#194: platform gating of the Windows command layer ──────────

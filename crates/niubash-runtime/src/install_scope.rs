@@ -387,7 +387,7 @@ fn read_inno_app_path(root: RegistrationRoot) -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-fn to_wide(value: &str) -> Vec<u16> {
+pub(crate) fn to_wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
