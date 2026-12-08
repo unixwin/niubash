@@ -52,12 +52,14 @@ pub fn validate_scope_use(
     install_scope: crate::install_scope::InstallScope,
     process_elevated: bool,
 ) -> anyhow::Result<()> {
+    // NOTE: messages carry no `niu:` prefix of their own — the niu
+    // binary's error funnel adds it, rendering exactly the §8.3 lines.
     if scope == AssociationScope::Machine {
         if install_scope != crate::install_scope::InstallScope::AllUsers {
-            anyhow::bail!("niu: associate --scope machine requires a per-machine installation");
+            anyhow::bail!("associate --scope machine requires a per-machine installation");
         }
         if !process_elevated {
-            anyhow::bail!("niu: this scope requires an elevated shell");
+            anyhow::bail!("this scope requires an elevated shell");
         }
     }
     Ok(())

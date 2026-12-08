@@ -115,8 +115,10 @@ fn non_interactive_update_block(options: &SelfUpdateOptions) -> Option<String> {
             ssh_session,
             has_console,
         ) {
+            // No `niu:` prefix in the message itself: the binary's
+            // error funnel adds it, rendering exactly the §9.1 line.
             return Some(
-                "niu: this is a machine-wide installation; re-run 'niu --self-update' \
+                "this is a machine-wide installation; re-run 'niu --self-update' \
                  from an elevated shell"
                     .to_string(),
             );
