@@ -31,6 +31,142 @@ pub fn install_niubash_profile(
     )
 }
 
+/// Which fragment directory an install writes (niubash#1144 §7.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FragmentScope {
+    /// `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\Niubash\`
+    User,
+    /// `%ProgramData%\Microsoft\Windows Terminal\Fragments\Niubash\`
+    Machine,
+}
+
+/// The fragment file path for a scope, from the two base directories.
+pub fn fragment_path(scope: FragmentScope, local_app_data: &Path, program_data: &Path) -> PathBuf {
+    let base = match scope {
+        FragmentScope::User => local_app_data,
+        FragmentScope::Machine => program_data,
+    };
+    base.join("Microsoft")
+        .join("Windows Terminal")
+        .join("Fragments")
+        .join("Niubash")
+        .join("niubash.json")
+}
+
+fn forward_slashes(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+/// The fragment document (design §7.2): paths in forward-slash form, the
+/// commandline quoted, the `.ico` icon, `%USERPROFILE%` start directory.
+pub fn fragment_json(commandline: &Path, icon: Option<&Path>) -> Value {
+    let mut profile = json!({
+        "guid": NIU_PROFILE_GUID,
+        "name": PROFILE_NAME,
+        "commandline": format!("\"{}\"", forward_slashes(commandline)),
+        "startingDirectory": "%USERPROFILE%"
+    });
+    if let Some(icon) = icon {
+        profile
+            .as_object_mut()
+            .expect("profile is an object")
+            .insert("icon".to_string(), json!(forward_slashes(icon)));
+    }
+    json!({ "profiles": [profile] })
+}
+
+/// Write the WT fragment for the given scope (idempotent overwrite,
+/// UTF-8 without BOM — plain `fs::write`). Also performs the §7.2
+/// upgrade hygiene on the *user* scope: a legacy inline profile in the
+/// current user's `settings.json` that is exactly the entry the old
+/// installer generated (no user customisation) is removed; a customised
+/// one is left untouched. Returns the fragment path.
+pub fn install_niubash_fragment(
+    commandline: &Path,
+    icon: Option<&Path>,
+    scope: FragmentScope,
+) -> Result<PathBuf> {
+    let Some(local_app_data) = dirs::data_local_dir() else {
+        anyhow::bail!("no local application-data directory");
+    };
+    let Some(program_data) = std::env::var_os("ProgramData").map(PathBuf::from) else {
+        anyhow::bail!("no ProgramData directory");
+    };
+    let path = fragment_path(scope, &local_app_data, &program_data);
+    install_niubash_fragment_at(commandline, icon, &path)?;
+    if scope == FragmentScope::User {
+        let _ = remove_legacy_inline_profiles(commandline, icon, candidate_settings_paths());
+    }
+    Ok(path)
+}
+
+/// Testable fragment write at an explicit path.
+pub fn install_niubash_fragment_at(
+    commandline: &Path,
+    icon: Option<&Path>,
+    fragment_file: &Path,
+) -> Result<()> {
+    if let Some(parent) = fragment_file.parent() {
+        fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
+    }
+    let formatted = serde_json::to_string_pretty(&fragment_json(commandline, icon))?;
+    fs::write(fragment_file, format!("{formatted}\n"))
+        .with_context(|| format!("write {}", fragment_file.display()))?;
+    Ok(())
+}
+
+/// Remove legacy inline Niubash profiles that are byte-equivalent (as
+/// JSON values) to the old generated entry. Returns the settings files
+/// changed. Customised profiles (any differing field) are preserved.
+pub fn remove_legacy_inline_profiles(
+    commandline: &Path,
+    icon: Option<&Path>,
+    settings_paths: Vec<PathBuf>,
+) -> Result<Vec<PathBuf>> {
+    let legacy = niubash_profile(commandline, icon, None);
+    let mut changed = Vec::new();
+    for settings_path in settings_paths {
+        if !settings_path.is_file() {
+            continue;
+        }
+        let mut root = read_settings_or_default(&settings_path)?;
+        let before = profiles_list(&root).map(|list| list.len()).unwrap_or(0);
+        {
+            let list = profiles_list_mut(&mut root);
+            list.retain(|candidate| candidate != &legacy);
+        }
+        let after = profiles_list(&root).map(|list| list.len()).unwrap_or(0);
+        if after != before {
+            let formatted = serde_json::to_string_pretty(&root)?;
+            fs::write(&settings_path, format!("{formatted}\n"))
+                .with_context(|| format!("write {}", settings_path.display()))?;
+            changed.push(settings_path);
+        }
+    }
+    Ok(changed)
+}
+
+/// `--set-default` (design §7.2): the only remaining `settings.json`
+/// write — set the *current user's* `defaultProfile` to the Niubash
+/// GUID in each existing candidate settings file.
+pub fn set_default_niubash_profile() -> Result<Vec<PathBuf>> {
+    let mut updated = Vec::new();
+    for settings_path in candidate_settings_paths() {
+        if !settings_path.is_file() {
+            continue;
+        }
+        let mut root = read_settings_or_default(&settings_path)?;
+        root.as_object_mut()
+            .expect("settings root is an object")
+            .insert("defaultProfile".to_string(), json!(NIU_PROFILE_GUID));
+        let formatted = serde_json::to_string_pretty(&root)?;
+        fs::write(&settings_path, format!("{formatted}\n"))
+            .with_context(|| format!("write {}", settings_path.display()))?;
+        updated.push(settings_path);
+    }
+    Ok(updated)
+}
+
 /// Set `font.face` on an existing Niubash profile without creating one.
 /// Settings files without the profile are left untouched.
 pub fn set_niubash_profile_font(face: &str) -> Result<ProfileInstallSummary> {
@@ -444,6 +580,98 @@ mod tests {
         // And the same check over stable alone stays false — the probe is
         // per settings file, not per machine-wide assumption.
         assert!(!niubash_profile_registered_in(&[stable]));
+    }
+
+    #[test]
+    fn fragment_paths_split_by_scope() {
+        let local = Path::new(r"C:\Users\a\AppData\Local");
+        let data = Path::new(r"C:\ProgramData");
+        assert_eq!(
+            fragment_path(FragmentScope::User, local, data),
+            local
+                .join("Microsoft")
+                .join("Windows Terminal")
+                .join("Fragments")
+                .join("Niubash")
+                .join("niubash.json")
+        );
+        assert_eq!(
+            fragment_path(FragmentScope::Machine, local, data),
+            data.join("Microsoft")
+                .join("Windows Terminal")
+                .join("Fragments")
+                .join("Niubash")
+                .join("niubash.json")
+        );
+    }
+
+    #[test]
+    fn fragment_json_uses_forward_slashes_quoted_commandline_and_ico() {
+        let doc = fragment_json(
+            Path::new(r"C:\Program Files\Niubash\niu.exe"),
+            Some(Path::new(
+                r"C:\Program Files\Niubash\assets\niubash-icon.ico",
+            )),
+        );
+        let profile = &doc["profiles"][0];
+        assert_eq!(profile["guid"], NIU_PROFILE_GUID);
+        assert_eq!(profile["name"], "Niubash");
+        assert_eq!(
+            profile["commandline"],
+            "\"C:/Program Files/Niubash/niu.exe\""
+        );
+        assert_eq!(
+            profile["icon"],
+            "C:/Program Files/Niubash/assets/niubash-icon.ico"
+        );
+        assert_eq!(profile["startingDirectory"], "%USERPROFILE%");
+    }
+
+    #[test]
+    fn fragment_write_is_bom_free_and_round_trips() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp
+            .path()
+            .join("Fragments")
+            .join("Niubash")
+            .join("niubash.json");
+        install_niubash_fragment_at(Path::new(r"C:\Program Files\Niubash\niu.exe"), None, &file)
+            .unwrap();
+        let bytes = fs::read(&file).unwrap();
+        assert_ne!(&bytes[..3], b"\xef\xbb\xbf", "no UTF-8 BOM");
+        let parsed: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(parsed["profiles"][0]["name"], "Niubash");
+    }
+
+    #[test]
+    fn legacy_cleanup_removes_only_the_uncustomised_generated_profile() {
+        let temp = tempfile::tempdir().unwrap();
+        let settings = temp.path().join("settings.json");
+        let exe = Path::new("C:/Program Files/Niubash/niu.exe");
+        // Stage a settings file whose inline profile is exactly the old
+        // generated entry, plus a second settings file with a customised
+        // one (extra field).
+        install_niubash_profile_in_settings(exe, None, false, None, [settings.clone()]).unwrap();
+        let custom = temp.path().join("custom.json");
+        let mut root = json!({
+            "profiles": { "list": [ {
+                "guid": NIU_PROFILE_GUID, "name": "Niubash",
+                "commandline": "C:/Program Files/Niubash/niu.exe",
+                "startingDirectory": "%USERPROFILE%", "hidden": false,
+                "colorScheme": "Tango Dark"
+            } ] }
+        });
+        fs::write(&custom, serde_json::to_string_pretty(&root).unwrap()).unwrap();
+        root["profiles"]["list"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("colorScheme");
+        let changed =
+            remove_legacy_inline_profiles(exe, None, vec![settings.clone(), custom.clone()])
+                .unwrap();
+        assert_eq!(changed, vec![settings.clone()]);
+        let kept: Value = serde_json::from_str(&fs::read_to_string(custom).unwrap()).unwrap();
+        assert_eq!(kept["profiles"]["list"].as_array().unwrap().len(), 1);
     }
 
     #[test]

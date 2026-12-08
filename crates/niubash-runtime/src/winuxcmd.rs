@@ -465,6 +465,44 @@ fn prepend_root_dirs_to_path(root: &Path, exe: &Path) -> Result<PathBuf> {
         .parent()
         .ok_or_else(|| anyhow!("winuxcmd.exe has no parent directory"))?
         .to_path_buf();
+
+    // niubash#1144 §4.3: a per-machine install injects BOTH layers, user
+    // block first (machine block first under
+    // `WPM_SCOPE_PRIORITY=machine`); the pair sits before the inherited
+    // PATH, or after it under `NIU_USER_PATH_FIRST=1`, with its internal
+    // order preserved either way. Invalid priority values are ignored
+    // here and flagged by `niu doctor`.
+    #[cfg(windows)]
+    if let Some(app_root) = root.parent() {
+        if crate::install_scope::InstallScope::of(app_root)
+            == crate::install_scope::InstallScope::AllUsers
+        {
+            if let Some(user_root) = crate::dual_layer::user_root() {
+                let priority = crate::dual_layer::ScopePriority::parse(
+                    std::env::var("WPM_SCOPE_PRIORITY").ok().as_deref(),
+                )
+                .unwrap_or(crate::dual_layer::ScopePriority::User);
+                let blocks =
+                    crate::dual_layer::session_path_blocks(&user_root, root, app_root, priority);
+                let current_path = std::env::var("PATH").unwrap_or_default();
+                let new_path = if user_path_first() {
+                    path_with_dirs_appended(&current_path, &blocks)
+                } else {
+                    path_with_dirs_prepended(&current_path, &blocks)
+                };
+                if new_path != current_path {
+                    std::env::set_var("PATH", &new_path);
+                }
+                log::debug!(
+                    "dual-layer PATH injected (user root {}, machine root {})",
+                    user_root.display(),
+                    root.display()
+                );
+                return Ok(exe_dir);
+            }
+        }
+    }
+
     let dirs = injected_path_dirs(root, exe);
 
     let current_path = std::env::var("PATH").unwrap_or_default();
@@ -1076,6 +1114,33 @@ fn path_list_separator() -> char {
 fn auto_activate_bundled_winuxcmd(exe: &Path) {
     if std::env::var_os("NIU_SKIP_WINUXCMD_ACTIVATION").is_some() {
         return;
+    }
+
+    // niubash#1144 §4.1.2: in an all-users install the machine links are
+    // built by the installer. A non-elevated process must never attempt
+    // `wpm links rebuild` or the activation script against the
+    // administrator-owned machine root — it can only burn startup time
+    // on a doomed write. Broken machine links are a diagnostic, not a
+    // startup failure.
+    #[cfg(windows)]
+    {
+        let winuxcmd_root = installation_root(exe);
+        if let Some(app_root) = winuxcmd_root.parent() {
+            let blocked = crate::dual_layer::machine_activation_blocked(
+                crate::install_scope::InstallScope::of(app_root),
+                crate::install_scope::process_is_elevated(),
+                crate::msix::is_packaged(),
+            );
+            if blocked {
+                if !has_required_command_links(&session_link_bin(exe), exe) {
+                    log::debug!(
+                        "machine layer links are damaged; an administrator must repair \
+                         or reinstall (niubash#1144)"
+                    );
+                }
+                return;
+            }
+        }
     }
 
     let link_bin = session_link_bin(exe);

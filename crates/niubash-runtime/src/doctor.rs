@@ -365,6 +365,37 @@ pub fn run_doctor(skill_files: &[crate::skill::SkillFile]) -> anyhow::Result<()>
             let root = crate::shell_links::find_installation_root(&exe);
             let scope = crate::install_scope::InstallScope::of(&root);
             writeln!(out, "  {info}{}", install_scope_row(scope, &root))?;
+
+            // niubash#1144 §4.5/§8.5: dual-layer detail, all-users only.
+            if scope == crate::install_scope::InstallScope::AllUsers {
+                let machine_root = crate::dual_layer::machine_root(&root);
+                let user_root = crate::dual_layer::user_root();
+                let user_status = crate::associate::status_current_exe_scoped(
+                    crate::associate::AssociationScope::User,
+                )
+                .ok();
+                let machine_status = crate::associate::status_current_exe_scoped(
+                    crate::associate::AssociationScope::Machine,
+                )
+                .ok();
+                for line in dual_layer_rows(
+                    user_root.as_deref(),
+                    &machine_root,
+                    std::env::var("NIU_ROOT").ok().as_deref(),
+                    crate::winuxcmd::command_links_ready(),
+                    std::env::var("WPM_SCOPE_PRIORITY").ok().as_deref(),
+                    user_status
+                        .as_ref()
+                        .map(|s| s.this_install_registered)
+                        .unwrap_or(false),
+                    machine_status
+                        .as_ref()
+                        .map(|s| s.this_install_registered)
+                        .unwrap_or(false),
+                ) {
+                    writeln!(out, "  {info}{line}")?;
+                }
+            }
         }
     }
 
@@ -786,6 +817,75 @@ fn install_scope_row(scope: crate::install_scope::InstallScope, root: &Path) -> 
             display(root)
         ),
     }
+}
+
+/// The dual-layer doctor rows of niubash#1144 §4.5, pure form.
+#[allow(clippy::too_many_arguments)]
+fn dual_layer_rows(
+    user_root: Option<&Path>,
+    machine_root: &Path,
+    niu_root: Option<&str>,
+    machine_links_ready: bool,
+    scope_priority_raw: Option<&str>,
+    user_association_registered: bool,
+    machine_association_registered: bool,
+) -> Vec<String> {
+    let mut rows = vec![
+        " install mode        machine-wide".to_string(),
+        format!(" machine root        {}", display(machine_root)),
+    ];
+    match user_root {
+        Some(root) => rows.push(format!(" user root           {}", display(root))),
+        None => rows.push(" user root           (unavailable)".to_string()),
+    }
+    rows.push(format!(
+        " NIU_ROOT            {}",
+        niu_root.unwrap_or("(user root)")
+    ));
+    rows.push(
+        " scope availability  machine scope available to elevated shells; \
+         user scope is the default"
+            .to_string(),
+    );
+    rows.push(if machine_links_ready {
+        " machine links       healthy".to_string()
+    } else {
+        " machine links       damaged — an administrator must repair or reinstall".to_string()
+    });
+    if crate::dual_layer::ScopePriority::parse(scope_priority_raw).is_err() {
+        rows.push(format!(
+            " WPM_SCOPE_PRIORITY  invalid value {:?} — ignored (use 'user' or 'machine')",
+            scope_priority_raw.unwrap_or_default()
+        ));
+    }
+    rows.push(format!(
+        " associations        user scope: {}; machine scope: {}",
+        if user_association_registered {
+            "registered"
+        } else {
+            "not registered"
+        },
+        if machine_association_registered {
+            "registered"
+        } else {
+            "not registered"
+        },
+    ));
+    // §8.5 defensive net.
+    if crate::dual_layer::association_hint_needed(
+        crate::install_scope::InstallScope::AllUsers,
+        machine_association_registered,
+        user_association_registered,
+    ) {
+        rows.push(" hint: run 'niu associate' to add Niubash to your Open-with menu".to_string());
+    } else if !machine_association_registered && user_association_registered {
+        rows.push(
+            " hint: this machine has no machine-wide association; an administrator \
+             can run 'niu associate --scope machine'"
+                .to_string(),
+        );
+    }
+    rows
 }
 
 /// One `niu doctor` advisory row for a bundled-shim shape violation
