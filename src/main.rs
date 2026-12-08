@@ -4917,7 +4917,7 @@ fn install_windows_terminal_profile(_rest: &[String]) -> anyhow::Result<()> {
 fn install_windows_terminal_shortcuts(rest: &[String]) -> anyhow::Result<()> {
     if !rest.iter().any(|arg| arg == "--quiet") {
         println!(
-            "niu: --install-wt-shortcuts is deprecated; shortcuts are installed              in a single form by the installer and are no longer rewritten"
+            "niu: --install-wt-shortcuts is deprecated; shortcuts are installed in a single form by the installer and are no longer rewritten"
         );
     }
     Ok(())
