@@ -1162,10 +1162,7 @@ mod tests {
         );
         let err = validate_scope_use(AssociationScope::Machine, InstallScope::AllUsers, false)
             .unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            "this scope requires an elevated shell"
-        );
+        assert_eq!(err.to_string(), "this scope requires an elevated shell");
         assert!(
             validate_scope_use(AssociationScope::Machine, InstallScope::AllUsers, true).is_ok()
         );
