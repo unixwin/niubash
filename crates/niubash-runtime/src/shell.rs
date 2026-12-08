@@ -2594,6 +2594,7 @@ impl Shell {
         normalize_executor_home_env(self.session_mut(), &home_dir);
         ensure_windows_profile_env(self.session_mut(), &home_dir);
         ensure_prompt_terminal_env(self.session_mut());
+        drop_inherited_prompt_env(self.session_mut());
         // GNU shell.c:1833 run_startup_files: the login profile chain is
         // checked first and replaces the interactive-RC alternative — a
         // login shell sources /etc/profile and the first user profile
@@ -6743,6 +6744,47 @@ fn ensure_prompt_terminal_env(session: &mut Session) {
     {
         session.variables().set("COLUMNS", "80");
     }
+}
+
+/// niubash#1192: drop the inherited `PROMPT` variable before any
+/// interactive startup file runs. `PROMPT` is cmd.exe's prompt
+/// template (`$P$G` by default): cmd exports it to every child
+/// process, but it has no meaning in bash — nothing in niu or rubash
+/// reads it. It is nevertheless live ammunition for plugin sources:
+/// upstream oh-my-bash (oh-my-bash.sh:152-153) treats a non-empty
+/// `$PROMPT` as a pre-seeded prompt and runs
+/// `export PS1='\['$PROMPT'\]'`, wrapping the whole value in
+/// readline's non-printing markers `\[ ... \]`, so a cmd-launched
+/// session whose startup sources oh-my-bash renders a completely
+/// blank prompt (the literal text is declared zero-width).
+/// PowerShell exports no `PROMPT`, which is why only cmd launches
+/// hit it.
+///
+/// The shield is the variable itself, not one call site: the
+/// generated loader is only the first reader — an rc file, a
+/// hand-sourced plugin, or any other framework code in the session
+/// reads the same inherited value (the reporter's verified repro
+/// sources oh-my-bash.sh by hand under --norc, where the generated
+/// loader never runs), so save/clear/restore around the loader's
+/// own source would leave the class open. Dropping the value here,
+/// in the interactive startup funnel beside the other
+/// inherited-environment fixups, closes every reader at once.
+///
+/// Scope: this funnel runs only for interactive shells, and only
+/// the inherited value is dropped — a `PROMPT` the user sets in
+/// their rc or at the prompt is a deliberate in-session act and
+/// stands, and non-interactive faces never pass through here (no
+/// prompt exists there, and a script may legitimately pass the
+/// variable through to its own children). Windows only: the
+/// inherited value is a Windows-parent artifact (cmd.exe is the
+/// exporter); on other hosts an exported `PROMPT` is a deliberate
+/// act by the calling shell's user, not litter from a foreign
+/// shell's prompt machinery.
+fn drop_inherited_prompt_env(session: &mut Session) {
+    if !cfg!(windows) {
+        return;
+    }
+    session.variables().unset("PROMPT");
 }
 
 /// niubash#1061: When stdin is not a terminal (piped / redirected / headless
@@ -13982,6 +14024,45 @@ gap7_widget() {
         // it is a builder-seeded exported var, and exported session
         // vars mirror into the process env by design.)
         assert!(std::env::var("NIU_GAP6_PROBE_VAR").is_err());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn issue1192_inherited_prompt_dropped_on_windows() {
+        let mut session = rubash::api::Session::builder()
+            .build()
+            .expect("test session builds");
+        session.variables().set("PROMPT", "$P$G");
+        session.variables().set("NIU_1192_NEIGHBOR", "kept");
+        super::drop_inherited_prompt_env(&mut session);
+        // The cmd.exe litter is gone, so no startup reader (the
+        // generated loader, an rc file, a hand-sourced plugin) can
+        // claim PS1 from it the way oh-my-bash.sh:152-153 does.
+        assert_eq!(session.variables().resolved_value("PROMPT"), None);
+        // Neighbouring variables are not the fixup's business.
+        assert_eq!(
+            session.variables().resolved_value("NIU_1192_NEIGHBOR"),
+            Some("kept".to_string())
+        );
+        // Idempotent: a second pass with no PROMPT present is a no-op.
+        super::drop_inherited_prompt_env(&mut session);
+        assert_eq!(session.variables().resolved_value("PROMPT"), None);
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn issue1192_inherited_prompt_kept_off_windows() {
+        // The drop is Windows-scoped: off Windows an exported PROMPT
+        // is the calling user's deliberate act, not cmd.exe litter.
+        let mut session = rubash::api::Session::builder()
+            .build()
+            .expect("test session builds");
+        session.variables().set("PROMPT", "$P$G");
+        super::drop_inherited_prompt_env(&mut session);
+        assert_eq!(
+            session.variables().resolved_value("PROMPT"),
+            Some("$P$G".to_string())
+        );
     }
 
     #[test]
