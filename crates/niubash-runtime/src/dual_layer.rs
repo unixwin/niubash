@@ -180,7 +180,6 @@ fn comparable_entry(value: &str) -> String {
 
 #[cfg(windows)]
 mod win_user_path {
-    use super::*;
     use windows_sys::Win32::Foundation::ERROR_SUCCESS;
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegCreateKeyExW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,

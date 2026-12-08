@@ -1178,7 +1178,7 @@ mod tests {
     #[test]
     fn scopes_register_and_remove_independently() {
         let exe = Path::new(r"C:\Program Files\Niubash\niu.exe");
-        let mut user_store = InMemoryAssociationStore::new();
+        let user_store = InMemoryAssociationStore::new();
         let mut machine_store = InMemoryAssociationStore::new();
         register_in_store(&mut machine_store, exe, false).unwrap();
         assert!(status_in_store(&machine_store, exe).this_install_registered);

@@ -245,6 +245,15 @@ fn to_wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+#[cfg(windows)]
+fn wide_to_string(buffer: &[u16]) -> String {
+    let end = buffer
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..end])
+}
+
 /// Write one `.lnk` file per `plan` through the shell link COM object.
 /// The parent directory is created if missing (`IPersistFile::Save` does
 /// not create it and answers ERROR_PATH_NOT_FOUND otherwise).

@@ -1646,6 +1646,42 @@ mod tests {
         assert!(!row.contains("shipped"), "{row}");
     }
 
+    /// niubash#1144 §4.5/§8.5: dual-layer rows carry both roots, link
+    /// health, the invalid-priority warning, and the association hints.
+    #[test]
+    fn dual_layer_rows_cover_the_doctor_contract() {
+        let rows = dual_layer_rows(
+            Some(Path::new(r"C:\Users\a\AppData\Local\Niubash\root")),
+            Path::new(r"C:\Program Files\Niubash\winuxcmd"),
+            None,
+            false,
+            Some("sideways"),
+            false,
+            false,
+        );
+        let joined = rows.join("\n");
+        assert!(joined.contains("machine-wide"), "{joined}");
+        assert!(joined.contains("machine links       damaged"), "{joined}");
+        assert!(joined.contains("invalid value"), "{joined}");
+        assert!(
+            joined.contains("hint: run 'niu associate' to add Niubash to your Open-with menu"),
+            "{joined}"
+        );
+        // Machine empty but user registered: the admin-directed hint.
+        let rows = dual_layer_rows(
+            Some(Path::new(r"C:\U\root")),
+            Path::new(r"C:\M\winuxcmd"),
+            Some(r"C:\U\root"),
+            true,
+            None,
+            true,
+            false,
+        );
+        let joined = rows.join("\n");
+        assert!(joined.contains("niu associate --scope machine"), "{joined}");
+        assert!(!joined.contains("invalid value"), "{joined}");
+    }
+
     /// niubash#1144: each scope names itself, and only the all-users row
     /// warns that updating the tree needs administrator approval.
     #[test]
