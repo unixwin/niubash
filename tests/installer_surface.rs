@@ -602,7 +602,13 @@ fn delete_entries_match_only_retired_shapes() {
     // Shapes the [InstallDelete] comment sanctions: generated backup shapes
     // only. An exact name must be a retired binary (allow-listed here).
     const SANCTIONED_SHAPES: [&str; 3] = ["*.bak-*", "*.old-*", "*.niu-old-*"];
-    const RETIRED_EXACT: [&str; 1] = ["{app}\\niubash.exe"];
+    // niubash#1144 §7.2: the two WT fragment directories this install
+    // owns, deleted exactly (never by wildcard).
+    const RETIRED_EXACT: [&str; 3] = [
+        "{app}\\niubash.exe",
+        "{commonappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
+        "{localappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
+    ];
 
     for section in ["InstallDelete", "UninstallDelete"] {
         for (number, value) in section_entries(&lines, section, "Name") {
