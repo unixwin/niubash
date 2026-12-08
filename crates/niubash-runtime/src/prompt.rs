@@ -963,6 +963,14 @@ mod tests {
     }
 
     #[test]
+    fn issue1192_ignore_marker_wrapped_prompt_preserves_inner_text() {
+        let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let prompt = BashPrompt::new("\x01$P$G\x02".to_string(), String::new());
+        let rendered_left = prompt.render_prompt_left();
+        assert_eq!(rendered_left, "$P$G");
+    }
+
+    #[test]
     fn bash_prompt_marker_strip_keeps_right_align_split_working() {
         let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // The oh-my-bash powerline-multiline shape (niubash#169): the surgery
