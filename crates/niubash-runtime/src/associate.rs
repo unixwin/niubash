@@ -1238,7 +1238,7 @@ mod tests {
     /// leaves the other intact (§8.3 per-scope ownership).
     #[test]
     fn scopes_register_and_remove_independently() {
-        let exe = Path::new(r"C:\Program Files\Niubash\niu.exe");
+        let exe = Path::new("C:/Program Files/Niubash/niu.exe");
         let user_store = InMemoryAssociationStore::new();
         let mut machine_store = InMemoryAssociationStore::new();
         register_in_store(&mut machine_store, exe, false).unwrap();
