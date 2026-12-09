@@ -6785,7 +6785,7 @@ fn completion_event() -> ReedlineEvent {
 // The fields are the parse result: the production consumer
 // (config migration) validates with the Ok/Err alone, and the
 // field-level assertions live in this module's pins.
-#[allow(dead_code)]
+#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug)]
 pub(crate) struct KeymapBindRule {
     pub keyseq: String,
