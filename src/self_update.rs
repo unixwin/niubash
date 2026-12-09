@@ -71,6 +71,7 @@ impl Default for SelfUpdateOptions {
 
 /// Whether `CI` counts as truthy (design §9.1): `1`/`true`/`yes`,
 /// case-insensitive.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn ci_truthy(value: Option<&str>) -> bool {
     value.is_some_and(|raw| {
         let raw = raw.trim();
@@ -81,6 +82,7 @@ fn ci_truthy(value: Option<&str>) -> bool {
 /// The §9.1 fail-fast decision, pure form: a non-elevated per-machine
 /// self-update must not prompt — and must stop before any download —
 /// when any non-interactive condition holds.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn elevation_blocked(
     scope: InstallScope,
     process_elevated: bool,

@@ -99,7 +99,8 @@ fn post_uninstall_removes_app_dirs_from_user_path() {
         .map(|at| &handler[at..])
         .expect("the cleanup must be wired to the post-uninstall step");
     assert!(
-        post_uninstall.contains("RemoveInstallDirsFromPath(False);"),
-        "the user PATH cleanup must actually be called after uninstall:\n{handler}"
+        handler.contains("CapturedUninstallMachineScope := ThisInstallIsMachineScope();")
+            && post_uninstall.contains("RemoveInstallDirsFromPath(CapturedUninstallMachineScope);"),
+        "the scoped PATH cleanup must capture scope before uninstall and run after uninstall:\n{handler}"
     );
 }
