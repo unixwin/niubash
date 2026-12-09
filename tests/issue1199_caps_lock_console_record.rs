@@ -53,12 +53,7 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     fn write_records(handle: HANDLE, records: &[INPUT_RECORD]) {
         let mut written = 0u32;
         let ok = unsafe {
-            WriteConsoleInputW(
-                handle,
-                records.as_ptr(),
-                records.len() as u32,
-                &mut written,
-            )
+            WriteConsoleInputW(handle, records.as_ptr(), records.len() as u32, &mut written)
         };
         assert!(ok != 0 && written as usize == records.len());
     }
@@ -73,7 +68,13 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         let mut read = 0u32;
         let origin = COORD { X: 0, Y: 0 };
         if unsafe {
-            ReadConsoleOutputCharacterW(handle, buffer.as_mut_ptr(), cells as u32, origin, &mut read)
+            ReadConsoleOutputCharacterW(
+                handle,
+                buffer.as_mut_ptr(),
+                cells as u32,
+                origin,
+                &mut read,
+            )
         } == 0
         {
             return String::new();

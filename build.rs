@@ -287,12 +287,7 @@ fn export_readline_abi() {
 /// in `tests/readline_abi_exports.rs` now also fails the build if a
 /// delay-load stub ever lands outside its descriptor's IAT range again.
 /// (`pub` only so that `#[path]`-included test reaches this list.)
-pub const DELAY_LOADED_DLLS: [&str; 4] = [
-    "ole32.dll",
-    "winhttp.dll",
-    "ws2_32.dll",
-    "iphlpapi.dll",
-];
+pub const DELAY_LOADED_DLLS: [&str; 4] = ["ole32.dll", "winhttp.dll", "ws2_32.dll", "iphlpapi.dll"];
 
 /// Delay-load [`DELAY_LOADED_DLLS`] into the `niu` executable. MSVC only:
 /// `/DELAYLOAD` is a link.exe (and lld-link) switch with no GNU ld

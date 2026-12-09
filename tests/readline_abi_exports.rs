@@ -461,7 +461,8 @@ fn pe_delay_load_layout(image: &[u8]) -> (Vec<u32>, Vec<u32>) {
                 continue;
             }
             let stub_rva = base + index as u32;
-            let slot_rva = (i64::from(stub_rva) + 7
+            let slot_rva = (i64::from(stub_rva)
+                + 7
                 + i64::from(i32::from_le_bytes(window[3..7].try_into().unwrap())))
                 as u32;
             if u64_at(file_offset(slot_rva)) == image_base + u64::from(stub_rva) {
