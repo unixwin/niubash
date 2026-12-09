@@ -36,7 +36,7 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
 
     fn key_record(vk: u16, scan: u16, ch: u16, state: u32, down: bool) -> INPUT_RECORD {
         let mut record: INPUT_RECORD = unsafe { std::mem::zeroed() };
-        record.EventType = KEY_EVENT;
+        record.EventType = KEY_EVENT as u16;
         record.Event = INPUT_RECORD_0 {
             KeyEvent: KEY_EVENT_RECORD {
                 bKeyDown: i32::from(down),
