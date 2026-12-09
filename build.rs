@@ -250,17 +250,14 @@ fn export_readline_abi() {
     }
 }
 
-/// System DLLs `niu.exe` imports only for interactive, network, installer
-/// or diagnostic features (niubash#352). The loader maps and initializes
+/// System DLLs `niu.exe` imports only for network, installer or
+/// diagnostic features (niubash#352). The loader maps and initializes
 /// every static import before `main` runs, whether or not the invocation
 /// ever calls into it, and `niu -c` — the per-command face agents, CI and
 /// git hooks spawn — calls none of these:
 ///
-/// * `user32.dll` — the line editor's clipboard and keyboard-layout
-///   translation, and the orphan-console window check (reached only for a
-///   console allocated to this process alone);
-/// * `shell32.dll` / `ole32.dll` — known folders, `ShellExecuteW`, `.lnk`
-///   shortcuts, and rubash's `/proc/<pid>/cmdline` view;
+/// * `ole32.dll` — COM for `.lnk` shortcuts and rubash's
+///   `/proc/<pid>/cmdline` view;
 /// * `winhttp.dll` — self-update and plugin downloads;
 /// * `ws2_32.dll` — rubash's `/dev/tcp` and `/dev/udp` redirections;
 /// * `iphlpapi.dll` — rubash's `/proc/net/dev` view.
@@ -268,14 +265,29 @@ fn export_readline_abi() {
 /// A stand-alone probe importing exactly this set measured 19.2 ms per
 /// process start against 10.6 ms with the set delay-loaded (hyperfine, 80
 /// runs, Windows 10 x64), so the static imports alone cost every start
-/// ~8 ms. The MSVC delay-load helper binds each DLL on its first call, so
-/// the paths that do use them behave exactly as before. The set imports
-/// functions only (delay-loading cannot bind data imports).
-/// `tests/readline_abi_exports.rs` audits the built binary's import tables
-/// against this list (`pub` only so that `#[path]`-included test reaches it).
-pub const DELAY_LOADED_DLLS: [&str; 6] = [
-    "user32.dll",
-    "shell32.dll",
+/// ~8 ms. The set imports functions only (delay-loading cannot bind data
+/// imports).
+///
+/// `user32.dll` and `shell32.dll` used to be in this set and are
+/// deliberately NOT any more (niubash#1199). Delay-loading is only sound
+/// when the linker emits exactly one import-name/thunk group per DLL,
+/// whose slots all live inside the single registered `ImgDelayDescr`
+/// IAT range: `__delayLoadHelper2` turns the called thunk's address into
+/// an index into that range. For `user32.dll` and `shell32.dll` the
+/// MSVC link of the shipped 1.5.4 binary emitted a second, disjoint stub
+/// group (the clipboard and keyboard-layout calls the vendored
+/// crossterm line editor and `arboard` pull in, and `ShellExecuteExW`),
+/// whose slots sit *outside* the descriptor's IAT range. The first call
+/// through such a stub computed a negative index and read far outside
+/// the import name table — an access violation that killed the process
+/// the first time a key record fell through to `get_char_for_key`
+/// (Caps Lock, Num Lock, Scroll Lock, Pause, …) or the clipboard was
+/// touched. Both DLLs are mapped into every interactive Windows session
+/// anyway, so they go back to plain static imports; the delay-load audit
+/// in `tests/readline_abi_exports.rs` now also fails the build if a
+/// delay-load stub ever lands outside its descriptor's IAT range again.
+/// (`pub` only so that `#[path]`-included test reaches this list.)
+pub const DELAY_LOADED_DLLS: [&str; 4] = [
     "ole32.dll",
     "winhttp.dll",
     "ws2_32.dll",
