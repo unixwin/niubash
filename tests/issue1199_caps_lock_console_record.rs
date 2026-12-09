@@ -22,11 +22,11 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     use std::time::{Duration, Instant};
     use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        CreateFileW, GetFileType, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
     use windows_sys::Win32::System::Console::{
-        GetConsoleWindow, WriteConsoleInputW, INPUT_RECORD, INPUT_RECORD_0, KEY_EVENT,
-        KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
+        GetConsoleWindow, GetStdHandle, WriteConsoleInputW, INPUT_RECORD, INPUT_RECORD_0,
+        KEY_EVENT, KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
     };
 
     const VK_CAPITAL: u16 = 0x14;
@@ -98,6 +98,18 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         ]
     }
 
+    // niu chooses interactive vs script mode from the standard handle
+    // types: any redirected handle (pipe or file — CI runners, nextest)
+    // means script mode, where records written to the console input are
+    // never read. Skip in that case instead of failing spuriously.
+    const FILE_TYPE_CHAR: u32 = 0x0002;
+    let redirected = [-10i32, -11, -12]
+        .iter()
+        .any(|&which| unsafe { GetFileType(GetStdHandle(which)) != FILE_TYPE_CHAR });
+    if redirected {
+        eprintln!("SKIP issue1199: a standard handle is redirected (script mode)");
+        return;
+    }
     if unsafe { GetConsoleWindow() }.is_null() {
         eprintln!("SKIP issue1199: test host has no console");
         return;

@@ -378,7 +378,7 @@ fn feature_only_system_dlls_stay_delay_loaded() {
 /// `lea rax, [rip + slot]` / `jmp __tailMerge<dll>`; before resolution the
 /// IAT slot it names holds the thunk's own address, which is how genuine
 /// thunks are told apart from identical byte patterns inside real code.
-#[cfg(all(windows, target_env = "msvc"))]
+#[cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))]
 fn pe_delay_load_layout(image: &[u8]) -> (Vec<u32>, Vec<u32>) {
     let u16_at = |offset: usize| u16::from_le_bytes([image[offset], image[offset + 1]]);
     let u32_at = |offset: usize| u32::from_le_bytes(image[offset..offset + 4].try_into().unwrap());
@@ -481,7 +481,7 @@ fn pe_delay_load_layout(image: &[u8]) -> (Vec<u32>, Vec<u32>) {
 /// violation (Caps Lock at the prompt was the shortest path to it). Every
 /// delay-load thunk in the image must name a slot inside some registered
 /// descriptor's IAT — no exceptions, for every delay-loaded DLL.
-#[cfg(all(windows, target_env = "msvc"))]
+#[cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))]
 #[test]
 fn delay_load_stubs_stay_inside_descriptor_iat() {
     let binary = env!("CARGO_BIN_EXE_niu");
