@@ -322,9 +322,14 @@ fn pe_import_dlls(image: &[u8]) -> (Vec<String>, Vec<String>) {
 /// `main` runs, so the feature-only system DLLs build.rs delay-loads must
 /// never reappear in the static import table — a dependency bump or a new
 /// `windows-sys` call cannot silently put the ~8 ms back on every `niu -c`.
-/// The always-referenced ones (the editor's clipboard and the known-folder
-/// lookup) must show up in the delay-load table, proving the switches
-/// reached the linker rather than the imports merely vanishing.
+/// Every entry must also show up in the delay-load table, proving the
+/// switches reached the linker rather than the imports merely vanishing.
+///
+/// niubash#1199: `user32.dll`, `shell32.dll` and `ws2_32.dll` are the
+/// deliberate exception — they must stay OUT of the delay-load table and
+/// IN the static one. Their delay-load thunk groups split in the MSVC
+/// link (see build.rs), and a first call through a stub outside the
+/// registered descriptor IAT crashed the process.
 #[cfg(all(windows, target_env = "msvc"))]
 #[test]
 fn feature_only_system_dlls_stay_delay_loaded() {
@@ -345,10 +350,159 @@ fn feature_only_system_dlls_stay_delay_loaded() {
         "{binary} statically imports {statically_imported:?}; build.rs must keep every \
          DELAY_LOADED_DLLS entry delay-loaded (static imports: {static_dlls:?})"
     );
-    for dll in ["user32.dll", "shell32.dll"] {
+    for dll in build_rs::DELAY_LOADED_DLLS {
         assert!(
             delay_dlls.iter().any(|name| name == dll),
             "{dll} is missing from the delay-load table of {binary}: {delay_dlls:?}"
         );
     }
+    for dll in ["user32.dll", "shell32.dll", "ws2_32.dll"] {
+        assert!(
+            !delay_dlls.iter().any(|name| name == dll),
+            "{dll} is delay-loaded in {binary}; niubash#1199: its delay-load thunk \
+             groups split in the MSVC link and the first call through an out-of-range \
+             stub crashes in __delayLoadHelper2 — keep it statically imported"
+        );
+        assert!(
+            static_dlls.iter().any(|name| name == dll),
+            "{dll} is missing from the static import table of {binary}: {static_dlls:?}"
+        );
+    }
+}
+
+/// The delay-load descriptors of a PE image (name, IAT slot RVAs) and every
+/// delay-load thunk the linker emitted, as `(descriptor_slots, stub_slots)`
+/// in RVA space.
+///
+/// A delay-load thunk is the 12-byte sequence
+/// `lea rax, [rip + slot]` / `jmp __tailMerge<dll>`; before resolution the
+/// IAT slot it names holds the thunk's own address, which is how genuine
+/// thunks are told apart from identical byte patterns inside real code.
+#[cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))]
+fn pe_delay_load_layout(image: &[u8]) -> (Vec<u32>, Vec<u32>) {
+    let u16_at = |offset: usize| u16::from_le_bytes([image[offset], image[offset + 1]]);
+    let u32_at = |offset: usize| u32::from_le_bytes(image[offset..offset + 4].try_into().unwrap());
+    let u64_at = |offset: usize| u64::from_le_bytes(image[offset..offset + 8].try_into().unwrap());
+
+    let pe = u32_at(0x3c) as usize;
+    assert_eq!(&image[pe..pe + 4], b"PE\0\0", "not a PE image");
+    let section_count = u16_at(pe + 6) as usize;
+    let optional = pe + 24;
+    let optional_size = u16_at(pe + 20) as usize;
+    let pe32_plus = u16_at(optional) == 0x20b;
+    let image_base = if pe32_plus {
+        u64_at(optional + 24)
+    } else {
+        u64::from(u32_at(optional + 28))
+    };
+    let directories = optional + if pe32_plus { 112 } else { 96 };
+    // (virtual address, virtual size, raw pointer, characteristics)
+    let sections: Vec<(u32, u32, u32, u32)> = (0..section_count)
+        .map(|index| {
+            let header = optional + optional_size + 40 * index;
+            let virtual_size = u32_at(header + 8).max(u32_at(header + 16));
+            (
+                u32_at(header + 12),
+                virtual_size,
+                u32_at(header + 20),
+                u32_at(header + 36),
+            )
+        })
+        .collect();
+    let file_offset = |rva: u32| -> usize {
+        let (base, _, raw, _) = sections
+            .iter()
+            .copied()
+            .find(|(base, size, _, _)| rva >= *base && rva < base + size)
+            .unwrap_or_else(|| panic!("RVA {rva:#x} is outside every section"));
+        (rva - base + raw) as usize
+    };
+    let field_rva = |entry: usize, field: usize| -> u32 {
+        let value = u32_at(entry + field);
+        if u32_at(entry) & 1 == 1 {
+            value
+        } else {
+            (u64::from(value) - image_base) as u32
+        }
+    };
+
+    // ImgDelayDescr: 32 bytes — attributes +0, name +4, module handle
+    // +8, IAT +12, import name table +16. The name-table entry count is
+    // the IAT slot count.
+    let mut descriptor_slots = Vec::new();
+    let delay_rva = u32_at(directories + 13 * 8);
+    if delay_rva != 0 {
+        let mut entry = file_offset(delay_rva);
+        while u32_at(entry + 4) != 0 {
+            let iat = field_rva(entry, 12);
+            let int = field_rva(entry, 16);
+            let mut index = 0;
+            while u64_at(file_offset(int + 8 * index)) != 0 {
+                descriptor_slots.push(iat + 8 * index);
+                index += 1;
+            }
+            entry += 32;
+        }
+    }
+
+    // Scan executable sections for thunks. A candidate counts only when
+    // the slot it names still holds the candidate's own address, exactly
+    // as the linker leaves an unresolved delay IAT.
+    let mut stub_slots = Vec::new();
+    for (base, size, raw, characteristics) in &sections {
+        if characteristics & 0x2000_0000 == 0 {
+            continue; // not IMAGE_SCN_MEM_EXECUTE
+        }
+        let start = *raw as usize;
+        let bytes = &image[start..start + *size as usize];
+        for index in 0..bytes.len().saturating_sub(12) {
+            let window = &bytes[index..index + 12];
+            if window[0] != 0x48 || window[1] != 0x8d || window[2] != 0x05 || window[7] != 0xe9 {
+                continue;
+            }
+            let stub_rva = base + index as u32;
+            let slot_rva = (i64::from(stub_rva)
+                + 7
+                + i64::from(i32::from_le_bytes(window[3..7].try_into().unwrap())))
+                as u32;
+            if u64_at(file_offset(slot_rva)) == image_base + u64::from(stub_rva) {
+                stub_slots.push(slot_rva);
+            }
+        }
+    }
+    (descriptor_slots, stub_slots)
+}
+
+/// niubash#1199: `__delayLoadHelper2` converts the called thunk's IAT
+/// address into an index into the registered descriptor's IAT. The shipped
+/// 1.5.4 link emitted extra `user32.dll`/`shell32.dll` thunks whose slots
+/// sit outside every descriptor range, so the first call through one read
+/// outside the import name table and killed the process with an access
+/// violation (Caps Lock at the prompt was the shortest path to it). Every
+/// delay-load thunk in the image must name a slot inside some registered
+/// descriptor's IAT — no exceptions, for every delay-loaded DLL.
+#[cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))]
+#[test]
+fn delay_load_stubs_stay_inside_descriptor_iat() {
+    let binary = env!("CARGO_BIN_EXE_niu");
+    let image = fs::read(binary).unwrap_or_else(|error| panic!("read {binary}: {error}"));
+    let (descriptor_slots, stub_slots) = pe_delay_load_layout(&image);
+    assert!(
+        !descriptor_slots.is_empty() && !stub_slots.is_empty(),
+        "delay-load layout of {binary} did not parse: {} descriptor slots, {} stubs",
+        descriptor_slots.len(),
+        stub_slots.len()
+    );
+    let known: HashSet<u32> = descriptor_slots.iter().copied().collect();
+    let stray: Vec<u32> = stub_slots
+        .iter()
+        .copied()
+        .filter(|slot| !known.contains(slot))
+        .collect();
+    assert!(
+        stray.is_empty(),
+        "{binary} has delay-load thunks pointing at IAT slots outside every registered \
+         ImgDelayDescr range: {stray:#x?}; __delayLoadHelper2 would compute an \
+         out-of-range index for them and crash on first call (niubash#1199)"
+    );
 }
