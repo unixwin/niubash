@@ -7,7 +7,17 @@ This document records which test targets run in CI, which run on a nightly/manua
 The ~10k-test integration corpus (`crates/rubash/tests/`, 1,176 files / 10,352 `#[test]` functions) referenced in `niubash#955` lives in the upstream [`unixwin/rubash`](https://github.com/unixwin/rubash) repository rather than this repository:
 
 - **Upstream `rubash` coverage (`rubash#3600`):** `rubash/.github/workflows/ci.yml` now runs `pin-stem-census` (`scripts/ci-run-pin-stems.sh` + `scripts/ci-pin-exclusions.txt`) on `ubuntu-latest` with `nextest` `terminate-after = 3` (90s hard kill).
-- **`coproc_redirect_order_matters_both_ways`:** Lives in `rubash/tests/issue1644_1655_coproc_dup_stderr_regressions.rs` (not in `niubash`). It still hangs on Windows when invoked directly against `rubash` and is tracked upstream.
+- **`niubash`-side coverage (`niubash#955`):** `.github/workflows/rubash-suite.yml` runs the same census from this repo, against the sibling `../rubash` checkout niubash actually compiles with — path dependencies are not workspace members, so no `ci.yml` run ever executed these tests. Ubuntu leg nightly (04:37 UTC, hard, bashdb fixture included); Windows leg weekly (Mondays 05:51 UTC, `continue-on-error`, no bashdb fixture). Schedule/dispatch only, never per-PR: upstream already censuses per-PR, and a full compile+run is far too heavy to multiply across every niubash PR.
+- **`coproc_redirect_order_matters_both_ways`:** Lives in `rubash` as a module of the grouped crate `tests/issues_1500_1699.rs` (`tests/issues_1500_1699/issue1644_1655_coproc_dup_stderr_regressions.rs`, not in `niubash`). It still hangs on Windows when invoked directly against `rubash` and is tracked upstream; under the census the sibling's `ci` profile kills it by name at 90s instead of sticking the job.
+
+### What still does not run (cross-repo)
+
+The census is fail-loud — a stem missing from the run errors the job — so every gap below is a recorded decision in the sibling's `scripts/ci-pin-exclusions.txt`, not an accident:
+
+- **`multi_session_isolation` (TIMING):** single `#[test]` whose serial+concurrent Executor matrix exceeds the 90s per-test budget (>283s observed on Linux). On-demand local run only (`cargo test --test multi_session_isolation` in the sibling tree) until the matrix is bounded.
+- **Known-red stems and grouped-crate modules** listed in `scripts/ci-pin-exclusions.txt` (pins-first stems whose fix has not landed, product/ENV/TIMING reds from the first full census): they run nowhere until their adjudication lands. That file is the single source of truth for the baseline — a stale entry (renamed stem, undeclared module) fails the census job rather than silently keeping a stem unrun, and a stem whose fix lands must have its line deleted in the same PR.
+- **ELSEWHERE stems** — `cli_tests`, `regression`, `marker_leak_golden`: already run in dedicated lanes of `rubash`'s own CI (the `cli-tests` job, the windows-latest `regression` job, and the marker-leak lane of the `rust` job), so the census excludes them rather than running them twice.
+- **Fixture-gated stems on the Windows leg:** the weekly Windows leg prepares no bashdb fixture, so bashdb-gated stems skip there; they keep real coverage on the nightly Ubuntu leg, which builds the fixture inside `../rubash` exactly as upstream's census job does.
 
 Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 163 integration test files (153 top-level `tests/*.rs` + 10 in `crates/niubash-runtime/tests/`) plus the two crates' unit tests, organized into the three tiers below.
 
