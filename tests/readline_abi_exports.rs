@@ -325,9 +325,9 @@ fn pe_import_dlls(image: &[u8]) -> (Vec<String>, Vec<String>) {
 /// Every entry must also show up in the delay-load table, proving the
 /// switches reached the linker rather than the imports merely vanishing.
 ///
-/// niubash#1199: `user32.dll` and `shell32.dll` are the deliberate
-/// exception — they must stay OUT of the delay-load table and IN the
-/// static one. Their delay-load thunk groups split in the shipped MSVC
+/// niubash#1199: `user32.dll`, `shell32.dll` and `ws2_32.dll` are the
+/// deliberate exception — they must stay OUT of the delay-load table and
+/// IN the static one. Their delay-load thunk groups split in the MSVC
 /// link (see build.rs), and a first call through a stub outside the
 /// registered descriptor IAT crashed the process.
 #[cfg(all(windows, target_env = "msvc"))]
@@ -356,7 +356,7 @@ fn feature_only_system_dlls_stay_delay_loaded() {
             "{dll} is missing from the delay-load table of {binary}: {delay_dlls:?}"
         );
     }
-    for dll in ["user32.dll", "shell32.dll"] {
+    for dll in ["user32.dll", "shell32.dll", "ws2_32.dll"] {
         assert!(
             !delay_dlls.iter().any(|name| name == dll),
             "{dll} is delay-loaded in {binary}; niubash#1199: its delay-load thunk \
