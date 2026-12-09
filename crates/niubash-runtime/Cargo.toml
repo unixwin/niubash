@@ -35,25 +35,18 @@ readline-abi = { version = "0.1.0", git = "https://github.com/unixwin/ruline", r
 # a dead session on every startup (niubash#355 finding 3). 0.50 aborted.
 # ruline is on its own 0.1.x version line; keep this semver floor in sync.
 ruline = { version = "=0.1.0" }
-fd-lock = "4.0"
 anyhow = "1.0"
-thiserror = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml = "0.8"
 dirs = "5.0"
-filetime = "0.2"
 sha2 = "0.10"
-colored = "2.1"
 log = "0.4"
-env_logger = "0.10"
 nu-ansi-term = "0.50"
 # Display-width model shared with reedline's painter: the prompt channel's
 # right-align split (niubash#169) must count CJK and wide glyphs exactly the
 # way the editor's cursor accounting does.
 unicode-width = "0.2"
-globset = "0.4"
-glob = "0.3"
 png = "0.17"
 crossterm = { version = "0.27", default-features = false, features = ["event-stream", "windows"] }
 # the 0.52-era editor API speaks crossterm 0.29; the paste-chunk detector inspects the
