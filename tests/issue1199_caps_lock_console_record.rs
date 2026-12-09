@@ -7,46 +7,29 @@
 //! `get_char_for_key`, whose first delay-loaded `user32.dll` call went
 //! through a thunk whose IAT slot sits outside the registered
 //! `ImgDelayDescr` range of the shipped MSVC link, so
-//! `__delayLoadHelper2` computed a negative index and faulted. ConPTY
-//! byte streams can never carry a Caps Lock record (there is no VT
-//! encoding for it), so this test drives a real console instead: the
-//! child gets `CREATE_NEW_CONSOLE`, the test attaches to that console and
-//! writes genuine `KEY_EVENT_RECORD`s with `WriteConsoleInputW`, exactly
-//! like the console host does for a physical key press.
+//! `__delayLoadHelper2` computed a negative index and faulted.
+//!
+//! ConPTY byte streams can never carry a Caps Lock record (there is no
+//! VT encoding for it), so this test drives a real console instead: the
+//! child inherits the test process's console — the same arrangement as a
+//! user at a physical keyboard — and the test writes genuine
+//! `KEY_EVENT_RECORD`s into that console's input with
+//! `WriteConsoleInputW`. Hosts without a console skip.
 
 #[cfg(windows)]
 #[test]
 fn issue1199_caps_lock_record_keeps_shell_alive() {
-    use std::io::Write as _;
-    use std::os::windows::process::CommandExt as _;
     use std::time::{Duration, Instant};
     use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
     use windows_sys::Win32::System::Console::{
-        AttachConsole, FreeConsole, GetConsoleScreenBufferInfo, GetConsoleWindow,
-        ReadConsoleOutputCharacterW, WriteConsoleInputW, CONSOLE_SCREEN_BUFFER_INFO, COORD,
-        INPUT_RECORD, INPUT_RECORD_0, KEY_EVENT, KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
+        GetConsoleScreenBufferInfo, GetConsoleWindow, ReadConsoleOutputCharacterW,
+        WriteConsoleInputW, CONSOLE_SCREEN_BUFFER_INFO, COORD, INPUT_RECORD, INPUT_RECORD_0,
+        KEY_EVENT, KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
     };
 
-    fn console_device(name: &str, access: u32) -> HANDLE {
-        let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
-        unsafe {
-            CreateFileW(
-                wide.as_ptr(),
-                access,
-                FILE_SHARE_READ | FILE_SHARE_WRITE,
-                std::ptr::null(),
-                OPEN_EXISTING,
-                0,
-                std::ptr::null_mut(),
-            )
-        }
-    }
-
-    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
     const VK_CAPITAL: u16 = 0x14;
     const VK_RETURN: u16 = 0x0D;
     const CAPSLOCK_ON: u32 = 0x0080;
@@ -100,30 +83,47 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         String::from_utf16_lossy(&buffer)
     }
 
-    // Detach from our console, attach to the child's, and put everything
-    // back on drop — the rest of the suite keeps running on this process.
-    struct ConsoleSwap;
-    impl ConsoleSwap {
-        fn attach_to(pid: u32) -> Option<Self> {
-            unsafe {
-                if GetConsoleWindow().is_null() {
-                    return None; // test host has no console to lend
-                }
-                if FreeConsole() == 0 || AttachConsole(pid) == 0 {
-                    let _ = AttachConsole(ATTACH_PARENT_PROCESS);
-                    return None;
-                }
-            }
-            Some(Self)
+    fn console_device(name: &str) -> HANDLE {
+        let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                std::ptr::null_mut(),
+            )
         }
     }
-    impl Drop for ConsoleSwap {
-        fn drop(&mut self) {
-            unsafe {
-                let _ = FreeConsole();
-                let _ = AttachConsole(ATTACH_PARENT_PROCESS);
-            }
+
+    // Type text the way a physical keyboard reports it: real virtual-key
+    // codes alongside the translated characters, then Enter.
+    fn type_line(records: &mut Vec<INPUT_RECORD>, text: &str, state: u32) {
+        for ch in text.encode_utf16() {
+            let c = char::from_u32(u32::from(ch)).unwrap_or(' ');
+            let vk = match c {
+                'a'..='z' | 'A'..='Z' | '0'..='9' => c.to_ascii_uppercase() as u16,
+                ' ' => 0x20,
+                _ => 0,
+            };
+            records.push(key_record(vk, 0, ch, state, true));
+            records.push(key_record(vk, 0, ch, state, false));
         }
+        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, true));
+        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, false));
+    }
+
+    if unsafe { GetConsoleWindow() }.is_null() {
+        eprintln!("SKIP issue1199: test host has no console");
+        return;
+    }
+    let conin = console_device("CONIN$");
+    let conout = console_device("CONOUT$");
+    if conin.is_null() || conin as isize == -1 || conout.is_null() || conout as isize == -1 {
+        eprintln!("SKIP issue1199: cannot open console devices");
+        return;
     }
 
     let root = std::env::temp_dir().join(format!(
@@ -137,48 +137,23 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     std::fs::create_dir_all(&root).expect("create sandbox home");
     std::fs::write(root.join(".niubashrc"), "PS1='N1199> '\n").expect("write rc");
 
-    let spawned = std::process::Command::new(env!("CARGO_BIN_EXE_niu"))
+    // No CREATE_NEW_CONSOLE: the child shares this console, exactly like
+    // a shell started from an existing terminal window.
+    let mut child = match std::process::Command::new(env!("CARGO_BIN_EXE_niu"))
         .env("HOME", &root)
         .env("USERPROFILE", &root)
         .env("LOCALAPPDATA", &root)
         .env("APPDATA", &root)
         .env("NIU_LANG", "en")
-        .creation_flags(CREATE_NEW_CONSOLE)
-        .spawn();
-    let mut child = match spawned {
+        .spawn()
+    {
         Ok(child) => child,
         Err(error) => {
-            eprintln!("SKIP issue1199: cannot spawn niu with a new console: {error}");
+            eprintln!("SKIP issue1199: cannot spawn niu: {error}");
             let _ = std::fs::remove_dir_all(&root);
             return;
         }
     };
-    let pid = child.id();
-
-    // Startup: banner + prompt on the child's own console.
-    std::thread::sleep(Duration::from_secs(3));
-    assert!(
-        child.try_wait().expect("poll child").is_none(),
-        "niu exited during startup"
-    );
-
-    let Some(_swap) = ConsoleSwap::attach_to(pid) else {
-        eprintln!("SKIP issue1199: cannot attach to the child console");
-        let _ = child.kill();
-        let _ = std::fs::remove_dir_all(&root);
-        return;
-    };
-    // CONIN$/CONOUT$ name the attached console directly. GetStdHandle
-    // would be wrong here: a test process started with redirected std
-    // handles keeps them across AttachConsole, so the "console" handles
-    // could silently be files/pipes instead.
-    let conin = console_device("CONIN$", GENERIC_READ | GENERIC_WRITE);
-    let conout = console_device("CONOUT$", GENERIC_READ | GENERIC_WRITE);
-    assert!(
-        !conin.is_null() && conin as isize != -1 && !conout.is_null() && conout as isize != -1,
-        "cannot open the child console devices"
-    );
-    // From here on the child must not outlive the test, even on panic.
     struct KillOnDrop<'a>(&'a mut std::process::Child);
     impl Drop for KillOnDrop<'_> {
         fn drop(&mut self) {
@@ -187,8 +162,15 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
             }
         }
     }
-    let mut guard = KillOnDrop(&mut child);
-    let child = &mut *guard.0;
+    let _guard = KillOnDrop(&mut child);
+    let child = _guard.0;
+
+    // Startup: banner + prompt on the shared console.
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(
+        child.try_wait().expect("poll child").is_none(),
+        "niu exited during startup"
+    );
 
     // The reporter's key press: Caps Lock down+up, console state carrying
     // CAPSLOCK_ON, no character — the record that falls through the
@@ -206,27 +188,10 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         "niu died after a Caps Lock record (niubash#1199 regression)"
     );
 
-    // Still responsive: type a command as key records and read the echo
-    // back off the child's screen buffer. Records carry the same virtual
-    // key codes a physical keyboard produces — a zero VK with only a
-    // UnicodeChar set is not accepted as typing.
-    fn type_text(records: &mut Vec<INPUT_RECORD>, text: &str, state: u32) {
-        for ch in text.encode_utf16() {
-            let c = char::from_u32(u32::from(ch)).unwrap_or(' ');
-            let vk = match c {
-                'a'..='z' | 'A'..='Z' | '0'..='9' => c.to_ascii_uppercase() as u16,
-                ' ' => 0x20,
-                _ => 0,
-            };
-            records.push(key_record(vk, 0, ch, state, true));
-            records.push(key_record(vk, 0, ch, state, false));
-        }
-        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, true));
-        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, false));
-    }
-
+    // Still responsive: type a command and read its output back off the
+    // screen buffer (the typed echo plus the printed result = 2 hits).
     let mut records: Vec<INPUT_RECORD> = Vec::new();
-    type_text(&mut records, "echo ISSUE1199ALIVE", CAPSLOCK_ON);
+    type_line(&mut records, "echo ISSUE1199ALIVE", CAPSLOCK_ON);
     write_records(conin, &records);
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -240,13 +205,12 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     }
     assert!(
         screen.matches("ISSUE1199ALIVE").count() >= 2,
-        "typed command did not execute after Caps Lock; screen:\n{screen}"
+        "typed command did not execute after Caps Lock"
     );
-    let _ = std::io::stdout().flush();
 
     // Clean shutdown through the same console.
     let mut records: Vec<INPUT_RECORD> = Vec::new();
-    type_text(&mut records, "exit", 0);
+    type_line(&mut records, "exit", 0);
     write_records(conin, &records);
     let deadline = Instant::now() + Duration::from_secs(5);
     let status = loop {
@@ -262,7 +226,6 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         status.is_some_and(|status| status.success()),
         "niu did not exit cleanly after `exit`: {status:?}"
     );
-    drop(_swap);
     let _ = std::fs::remove_dir_all(&root);
 }
 
