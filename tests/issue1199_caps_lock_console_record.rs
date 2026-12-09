@@ -25,9 +25,8 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
     use windows_sys::Win32::System::Console::{
-        GetConsoleScreenBufferInfo, GetConsoleWindow, ReadConsoleOutputCharacterW,
-        WriteConsoleInputW, CONSOLE_SCREEN_BUFFER_INFO, COORD, INPUT_RECORD, INPUT_RECORD_0,
-        KEY_EVENT, KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
+        GetConsoleWindow, WriteConsoleInputW, INPUT_RECORD, INPUT_RECORD_0, KEY_EVENT,
+        KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
     };
 
     const VK_CAPITAL: u16 = 0x14;
@@ -58,31 +57,6 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         assert!(ok != 0 && written as usize == records.len());
     }
 
-    fn scrape(handle: HANDLE) -> String {
-        let mut info: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
-        if unsafe { GetConsoleScreenBufferInfo(handle, &mut info) } == 0 {
-            return String::new();
-        }
-        let cells = (info.dwSize.X as usize) * (info.dwSize.Y as usize);
-        let mut buffer = vec![0u16; cells];
-        let mut read = 0u32;
-        let origin = COORD { X: 0, Y: 0 };
-        if unsafe {
-            ReadConsoleOutputCharacterW(
-                handle,
-                buffer.as_mut_ptr(),
-                cells as u32,
-                origin,
-                &mut read,
-            )
-        } == 0
-        {
-            return String::new();
-        }
-        buffer.truncate(read as usize);
-        String::from_utf16_lossy(&buffer)
-    }
-
     fn console_device(name: &str) -> HANDLE {
         let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
         unsafe {
@@ -109,6 +83,7 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
             let vk = match c {
                 'a'..='z' | 'A'..='Z' | '0'..='9' => c.to_ascii_uppercase() as u16,
                 ' ' => 0x20,
+                '>' | '.' => 0xBE,
                 _ => 0,
             };
             records.push(key_record(vk, 0, ch, state, true));
@@ -128,9 +103,8 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         return;
     }
     let conin = console_device("CONIN$");
-    let conout = console_device("CONOUT$");
-    if conin.is_null() || conin as isize == -1 || conout.is_null() || conout as isize == -1 {
-        eprintln!("SKIP issue1199: cannot open console devices");
+    if conin.is_null() || conin as isize == -1 {
+        eprintln!("SKIP issue1199: cannot open console input");
         return;
     }
 
@@ -153,6 +127,7 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         .env("LOCALAPPDATA", &root)
         .env("APPDATA", &root)
         .env("NIU_LANG", "en")
+        .current_dir(&root)
         .spawn()
     {
         Ok(child) => child,
@@ -196,26 +171,32 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         "niu died after a Caps Lock record (niubash#1199 regression)"
     );
 
-    // Still responsive: type a command and read its output back off the
-    // screen buffer (the typed echo plus the printed result = 2 hits).
+    // Still responsive: type a command that leaves a file behind — the
+    // marker appearing on disk is unambiguous proof the line executed,
+    // with no dependence on screen-buffer scraping.
+    let marker = root.join("issue1199marker");
     let mut records: Vec<INPUT_RECORD> = Vec::new();
-    type_text(&mut records, "echo ISSUE1199ALIVE", CAPSLOCK_ON);
+    type_text(
+        &mut records,
+        "echo ISSUE1199ALIVE>issue1199marker",
+        CAPSLOCK_ON,
+    );
     write_records(conin, &records);
     std::thread::sleep(Duration::from_millis(400));
     write_records(conin, &press_enter());
 
     let deadline = Instant::now() + Duration::from_secs(5);
-    let mut screen = String::new();
+    let mut executed = false;
     while Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(250));
-        screen = scrape(conout);
-        if screen.matches("ISSUE1199ALIVE").count() >= 2 {
+        if std::fs::read_to_string(&marker).is_ok_and(|text| text.contains("ISSUE1199ALIVE")) {
+            executed = true;
             break;
         }
+        std::thread::sleep(Duration::from_millis(200));
     }
     assert!(
-        screen.matches("ISSUE1199ALIVE").count() >= 2,
-        "typed command did not execute after Caps Lock"
+        executed,
+        "typed command did not execute after Caps Lock (no marker file)"
     );
 
     // Clean shutdown through the same console.
