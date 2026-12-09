@@ -99,8 +99,11 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     }
 
     // Type text the way a physical keyboard reports it: real virtual-key
-    // codes alongside the translated characters, then Enter.
-    fn type_line(records: &mut Vec<INPUT_RECORD>, text: &str, state: u32) {
+    // codes alongside the translated characters. The Enter goes in a
+    // separate write afterwards — batched into the same burst as the
+    // text, the editor's paste/typeahead detection treats the whole
+    // thing as a paste and the Enter inserts instead of submitting.
+    fn type_text(records: &mut Vec<INPUT_RECORD>, text: &str, state: u32) {
         for ch in text.encode_utf16() {
             let c = char::from_u32(u32::from(ch)).unwrap_or(' ');
             let vk = match c {
@@ -111,8 +114,13 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
             records.push(key_record(vk, 0, ch, state, true));
             records.push(key_record(vk, 0, ch, state, false));
         }
-        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, true));
-        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, false));
+    }
+
+    fn press_enter() -> Vec<INPUT_RECORD> {
+        vec![
+            key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, true),
+            key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, false),
+        ]
     }
 
     if unsafe { GetConsoleWindow() }.is_null() {
@@ -191,8 +199,10 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     // Still responsive: type a command and read its output back off the
     // screen buffer (the typed echo plus the printed result = 2 hits).
     let mut records: Vec<INPUT_RECORD> = Vec::new();
-    type_line(&mut records, "echo ISSUE1199ALIVE", CAPSLOCK_ON);
+    type_text(&mut records, "echo ISSUE1199ALIVE", CAPSLOCK_ON);
     write_records(conin, &records);
+    std::thread::sleep(Duration::from_millis(400));
+    write_records(conin, &press_enter());
 
     let deadline = Instant::now() + Duration::from_secs(5);
     let mut screen = String::new();
@@ -210,8 +220,10 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
 
     // Clean shutdown through the same console.
     let mut records: Vec<INPUT_RECORD> = Vec::new();
-    type_line(&mut records, "exit", 0);
+    type_text(&mut records, "exit", 0);
     write_records(conin, &records);
+    std::thread::sleep(Duration::from_millis(400));
+    write_records(conin, &press_enter());
     let deadline = Instant::now() + Duration::from_secs(5);
     let status = loop {
         if let Some(status) = child.try_wait().expect("poll child") {
