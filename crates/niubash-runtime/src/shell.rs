@@ -2455,6 +2455,7 @@ impl Shell {
                 println!("{}", crate::setup_wizard::session_apply_notice());
             }
             Ok(code) => {
+                self.session_exit_jump = None;
                 log::warn!(
                     "{} exited with status {} during the setup re-apply",
                     path.display(),
@@ -2463,6 +2464,7 @@ impl Shell {
                 eprintln!("{}", crate::setup_wizard::session_apply_failed_notice());
             }
             Err(err) => {
+                self.session_exit_jump = None;
                 log::warn!(
                     "{} failed during the setup re-apply: {}",
                     path.display(),
@@ -3559,11 +3561,9 @@ impl Shell {
     /// contract's `notify_terminal_size`, which writes `LINES` then
     /// `COLUMNS` as plain (non-exported) shell variables the same way
     /// `bind_variable` does in the C.
-    pub(crate) fn refresh_winsize_variables(&mut self) {
-        let Some((columns, rows)) = crate::terminal::terminal_size() else {
-            return;
-        };
-        self.apply_terminal_size_observation(columns, rows, cfg!(not(unix)));
+    pub(crate) fn refresh_winsize_variables(&mut self) -> Option<i32> {
+        let (columns, rows) = crate::terminal::terminal_size()?;
+        self.apply_terminal_size_observation(columns, rows, cfg!(not(unix)))
     }
 
     /// Linux / Windows mailbox wire number for `SIGWINCH` (matches
@@ -3600,9 +3600,9 @@ impl Shell {
         columns: u16,
         rows: u16,
         synthesize_winch_on_resize: bool,
-    ) {
+    ) -> Option<i32> {
         if columns == 0 || rows == 0 {
-            return;
+            return None;
         }
         let resized = self
             .last_terminal_size
@@ -3615,14 +3615,24 @@ impl Shell {
         }
 
         if resized && self.has_active_winch_trap() {
+            let prior_jump = self.session_exit_jump.take();
             if synthesize_winch_on_resize {
                 self.session_mut().inject_signal(Self::SIGWINCH_WIRE_NUMBER);
             }
             self.run_boundary_trap_poll();
+            self.sync_process_cwd_from_executor_pwd();
+            self.sync_process_path_from_executor_path();
+            self.sync_alias_mirror_from_executor();
             use std::io::Write as _;
             let _ = std::io::stdout().flush();
             let _ = std::io::stderr().flush();
+            let poll_jump = self.session_exit_jump.take();
+            if poll_jump.is_none() {
+                self.session_exit_jump = prior_jump;
+            }
+            return poll_jump;
         }
+        None
     }
 
     /// Compute the current title for `run_title_hooks`.
@@ -14338,10 +14348,34 @@ gap7_widget() {
         shell
             .execute_interactive_line("trap 'exit 7' WINCH")
             .unwrap();
-        shell.apply_terminal_size_observation(100, 30, true);
-        assert_eq!(shell.take_session_exit_jump(), None);
+        assert_eq!(shell.apply_terminal_size_observation(100, 30, true), None);
 
-        shell.apply_terminal_size_observation(120, 40, true);
-        assert_eq!(shell.take_session_exit_jump(), Some(7));
+        assert_eq!(
+            shell.apply_terminal_size_observation(120, 40, true),
+            Some(7)
+        );
+        assert_eq!(shell.take_session_exit_jump(), None);
+    }
+
+    #[test]
+    fn issue1215_winch_observation_isolates_prior_session_exit_jump() {
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        shell
+            .execute_interactive_line("WINCH_SEEN=0; trap 'WINCH_SEEN=1' WINCH")
+            .unwrap();
+        assert_eq!(shell.apply_terminal_size_observation(100, 30, true), None);
+
+        // A stale jump from outside the resize poll must never be reported as a
+        // resize exit, whether or not a resize occurs.
+        shell.session_exit_jump = Some(9);
+        assert_eq!(shell.apply_terminal_size_observation(100, 30, true), None);
+        assert_eq!(shell.apply_terminal_size_observation(120, 40, true), None);
+        assert_eq!(
+            shell.session().variable_value("WINCH_SEEN").as_deref(),
+            Some("1")
+        );
+        assert_eq!(shell.take_session_exit_jump(), Some(9));
     }
 }
