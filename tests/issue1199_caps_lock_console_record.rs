@@ -103,7 +103,8 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     // means script mode, where records written to the console input are
     // never read. Skip in that case instead of failing spuriously.
     const FILE_TYPE_CHAR: u32 = 0x0002;
-    let redirected = [-10i32, -11, -12]
+    // STD_INPUT_HANDLE / STD_OUTPUT_HANDLE / STD_ERROR_HANDLE (-10/-11/-12).
+    let redirected = [0xFFFF_FFF6u32, 0xFFFF_FFF5, 0xFFFF_FFF4]
         .iter()
         .any(|&which| unsafe { GetFileType(GetStdHandle(which)) != FILE_TYPE_CHAR });
     if redirected {
