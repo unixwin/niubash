@@ -4771,14 +4771,30 @@ fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
         println!("{}", user.render());
         println!("[machine scope — HKLM\\Software\\Classes]");
         println!("{}", machine.render());
-        let winner = if user.this_install_registered {
-            "user"
-        } else if machine.this_install_registered {
-            "machine"
+        // The winning scope is decided by registration PRESENCE: an
+        // HKCU ProgID overrides the HKLM one for this user even when a
+        // different install owns it. Ownership is reported separately
+        // so the two are never conflated.
+        let (winner, winner_status) = if user.registered_install_root.is_some() {
+            ("user", &user)
+        } else if machine.registered_install_root.is_some() {
+            ("machine", &machine)
         } else {
-            "none"
+            ("none", &user)
         };
-        println!("effective for you       : {winner} scope wins");
+        if winner == "none" {
+            println!("effective for you       : no scope registered");
+        } else if winner_status.this_install_registered {
+            println!("effective for you       : {winner} scope wins (this install)");
+        } else {
+            println!(
+                "effective for you       : {winner} scope wins (another install: {})",
+                winner_status
+                    .registered_install_root
+                    .as_deref()
+                    .unwrap_or("unknown")
+            );
+        }
         return Ok(());
     }
 

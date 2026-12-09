@@ -431,6 +431,33 @@ fn installer_never_names_an_absolute_foreign_location() {
     );
 }
 
+/// Remove occurrences of the sanctioned WT fragment paths from
+/// `line`, but only where the path is a complete operand: the
+/// character after it must not continue the path (not a letter, digit
+/// or path-ish punctuation), so a sibling name like
+/// `...\Fragments\Niubash-backup\marker` keeps its full text and is
+/// scanned as the foreign location it is.
+fn strip_sanctioned_fragment_dirs(line: &str) -> String {
+    let mut stripped = line.to_string();
+    for path in SANCTIONED_FRAGMENT_DIRS {
+        let mut search_from = 0;
+        while let Some(found) = stripped[search_from..].find(path) {
+            let start = search_from + found;
+            let end = start + path.len();
+            let continues = stripped[end..].chars().next().is_some_and(|c| {
+                c.is_ascii_alphanumeric() || matches!(c, '\\' | '/' | '-' | '_' | '.')
+            });
+            if continues {
+                search_from = end;
+            } else {
+                stripped.replace_range(start..end, "");
+                search_from = start;
+            }
+        }
+    }
+    stripped
+}
+
 fn check_no_foreign_locations(lines: &[(usize, String)]) -> Result<(), String> {
     let mut offenders = Vec::new();
     for (number, raw_line) in lines {
@@ -439,13 +466,12 @@ fn check_no_foreign_locations(lines: &[(usize, String)]) -> Result<(), String> {
         }
         // niubash#1144 §7.2: the exact WT fragment paths are sanctioned
         // (only that path — any other {commonappdata} use still folds
-        // to a foreign absolute path below).
-        if raw_line.contains("{commonappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash")
-            || raw_line.contains("{localappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash")
-        {
-            continue;
-        }
-        let expanded = expand_foreign_inno_constants(raw_line);
+        // to a foreign absolute path below). Strip exact occurrences
+        // and scan the rest of the line: a line merely CONTAINING the
+        // sanctioned path as a substring of a longer name must not
+        // exempt the whole line from the scan.
+        let stripped = strip_sanctioned_fragment_dirs(raw_line);
+        let expanded = expand_foreign_inno_constants(&stripped);
         // A drive-letter absolute path: `X:` followed by `\` or `/`, where
         // the letter starts a word (this excludes URL schemes like `https:`).
         let bytes = expanded.as_bytes();
@@ -1079,8 +1105,10 @@ fn routine_body(lines: &[(usize, String)], header_prefix: &str) -> Option<String
 /// an all-users install, invisible to every other account. The user-scope
 /// steps run as the original user (HKCU); the machine-scope steps keep
 /// Setup's elevated identity (HKLM) and must not carry
-/// `runasoriginaluser`. The uninstall hook removes the scope the
-/// registration probe reports, so the two hives cannot drift apart.
+/// `runasoriginaluser`. The uninstall hook removes the scope captured
+/// from the registration probe at usUninstall — Inno deletes the
+/// registration during the log replay, so a probe at usPostUninstall
+/// would always answer "user" — and the two hives cannot drift apart.
 /// (Pin ported from the superseded #1200 pin set; this script's
 /// `--set-default` steps spell `--scope` before `--set-default`.)
 #[test]
@@ -1173,16 +1201,30 @@ fn check_associate_wiring(lines: &[(usize, String)]) -> Result<(), String> {
     let body = routine_body(lines, "procedure RemoveAppFileAssociations(")
         .ok_or_else(|| "RemoveAppFileAssociations must exist".to_string())?;
     for needle in [
-        "ThisInstallIsMachineScope()",
+        "UninstallIsMachineScope()",
         "associate --remove --scope machine --quiet",
         "associate --remove --scope user --quiet",
     ] {
         if !body.contains(needle) {
             return Err(format!(
-                "RemoveAppFileAssociations must read the install's own \
-                 registration (ThisInstallIsMachineScope probes the HKLM \
-                 uninstall key) and remove the scope it reports (missing \
-                 `{needle}`)"
+                "RemoveAppFileAssociations must remove the scope captured \
+                 at usUninstall (UninstallIsMachineScope reads \
+                 CapturedUninstallMachineScope) (missing `{needle}`)"
+            ));
+        }
+    }
+    let body = routine_body(lines, "procedure CurUninstallStepChanged(")
+        .ok_or_else(|| "CurUninstallStepChanged must exist".to_string())?;
+    for needle in [
+        "CapturedUninstallMachineScope := ThisInstallIsMachineScope()",
+        "RemoveInstallDirsFromPath(CapturedUninstallMachineScope)",
+    ] {
+        if !body.contains(needle) {
+            return Err(format!(
+                "CurUninstallStepChanged must capture the registration \
+                 probe (ThisInstallIsMachineScope) at usUninstall, before \
+                 Inno deletes the registration, and sweep the PATH hive \
+                 of the captured scope (missing `{needle}`)"
             ));
         }
     }
@@ -1190,12 +1232,11 @@ fn check_associate_wiring(lines: &[(usize, String)]) -> Result<(), String> {
 }
 
 /// niubash#1144: the uninstall deletes exactly the two sanctioned fragment
-/// directories, each exactly once, as recursive deletes. This script names
-/// both directories in both modes — exactly one of the pair ever exists
-/// (the install mode decides), so the rows are deliberately ungated; a
-/// mode `Check:` on either would leak the other mode's fragment. (Pin
-/// ported from the superseded #1200 pin set, whose script gated each
-/// delete to its own mode instead.)
+/// directories, each exactly once, as recursive deletes, and each gated
+/// on the uninstall's own captured scope. The dirs are per-account
+/// locations: on a multi-account machine BOTH can exist (different
+/// accounts, different modes), so an ungated row would let one mode's
+/// uninstall delete the other mode's fragment.
 #[test]
 fn uninstall_deletes_exactly_the_two_fragment_directories() {
     let lines = script_lines();
@@ -1208,7 +1249,12 @@ fn uninstall_deletes_exactly_the_two_fragment_directories() {
 
 fn check_fragment_deletes(lines: &[(usize, String)]) -> Result<(), String> {
     let rows = section_rows(lines, "UninstallDelete");
-    for path in SANCTIONED_FRAGMENT_DIRS {
+    // (fragment dir, the Check naming the scope that owns it)
+    let expected: [(&str, &str); 2] = [
+        (SANCTIONED_FRAGMENT_DIRS[0], "UninstallIsUserScope"),
+        (SANCTIONED_FRAGMENT_DIRS[1], "UninstallIsMachineScope"),
+    ];
+    for (path, check) in expected {
         let found: Vec<_> = rows
             .iter()
             .filter(|(_, row)| row_value(row, "Name") == Some(path))
@@ -1216,13 +1262,13 @@ fn check_fragment_deletes(lines: &[(usize, String)]) -> Result<(), String> {
         match found.as_slice() {
             [(_, row)]
                 if row_value(row, "Type") == Some("filesandordirs")
-                    && row_value(row, "Check").is_none() => {}
+                    && row_value(row, "Check") == Some(check) => {}
             _ => {
                 return Err(format!(
-                    "[UninstallDelete] must delete `{path}` exactly once as \
-                     filesandordirs with no mode gate (both modes name both \
-                     sanctioned fragment directories; exactly one ever \
-                     exists): {found:?}"
+                    "[UninstallDelete] must delete the Fragments dir `{path}` \
+                     exactly once as filesandordirs gated `Check: {check}` \
+                     (each mode's uninstall deletes only its own mode's \
+                     fragment directory): {found:?}"
                 ));
             }
         }
@@ -1749,4 +1795,18 @@ fn issue1144_mutations_are_rejected() {
     assert!(check_no_foreign_locations(&m).is_err());
     let err = check_fragment_deletes(&m).unwrap_err();
     assert!(err.contains("Fragments"), "{err}");
+
+    // 21. A sibling of the sanctioned fragment directory: the line
+    // CONTAINS the sanctioned path as a substring, so a whole-line
+    // exemption would wave it through — the guard must strip only
+    // exact operands and still fold this to the foreign absolute path
+    // it is.
+    let mut m = base.clone();
+    m.push((
+        999,
+        r"  SaveStringToFile(ExpandConstant('{commonappdata}\Microsoft\Windows Terminal\Fragments\Niubash-backup\marker'), 'x', False);"
+            .to_string(),
+    ));
+    let err = check_no_foreign_locations(&m).unwrap_err();
+    assert!(err.contains("absolute path"), "{err}");
 }

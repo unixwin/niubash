@@ -163,14 +163,17 @@ Type: files; Name: "{app}\winuxcmd\bin\*.niu-old-*"
 Type: files; Name: "{app}\winuxcmd\usr\bin\*.bak-*"
 Type: files; Name: "{app}\winuxcmd\usr\bin\*.old-*"
 Type: files; Name: "{app}\winuxcmd\usr\bin\*.niu-old-*"
-; niubash#1144 §7.2/§10.1: the WT fragment this install wrote. Exactly one
-; of the two is ever present (the mode decides); the other names a
-; directory this install never created, so naming both is inert for the
-; mode that did not write it. These two entries are the sanctioned
-; exception to the {app}-confined delete surface (the fragment lives in
-; WT's own folders by design); tests/installer_surface.rs pins the pair.
-Type: filesandordirs; Name: "{commonappdata}\Microsoft\Windows Terminal\Fragments\Niubash"
-Type: filesandordirs; Name: "{localappdata}\Microsoft\Windows Terminal\Fragments\Niubash"
+; niubash#1144 §7.2/§10.1: the WT fragment this install wrote. Each
+; entry is gated on the uninstall's own captured scope: the two modes'
+; fragment dirs are per-ACCOUNT locations, and on a multi-account
+; machine both can exist at once (one user's per-user install, another
+; context's per-machine install) — an ungated entry would let one
+; mode's uninstall delete the other mode's fragment. These two entries
+; are the sanctioned exception to the {app}-confined delete surface
+; (the fragment lives in WT's own folders by design);
+; tests/installer_surface.rs pins the pair and their Checks.
+Type: filesandordirs; Name: "{commonappdata}\Microsoft\Windows Terminal\Fragments\Niubash"; Check: UninstallIsMachineScope
+Type: filesandordirs; Name: "{localappdata}\Microsoft\Windows Terminal\Fragments\Niubash"; Check: UninstallIsUserScope
 
 ; niubash#1144 §7.1: the single shortcut form in both modes (direct
 ; niu.exe). The niubash#211 WT-form rewrite is deleted — the OS default
@@ -528,11 +531,20 @@ begin
   end;
 end;
 
+var
+  // niubash#1144 §10.1: this uninstall's scope, captured at usUninstall
+  // BEFORE Inno removes the uninstall registration during the log
+  // replay — after that, probing the registration always answers
+  // "user". Association removal, the fragment deletes and the PATH
+  // sweep all read this capture, never a fresh probe.
+  CapturedUninstallMachineScope: Boolean;
+
 // niubash#1144 §10.1: which mode owns THIS uninstall, read from the
 // install's own registration — the HKLM uninstall key whose App Path is
 // {app} means a per-machine install; otherwise the HKCU key does.
 // IsAdminInstallMode cannot answer this at uninstall time (it is also
-// True for an elevated uninstall of a per-user install).
+// True for an elevated uninstall of a per-user install). Probed exactly
+// once, at usUninstall, into CapturedUninstallMachineScope above.
 function ThisInstallIsMachineScope(): Boolean;
 var
   RegisteredPath: string;
@@ -543,6 +555,16 @@ begin
   begin
     Result := SameText(TrimPathSeparators(RegisteredPath), TrimPathSeparators(ExpandConstant('{app}')));
   end;
+end;
+
+function UninstallIsMachineScope(): Boolean;
+begin
+  Result := CapturedUninstallMachineScope;
+end;
+
+function UninstallIsUserScope(): Boolean;
+begin
+  Result := not CapturedUninstallMachineScope;
 end;
 
 procedure RemoveAppFileAssociations();
@@ -558,7 +580,7 @@ begin
     // machine installs clean HKLM (elevated uninstaller), per-user
     // installs clean the uninstalling user's HKCU. Other users' HKCU
     // associations are never touched (§10.2).
-    if ThisInstallIsMachineScope() then
+    if UninstallIsMachineScope() then
     begin
       ScopeArgs := 'associate --remove --scope machine --quiet';
     end
@@ -567,6 +589,13 @@ begin
       ScopeArgs := 'associate --remove --scope user --quiet';
     end;
     Exec(AppExe, ScopeArgs, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode <> 0 then
+    begin
+      // A failed removal must not be silent: the uninstall itself
+      // cannot be rolled back at this point, so leave the failure in
+      // the uninstall log where it can be found and cleaned up by hand.
+      Log('Niubash: ''niu ' + ScopeArgs + ''' exited with code ' + IntToStr(ResultCode) + '; a leftover file association may need manual cleanup.');
+    end;
   end;
 end;
 
@@ -574,6 +603,9 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
+    // Capture the scope FIRST: the registration this probe reads is
+    // removed during the uninstall log replay, before usPostUninstall.
+    CapturedUninstallMachineScope := ThisInstallIsMachineScope();
     RemoveAppFileAssociations();
   end;
   if CurUninstallStep = usPostUninstall then
@@ -581,7 +613,7 @@ begin
     // niubash#1144 §10.1: each uninstall sweeps only its own mode's
     // PATH hive — a per-machine uninstall never edits HKCU's PATH, a
     // per-user uninstall never edits the system PATH.
-    RemoveInstallDirsFromPath(ThisInstallIsMachineScope());
+    RemoveInstallDirsFromPath(CapturedUninstallMachineScope);
   end;
 end;
 

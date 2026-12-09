@@ -344,6 +344,10 @@ pub fn remove_in_store(
         .filter(|s| !s.trim().is_empty());
     let open_command = store.read_default(&format!("{NIUBASH_PROG_ID}\\shell\\open\\command"));
 
+    let app_exe_name = exe_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("niu.exe");
     match &registered_root {
         Some(owner) => {
             if !same_install_root(owner, &install_root_str) {
@@ -354,6 +358,23 @@ pub fn remove_in_store(
         }
         None => {
             if open_command.is_none() {
+                // Recovery for a partially completed earlier removal:
+                // the ProgID tree is gone but the Applications entry
+                // survived (its delete failed after the ProgID delete
+                // succeeded). Judging only the ProgID would report
+                // NotRegistered forever and orphan the entry; when the
+                // Applications open command is exactly this exe's,
+                // finish the removal instead.
+                let app_command_key = format!("Applications\\{app_exe_name}\\shell\\open\\command");
+                let exe_str = exe_path.to_string_lossy().into_owned();
+                if store.read_default(&app_command_key).as_deref()
+                    == Some(format!("\"{exe_str}\" \"%1\"").as_str())
+                {
+                    store.delete_key_tree(&format!("Applications\\{app_exe_name}"))?;
+                    return Ok(AssociationRemoveOutcome::Removed {
+                        install_root: install_root_str,
+                    });
+                }
                 return Ok(AssociationRemoveOutcome::NotRegistered);
             }
         }
@@ -365,10 +386,6 @@ pub fn remove_in_store(
         let _ = store.delete_default(".sh");
     }
     store.delete_key_tree(NIUBASH_PROG_ID)?;
-    let app_exe_name = exe_path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("niu.exe");
     store.delete_key_tree(&format!("Applications\\{app_exe_name}"))?;
 
     Ok(AssociationRemoveOutcome::Removed {
@@ -997,6 +1014,51 @@ mod tests {
         assert!(!status_in_store(&store, install_b).this_install_registered);
         assert_eq!(store.read_default(".sh"), None);
         assert!(store.list_value_names(".sh\\OpenWithProgids").is_empty());
+    }
+
+    #[test]
+    fn remove_recovers_an_orphaned_applications_entry() {
+        // State left by a removal that deleted the ProgID tree and then
+        // failed deleting the Applications entry: only the entry
+        // remains. A retry must finish the removal instead of reporting
+        // NotRegistered and orphaning the entry forever.
+        // (Forward-slash exe paths: `Path::parent`/`file_name` must
+        // decompose the path on any host running this test, not only on
+        // Windows.)
+        let mut store = InMemoryAssociationStore::new();
+        let exe = Path::new("C:/Users/alice/AppData/Local/Programs/Niubash/niu.exe");
+        store
+            .write_default(
+                r"Applications\niu.exe\shell\open\command",
+                r#""C:/Users/alice/AppData/Local/Programs/Niubash/niu.exe" "%1""#,
+            )
+            .unwrap();
+        let outcome = remove_in_store(&mut store, exe).unwrap();
+        assert_eq!(
+            outcome,
+            AssociationRemoveOutcome::Removed {
+                install_root: "C:/Users/alice/AppData/Local/Programs/Niubash".to_string()
+            }
+        );
+        assert_eq!(
+            store.read_default(r"Applications\niu.exe\shell\open\command"),
+            None
+        );
+
+        // An Applications entry pointing at a DIFFERENT exe is not this
+        // install's leftover: it stays untouched and unregistered.
+        let mut store2 = InMemoryAssociationStore::new();
+        store2
+            .write_default(
+                r"Applications\niu.exe\shell\open\command",
+                r#""C:/Tools/Other/niu.exe" "%1""#,
+            )
+            .unwrap();
+        let outcome2 = remove_in_store(&mut store2, exe).unwrap();
+        assert_eq!(outcome2, AssociationRemoveOutcome::NotRegistered);
+        assert!(store2
+            .read_default(r"Applications\niu.exe\shell\open\command")
+            .is_some());
     }
 
     #[test]

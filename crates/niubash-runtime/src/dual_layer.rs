@@ -180,11 +180,14 @@ fn comparable_entry(value: &str) -> String {
 
 #[cfg(windows)]
 mod win_user_path {
-    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegCreateKeyExW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
         HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE,
         REG_SZ,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
     };
 
     const ENVIRONMENT_KEY: &str = "Environment";
@@ -194,7 +197,12 @@ mod win_user_path {
         value.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    pub(super) fn read_user_path() -> Option<String> {
+    /// Tri-state read of the user PATH: `Ok(Some(_))` when a value was
+    /// read, `Ok(None)` when the key or value is genuinely absent, and
+    /// `Err(_)` when the read failed. Callers must not write on `Err`:
+    /// treating a failed read as an empty PATH would replace every
+    /// existing entry on the subsequent write.
+    pub(super) fn read_user_path() -> anyhow::Result<Option<String>> {
         let subkey = to_wide(ENVIRONMENT_KEY);
         let name = to_wide(PATH_VALUE);
         let mut key: HKEY = std::ptr::null_mut();
@@ -208,23 +216,46 @@ mod win_user_path {
                 &mut key,
             )
         };
-        if opened != ERROR_SUCCESS {
-            return None;
+        if opened == ERROR_FILE_NOT_FOUND {
+            return Ok(None);
         }
-        let mut kind = 0_u32;
-        let mut size = 0_u32;
-        // SAFETY: sizing probe with a null data pointer, per the API.
-        let probed = unsafe {
-            RegQueryValueExW(
-                key,
-                name.as_ptr(),
-                std::ptr::null(),
-                &mut kind,
-                std::ptr::null_mut(),
-                &mut size,
-            )
-        };
-        let value = if probed == ERROR_SUCCESS && (kind == REG_SZ || kind == REG_EXPAND_SZ) {
+        if opened != ERROR_SUCCESS {
+            anyhow::bail!("opening HKCU\\Environment failed with code {opened}");
+        }
+        let value = read_path_value(key, &name);
+        // SAFETY: `key` was opened above and is closed exactly once.
+        unsafe { RegCloseKey(key) };
+        value
+    }
+
+    fn read_path_value(key: HKEY, name: &[u16]) -> anyhow::Result<Option<String>> {
+        // The value can grow between the sizing probe and the read when
+        // another editor writes concurrently; the read then reports
+        // ERROR_MORE_DATA. Re-probe and retry instead of failing, and
+        // never let a failed read masquerade as an absent value.
+        for _ in 0..4 {
+            let mut kind = 0_u32;
+            let mut size = 0_u32;
+            // SAFETY: sizing probe with a null data pointer, per the API.
+            let probed = unsafe {
+                RegQueryValueExW(
+                    key,
+                    name.as_ptr(),
+                    std::ptr::null(),
+                    &mut kind,
+                    std::ptr::null_mut(),
+                    &mut size,
+                )
+            };
+            if probed == ERROR_FILE_NOT_FOUND {
+                return Ok(None);
+            }
+            if probed != ERROR_SUCCESS {
+                anyhow::bail!("probing HKCU\\Environment\\Path failed with code {probed}");
+            }
+            if kind != REG_SZ && kind != REG_EXPAND_SZ {
+                anyhow::bail!("HKCU\\Environment\\Path has unexpected type {kind}");
+            }
             let mut buffer = vec![0_u16; size as usize / 2 + 1];
             let mut len = (buffer.len() * 2) as u32;
             // SAFETY: `buffer` holds `len` writable bytes.
@@ -241,16 +272,34 @@ mod win_user_path {
             if read == ERROR_SUCCESS {
                 buffer.truncate(len as usize / 2);
                 let end = buffer.iter().position(|&u| u == 0).unwrap_or(buffer.len());
-                Some(String::from_utf16_lossy(&buffer[..end]))
-            } else {
-                None
+                return Ok(Some(String::from_utf16_lossy(&buffer[..end])));
             }
-        } else {
-            None
-        };
-        // SAFETY: `key` was opened above and is closed exactly once.
-        unsafe { RegCloseKey(key) };
-        value
+            if read != ERROR_MORE_DATA {
+                anyhow::bail!("reading HKCU\\Environment\\Path failed with code {read}");
+            }
+        }
+        anyhow::bail!("HKCU\\Environment\\Path kept growing while being read")
+    }
+
+    /// Broadcast `WM_SETTINGCHANGE` for `Environment` so Explorer and
+    /// shells launched afterwards pick up the PATH just written — the
+    /// same broadcast the installer performs after its PATH writes.
+    /// Already-running shells are unaffected, as with any PATH change.
+    pub(super) fn notify_environment_changed() {
+        let environment = to_wide("Environment");
+        // SAFETY: `environment` is NUL-terminated and outlives the call;
+        // the timeout keeps a hung listener from blocking the command.
+        unsafe {
+            SendMessageTimeoutW(
+                HWND_BROADCAST,
+                WM_SETTINGCHANGE,
+                0,
+                environment.as_ptr() as windows_sys::Win32::Foundation::LPARAM,
+                SMTO_ABORTIFHUNG,
+                5000,
+                std::ptr::null_mut(),
+            );
+        }
     }
 
     pub(super) fn write_user_path(value: &str) -> anyhow::Result<()> {
@@ -305,10 +354,14 @@ pub fn add_user_bin_to_user_path() -> anyhow::Result<PathBuf> {
     let bin = user_root()
         .ok_or_else(|| anyhow::anyhow!("no local application-data directory"))?
         .join("bin");
-    let current = win_user_path::read_user_path().unwrap_or_default();
+    // A failed read aborts before any write: the `?` here is what
+    // keeps a transient registry error from replacing the whole user
+    // PATH with just this install's bin dir.
+    let current = win_user_path::read_user_path()?.unwrap_or_default();
     let updated = path_with_entry_appended(&current, &bin.to_string_lossy());
     if updated != current {
         win_user_path::write_user_path(&updated)?;
+        win_user_path::notify_environment_changed();
     }
     Ok(bin)
 }
@@ -324,10 +377,11 @@ pub fn remove_user_bin_from_user_path() -> anyhow::Result<PathBuf> {
     let bin = user_root()
         .ok_or_else(|| anyhow::anyhow!("no local application-data directory"))?
         .join("bin");
-    let current = win_user_path::read_user_path().unwrap_or_default();
+    let current = win_user_path::read_user_path()?.unwrap_or_default();
     let updated = path_without_entry(&current, &bin.to_string_lossy());
     if updated != current {
         win_user_path::write_user_path(&updated)?;
+        win_user_path::notify_environment_changed();
     }
     Ok(bin)
 }
@@ -356,19 +410,47 @@ pub fn maybe_offer_user_association() {
         crate::associate::status_current_exe_scoped(crate::associate::AssociationScope::User)
             .map(|s| s.this_install_registered)
             .unwrap_or(false),
+        association_offer_shown(),
     ) {
         return;
     }
     eprint!("Add Niubash to your Open-with menu for .sh and .bash files? [y/N] ");
     let _ = std::io::stderr().flush();
     let mut answer = String::new();
-    if std::io::stdin().read_line(&mut answer).is_ok()
-        && matches!(answer.trim(), "y" | "Y" | "yes" | "YES")
-    {
-        match crate::associate::register_current_exe(false) {
-            Ok(_) => println!("Registered Niubash for .sh and .bash (user scope)."),
-            Err(err) => eprintln!("niu: associate failed: {err}"),
+    if std::io::stdin().read_line(&mut answer).is_ok() {
+        // The offer has been seen: record it so a declined offer is not
+        // repeated on every launch. An accepted offer also retires the
+        // hint on its own (the user scope becomes registered).
+        record_association_offer_shown();
+        if matches!(answer.trim(), "y" | "Y" | "yes" | "YES") {
+            match crate::associate::register_current_exe(false) {
+                Ok(_) => println!("Registered Niubash for .sh and .bash (user scope)."),
+                Err(err) => eprintln!("niu: associate failed: {err}"),
+            }
         }
+    }
+}
+
+/// Per-user marker recording that the §8.5 association offer has been
+/// shown. Deliberately separate from the setup wizard's state: writing
+/// it neither marks setup complete nor creates an rc file.
+#[cfg(windows)]
+fn association_offer_marker_path() -> Option<PathBuf> {
+    dirs::home_dir().map(|home| home.join(".niubash").join("association-offer-shown"))
+}
+
+#[cfg(windows)]
+fn association_offer_shown() -> bool {
+    association_offer_marker_path().is_some_and(|path| path.is_file())
+}
+
+#[cfg(windows)]
+fn record_association_offer_shown() {
+    if let Some(marker) = association_offer_marker_path() {
+        if let Some(parent) = marker.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(marker, "");
     }
 }
 
@@ -377,13 +459,18 @@ pub fn maybe_offer_user_association() {}
 
 /// The §8.5 defensive-net condition, pure form: a per-machine install
 /// whose machine scope has no association for this install and whose
-/// invoking user has no user-scope association either.
+/// invoking user has no user-scope association either — and the offer
+/// has not already been shown to this user.
 pub fn association_hint_needed(
     scope: crate::install_scope::InstallScope,
     machine_registered: bool,
     user_registered: bool,
+    offer_already_shown: bool,
 ) -> bool {
-    scope == crate::install_scope::InstallScope::AllUsers && !machine_registered && !user_registered
+    scope == crate::install_scope::InstallScope::AllUsers
+        && !machine_registered
+        && !user_registered
+        && !offer_already_shown
 }
 
 #[cfg(test)]
@@ -393,14 +480,14 @@ mod tests {
 
     #[test]
     fn user_root_is_fixed_under_local_app_data() {
-        assert_eq!(
-            user_root_from(Path::new(r"C:\Users\a\AppData\Local")),
-            PathBuf::from(r"C:\Users\a\AppData\Local\Niubash\root")
-        );
-        assert_eq!(
-            machine_root(Path::new(r"C:\Program Files\Niubash")),
-            PathBuf::from(r"C:\Program Files\Niubash\winuxcmd")
-        );
+        // Expected paths are built with `join` like the code under
+        // test: a literal with `\` separators only equals the joined
+        // path on Windows, so these assertions must not depend on the
+        // host platform's separator.
+        let local = Path::new(r"C:\Users\a\AppData\Local");
+        assert_eq!(user_root_from(local), local.join("Niubash").join("root"));
+        let app = Path::new(r"C:\Program Files\Niubash");
+        assert_eq!(machine_root(app), app.join("winuxcmd"));
     }
 
     #[test]
@@ -411,7 +498,7 @@ mod tests {
         let user_first = session_path_blocks(user, machine, app, ScopePriority::User);
         assert_eq!(
             user_first[0],
-            PathBuf::from(r"C:\U\root\usr\local\bin"),
+            user.join("usr").join("local").join("bin"),
             "user usr/local/bin heads the session PATH"
         );
         assert_eq!(user_first[3], machine.join("usr").join("local").join("bin"));
@@ -518,22 +605,33 @@ mod tests {
         assert!(association_hint_needed(
             InstallScope::AllUsers,
             false,
+            false,
             false
         ));
         assert!(!association_hint_needed(
             InstallScope::AllUsers,
             true,
+            false,
             false
         ));
         assert!(!association_hint_needed(
             InstallScope::AllUsers,
             false,
-            true
+            true,
+            false
         ));
         assert!(!association_hint_needed(
             InstallScope::CurrentUser,
             false,
+            false,
             false
+        ));
+        // An offer already shown (and declined) is not repeated.
+        assert!(!association_hint_needed(
+            InstallScope::AllUsers,
+            false,
+            false,
+            true
         ));
     }
 }

@@ -700,28 +700,80 @@ fn credential_seed_allowed_on_effective_path(
     injected_dirs: &[PathBuf],
     user_first: bool,
 ) -> bool {
-    let effective = if user_first {
-        path_with_dirs_appended(inherited_path, injected_dirs)
-    } else {
-        path_with_dirs_prepended(inherited_path, injected_dirs)
-    };
-    let entries: Vec<&str> = effective.split(path_list_separator()).collect();
-    credential_seed_allowed(&entries, injected_dirs)
+    credential_seed_allowed_on_session_path(
+        inherited_path,
+        injected_dirs,
+        injected_dirs,
+        user_first,
+    )
 }
 
-/// The seed gate for one session: the injected dirs of the selected
-/// installation (plus the MSIX session link dirs, which the session
-/// prepends ahead of them), judged against the effective PATH built
-/// from the PATH the session inherited.
+/// The seed gate judged on an effective PATH whose injected dirs and
+/// bundled-identity dirs differ (niubash#1144 §4.3): in a dual-layer
+/// install the session PATH carries the session blocks — user block
+/// first by default — while the *bundled* git is the machine tree's.
+/// A user-layer git therefore leads the session without being the
+/// bundled git, and must veto the seed exactly like any foreign git;
+/// judging it against the machine dirs alone (the pre-#1144 gate)
+/// never sees it and plants the seed for the user's own git.
+#[cfg(any(windows, test))]
+fn credential_seed_allowed_on_session_path(
+    inherited_path: &str,
+    session_dirs: &[PathBuf],
+    bundled_dirs: &[PathBuf],
+    user_first: bool,
+) -> bool {
+    let effective = if user_first {
+        path_with_dirs_appended(inherited_path, session_dirs)
+    } else {
+        path_with_dirs_prepended(inherited_path, session_dirs)
+    };
+    let entries: Vec<&str> = effective.split(path_list_separator()).collect();
+    credential_seed_allowed(&entries, bundled_dirs)
+}
+
+/// The dirs `prepend_root_dirs_to_path` injects for a dual-layer
+/// (per-machine) install: the §4.3 session blocks for the invoking
+/// user's layer and this machine tree. `None` for any other layout,
+/// where the plain injected dirs are the session dirs.
+#[cfg(windows)]
+fn dual_layer_session_dirs(root: &Path) -> Option<Vec<PathBuf>> {
+    let app_root = root.parent()?;
+    if crate::install_scope::InstallScope::of(app_root)
+        != crate::install_scope::InstallScope::AllUsers
+    {
+        return None;
+    }
+    let user_root = crate::dual_layer::user_root()?;
+    let priority = crate::dual_layer::ScopePriority::parse(
+        std::env::var("WPM_SCOPE_PRIORITY").ok().as_deref(),
+    )
+    .unwrap_or(crate::dual_layer::ScopePriority::User);
+    Some(crate::dual_layer::session_path_blocks(
+        &user_root, root, app_root, priority,
+    ))
+}
+
+/// The seed gate for one session: the bundled identity set is the
+/// selected installation's injected dirs (plus the MSIX session link
+/// dirs, which the session prepends ahead of them); the session dirs
+/// are what the session actually injects — the §4.3 dual-layer blocks
+/// for a per-machine install, the injected dirs otherwise.
 #[cfg(windows)]
 fn credential_seed_allowed_for_session(root: &Path, exe: &Path, inherited_path: &str) -> bool {
-    let mut injected_dirs = injected_path_dirs(root, exe);
+    let mut bundled_dirs = injected_path_dirs(root, exe);
     if let Some(links_root) = crate::msix::session_writable_root() {
         let mut with_links = injected_path_dirs(&links_root, exe);
-        with_links.extend(injected_dirs);
-        injected_dirs = with_links;
+        with_links.extend(bundled_dirs);
+        bundled_dirs = with_links;
     }
-    credential_seed_allowed_on_effective_path(inherited_path, &injected_dirs, user_path_first())
+    let session_dirs = dual_layer_session_dirs(root).unwrap_or_else(|| bundled_dirs.clone());
+    credential_seed_allowed_on_session_path(
+        inherited_path,
+        &session_dirs,
+        &bundled_dirs,
+        user_path_first(),
+    )
 }
 
 #[cfg(windows)]
@@ -3155,6 +3207,41 @@ mod path_order_tests {
             credential_seed_allowed_on_effective_path(&no_git, &bundled, true),
             "no git on inherited PATH={no_git} must allow the seed (user-first mode)"
         );
+    }
+
+    /// niubash#1144 §4.3: in a dual-layer install the session PATH is
+    /// led by the *user* layer's block, so a git living in the user
+    /// layer is the session's first git even though it is not the
+    /// bundled (machine) git. The gate must judge the session blocks
+    /// against the machine bundled set: the user-layer git vetoes the
+    /// seed; with no user-layer git, the bundled git leads and the
+    /// seed is allowed.
+    #[test]
+    fn issue1144_seed_gate_judges_the_dual_layer_session_path() {
+        use crate::dual_layer::{session_path_blocks, ScopePriority};
+        let stage = promotion_stage("winuxcmd-1144-seed-gate");
+        let bundled = injected_dirs(&stage);
+        // A user layer whose usr/local/bin holds the user's own git.
+        let user_root = unique_temp_dir("winuxcmd-1144-user-layer");
+        let user_bin = user_root.join("usr").join("local").join("bin");
+        std::fs::create_dir_all(&user_bin).unwrap();
+        std::fs::write(user_bin.join(git_file_name()), b"user").unwrap();
+        let app_root = stage.root.parent().unwrap().to_path_buf();
+        let session_dirs =
+            session_path_blocks(&user_root, &stage.root, &app_root, ScopePriority::User);
+        let inherited = stage.other_dir.display().to_string();
+        assert!(
+            !credential_seed_allowed_on_session_path(&inherited, &session_dirs, &bundled, false),
+            "the user-layer git leads the dual-layer session PATH and must veto the seed"
+        );
+        // Control: no git in the user layer — the bundled git is the
+        // session's first git and the seed is allowed.
+        std::fs::remove_file(user_bin.join(git_file_name())).unwrap();
+        assert!(
+            credential_seed_allowed_on_session_path(&inherited, &session_dirs, &bundled, false),
+            "with no user-layer git, the bundled git leads the session and allows the seed"
+        );
+        let _ = std::fs::remove_dir_all(&user_root);
     }
 
     /// `NIU_USER_PATH_FIRST=0` is the default spelled out: bundled wins.
