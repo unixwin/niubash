@@ -721,7 +721,11 @@ mod platform {
             prepare_foreground_command(&baseline);
             let at_fg = console_mode(STD_INPUT_HANDLE).unwrap_or(0);
             set_console_mode(STD_INPUT_HANDLE, original);
-            assert_ne!(at_fg & ENABLE_PROCESSED_INPUT, 0, "isig/processed must be on");
+            assert_ne!(
+                at_fg & ENABLE_PROCESSED_INPUT,
+                0,
+                "isig/processed must be on"
+            );
             assert_ne!(at_fg & ENABLE_LINE_INPUT, 0, "icanon/line input must be on");
             assert_ne!(at_fg & ENABLE_ECHO_INPUT, 0, "echo must be on");
             assert_eq!(
