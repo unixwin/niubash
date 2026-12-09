@@ -694,7 +694,7 @@ fn credential_seed_allowed(entries: &[&str], bundled_dirs: &[PathBuf]) -> bool {
 /// PATH vetoed the seed even though the bundled git leads the
 /// session; the veto now fires only when a foreign git leads the
 /// effective PATH.
-#[cfg(any(windows, test))]
+#[cfg(test)]
 fn credential_seed_allowed_on_effective_path(
     inherited_path: &str,
     injected_dirs: &[PathBuf],
