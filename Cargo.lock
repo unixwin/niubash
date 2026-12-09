@@ -663,7 +663,6 @@ dependencies = [
  "sha2",
  "signal-hook",
  "tempfile",
- "thiserror 1.0.69",
  "toml",
  "unicode-width",
  "windows-sys 0.59.0",
