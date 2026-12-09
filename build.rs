@@ -259,7 +259,6 @@ fn export_readline_abi() {
 /// * `ole32.dll` — COM for `.lnk` shortcuts and rubash's
 ///   `/proc/<pid>/cmdline` view;
 /// * `winhttp.dll` — self-update and plugin downloads;
-/// * `ws2_32.dll` — rubash's `/dev/tcp` and `/dev/udp` redirections;
 /// * `iphlpapi.dll` — rubash's `/proc/net/dev` view.
 ///
 /// A stand-alone probe importing exactly this set measured 19.2 ms per
@@ -268,8 +267,8 @@ fn export_readline_abi() {
 /// ~8 ms. The set imports functions only (delay-loading cannot bind data
 /// imports).
 ///
-/// `user32.dll` and `shell32.dll` used to be in this set and are
-/// deliberately NOT any more (niubash#1199). Delay-loading is only sound
+/// `user32.dll`, `shell32.dll` and `ws2_32.dll` used to be in this set
+/// and are deliberately NOT any more (niubash#1199). Delay-loading is only sound
 /// when the linker emits exactly one import-name/thunk group per DLL,
 /// whose slots all live inside the single registered `ImgDelayDescr`
 /// IAT range: `__delayLoadHelper2` turns the called thunk's address into
@@ -282,12 +281,19 @@ fn export_readline_abi() {
 /// the import name table — an access violation that killed the process
 /// the first time a key record fell through to `get_char_for_key`
 /// (Caps Lock, Num Lock, Scroll Lock, Pause, …) or the clipboard was
-/// touched. Both DLLs are mapped into every interactive Windows session
-/// anyway, so they go back to plain static imports; the delay-load audit
+/// touched. `ws2_32.dll` split the same way in the post-fix link: the
+/// Winsock functions Rust `std` imports (`WSAStartup`, `getaddrinfo`,
+/// `connect`, `bind`, `recv`, `send`, `WSASocketW`, `WSAGetLastError`,
+/// `WSADuplicateSocketW`, `freeaddrinfo`) landed in a second block while
+/// only the `closesocket`/`select` block — imported by name through
+/// windows-sys — was registered, so the first `/dev/tcp` or `/dev/udp`
+/// redirection crashed identically. user32/shell32 are mapped into
+/// every interactive Windows session anyway; all three go back to
+/// plain static imports; the delay-load audit
 /// in `tests/readline_abi_exports.rs` now also fails the build if a
 /// delay-load stub ever lands outside its descriptor's IAT range again.
 /// (`pub` only so that `#[path]`-included test reaches this list.)
-pub const DELAY_LOADED_DLLS: [&str; 4] = ["ole32.dll", "winhttp.dll", "ws2_32.dll", "iphlpapi.dll"];
+pub const DELAY_LOADED_DLLS: [&str; 3] = ["ole32.dll", "winhttp.dll", "iphlpapi.dll"];
 
 /// Delay-load [`DELAY_LOADED_DLLS`] into the `niu` executable. MSVC only:
 /// `/DELAYLOAD` is a link.exe (and lld-link) switch with no GNU ld
