@@ -3625,7 +3625,6 @@ impl Shell {
         }
     }
 
-
     /// Compute the current title for `run_title_hooks`.
     ///
     /// Resolution order: `NIU_TITLE` env var (set by plugins or users) wins,
@@ -14252,38 +14251,75 @@ gap7_widget() {
         shell.enter_interactive();
 
         shell
-            .execute_interactive_line("WINCH_COUNT=0; trap 'WINCH_COUNT=$((WINCH_COUNT + 1))' WINCH")
+            .execute_interactive_line(
+                "WINCH_COUNT=0; trap 'WINCH_COUNT=$((WINCH_COUNT + 1))' WINCH",
+            )
             .unwrap();
 
         // First observation establishes the baseline without firing WINCH.
         shell.apply_terminal_size_observation(100, 30, true);
-        assert_eq!(shell.session().variable_value("WINCH_COUNT").as_deref(), Some("0"));
-        assert_eq!(shell.session().variable_value("COLUMNS").as_deref(), Some("100"));
-        assert_eq!(shell.session().variable_value("LINES").as_deref(), Some("30"));
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            shell.session().variable_value("COLUMNS").as_deref(),
+            Some("100")
+        );
+        assert_eq!(
+            shell.session().variable_value("LINES").as_deref(),
+            Some("30")
+        );
 
         // Unchanged dimensions do not fire WINCH.
         shell.apply_terminal_size_observation(100, 30, true);
-        assert_eq!(shell.session().variable_value("WINCH_COUNT").as_deref(), Some("0"));
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("0")
+        );
 
         // Resizing from 100x30 to 120x40 fires the WINCH trap and updates vars.
         shell.apply_terminal_size_observation(120, 40, true);
-        assert_eq!(shell.session().variable_value("WINCH_COUNT").as_deref(), Some("1"));
-        assert_eq!(shell.session().variable_value("COLUMNS").as_deref(), Some("120"));
-        assert_eq!(shell.session().variable_value("LINES").as_deref(), Some("40"));
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("1")
+        );
+        assert_eq!(
+            shell.session().variable_value("COLUMNS").as_deref(),
+            Some("120")
+        );
+        assert_eq!(
+            shell.session().variable_value("LINES").as_deref(),
+            Some("40")
+        );
 
         // With checkwinsize off, WINCH trap still fires while COLUMNS/LINES stay unchanged.
-        shell.execute_interactive_line("shopt -u checkwinsize").unwrap();
+        shell
+            .execute_interactive_line("shopt -u checkwinsize")
+            .unwrap();
         shell.apply_terminal_size_observation(132, 45, true);
-        assert_eq!(shell.session().variable_value("WINCH_COUNT").as_deref(), Some("2"));
-        assert_eq!(shell.session().variable_value("COLUMNS").as_deref(), Some("120"));
-        assert_eq!(shell.session().variable_value("LINES").as_deref(), Some("40"));
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("2")
+        );
+        assert_eq!(
+            shell.session().variable_value("COLUMNS").as_deref(),
+            Some("120")
+        );
+        assert_eq!(
+            shell.session().variable_value("LINES").as_deref(),
+            Some("40")
+        );
 
         // Ignored WINCH (`trap '' WINCH`) and reset WINCH (`trap - WINCH`) must
         // be no-ops and never disturb `$?` or arm a session exit jump.
         shell.execute_interactive_line("trap '' WINCH").unwrap();
         shell.session_mut().set_last_status(0);
         shell.apply_terminal_size_observation(140, 50, true);
-        assert_eq!(shell.session().variable_value("WINCH_COUNT").as_deref(), Some("2"));
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("2")
+        );
         assert_eq!(shell.session().last_status(), 0);
         assert_eq!(shell.take_session_exit_jump(), None);
 
@@ -14299,7 +14335,9 @@ gap7_widget() {
         let mut shell = test_shell(HookConfig::default());
         shell.enter_interactive();
 
-        shell.execute_interactive_line("trap 'exit 7' WINCH").unwrap();
+        shell
+            .execute_interactive_line("trap 'exit 7' WINCH")
+            .unwrap();
         shell.apply_terminal_size_observation(100, 30, true);
         assert_eq!(shell.take_session_exit_jump(), None);
 
