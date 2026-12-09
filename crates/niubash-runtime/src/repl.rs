@@ -7999,6 +7999,11 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             }
         };
         crate::ctrl_c::set_prompt_read_active(false);
+        // niubash#1214: re-assert canonical cooked stdin mode immediately
+        // after `read_line` returns so every foreground command and child
+        // inherits `ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT |
+        // ENABLE_ECHO_INPUT` (isig/icanon/echo) rather than raw mode.
+        crate::console_guard::prepare_foreground_command(&console_baseline);
         // niubash#1129: a host-routed binding of the EOF key comes back
         // wrapped (see `apply_veof_rule`); on an empty line it is EOF,
         // exactly as GNU's pre-dispatch VEOF check makes it, and below

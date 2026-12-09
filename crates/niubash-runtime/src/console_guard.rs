@@ -121,6 +121,17 @@ pub fn prepare_prompt_read(baseline: &ConsoleBaseline) {
     platform::prepare_prompt_read(baseline);
 }
 
+/// niubash#1214: post-read boundary (`rl_deprep_terminal` analog) — re-assert
+/// the sanitized canonical stdin mode immediately after the line editor's
+/// `read_line` returns and before a foreground command or widget runs.
+/// Guarantees `ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT`
+/// are set and `ENABLE_VIRTUAL_TERMINAL_INPUT` is cleared even if the editor
+/// exited early or left raw bits behind. No-op when stdin was not a console at
+/// capture time and off Windows.
+pub fn prepare_foreground_command(baseline: &ConsoleBaseline) {
+    platform::prepare_foreground_command(baseline);
+}
+
 /// niubash#379, host level: a console-less invoker (agent/CI/git hook that
 /// spawns `niu -c` plainly, without the `bash.exe` forwarder's
 /// CREATE_NO_WINDOW/DETACHED_PROCESS) makes Windows auto-allocate a
@@ -504,6 +515,15 @@ mod platform {
         }
     }
 
+    /// niubash#1214: post-read boundary re-asserting canonical cooked stdin
+    /// (`ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT`,
+    /// without `ENABLE_VIRTUAL_TERMINAL_INPUT`) before foreground execution.
+    pub fn prepare_foreground_command(baseline: &ConsoleBaseline) {
+        if let Some(mode) = baseline.stdin_mode {
+            set_console_mode(STD_INPUT_HANDLE, ensure_input_bits(mode));
+        }
+    }
+
     /// Output modes niubash relies on. Forced in addition to whatever the
     /// snapshot saw so a baseline taken after pollution still heals.
     fn ensure_vt_bits(mode: u32) -> u32 {
@@ -674,6 +694,40 @@ mod platform {
                 at_read,
                 super::super::prompt_input_mode(original),
                 "every other stdin bit is the baseline's"
+            );
+        }
+
+        /// niubash#1214: after the line editor leaves raw mode (or exits early
+        /// with raw/VT bits still active), `prepare_foreground_command` must
+        /// restore `ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT |
+        /// ENABLE_ECHO_INPUT` and clear `ENABLE_VIRTUAL_TERMINAL_INPUT` before
+        /// the foreground command runs.
+        #[test]
+        fn issue1214_prepare_foreground_command_restores_canonical_bits_after_raw_mode() {
+            use windows_sys::Win32::System::Console::ENABLE_VIRTUAL_TERMINAL_INPUT;
+            let Some(_stdin) = ConsoleStdin::open() else {
+                eprintln!("skip: no console attached");
+                return;
+            };
+            let Some(original) = console_mode(STD_INPUT_HANDLE) else {
+                eprintln!("skip: CONIN$ reports no console mode");
+                return;
+            };
+            let baseline = capture();
+            let raw_mode = (original
+                & !(ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT))
+                | ENABLE_VIRTUAL_TERMINAL_INPUT;
+            set_console_mode(STD_INPUT_HANDLE, raw_mode);
+            prepare_foreground_command(&baseline);
+            let at_fg = console_mode(STD_INPUT_HANDLE).unwrap_or(0);
+            set_console_mode(STD_INPUT_HANDLE, original);
+            assert_ne!(at_fg & ENABLE_PROCESSED_INPUT, 0, "isig/processed must be on");
+            assert_ne!(at_fg & ENABLE_LINE_INPUT, 0, "icanon/line input must be on");
+            assert_ne!(at_fg & ENABLE_ECHO_INPUT, 0, "echo must be on");
+            assert_eq!(
+                at_fg & ENABLE_VIRTUAL_TERMINAL_INPUT,
+                0,
+                "VT input must be cleared before foreground execution"
             );
         }
 
@@ -936,6 +990,8 @@ mod platform {
     pub fn restore(_baseline: &ConsoleBaseline) {}
 
     pub fn prepare_prompt_read(_baseline: &ConsoleBaseline) {}
+
+    pub fn prepare_foreground_command(_baseline: &ConsoleBaseline) {}
 }
 
 #[cfg(not(windows))]
@@ -950,6 +1006,7 @@ mod tests {
         restore(&baseline);
         restore(&baseline);
         prepare_prompt_read(&baseline);
+        prepare_foreground_command(&baseline);
     }
 }
 
