@@ -163,7 +163,7 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         }
     }
     let _guard = KillOnDrop(&mut child);
-    let child = _guard.0;
+    let child = &mut *_guard.0;
 
     // Startup: banner + prompt on the shared console.
     std::thread::sleep(Duration::from_secs(3));
