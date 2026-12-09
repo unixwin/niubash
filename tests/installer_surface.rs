@@ -387,6 +387,15 @@ fn check_forbidden_sections(lines: &[(usize, String)]) -> Result<(), String> {
 /// program-folder constant, still trips the foreign-location scan.
 const SANCTIONED_DEFAULT_DIR: &str = "DefaultDirName={autopf}\\{#AppName}";
 
+/// niubash#1144: the two Windows Terminal fragment directories an
+/// uninstall may delete — the profile's home outside `{app}`, per-user in
+/// LocalAppData and all-users in the machine-wide app-data root. Exact
+/// paths only; any other name under those roots stays foreign.
+const SANCTIONED_FRAGMENT_DIRS: [&str; 2] = [
+    "{localappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
+    "{commonappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
+];
+
 /// niubash#398 ruling, fact 2: the script's world is Inno constants and
 /// relative names. No absolute drive path and no `Program Files` reference
 /// may appear anywhere — including comments and constant-folded `{autopf}` /
@@ -1039,6 +1048,188 @@ fn check_mode_gates(lines: &[(usize, String)]) -> Result<(), String> {
     Ok(())
 }
 
+/// The body of the `[Code]` routine whose header starts with
+/// `header_prefix`, joined with newlines — for pins over what a routine
+/// does rather than what the script declares.
+fn routine_body(lines: &[(usize, String)], header_prefix: &str) -> Option<String> {
+    let header = lines
+        .iter()
+        .position(|(_, line)| line.trim_start().starts_with(header_prefix))?;
+    let end = lines[header + 1..]
+        .iter()
+        .position(|(_, line)| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("procedure ") || trimmed.starts_with("function ")
+        })
+        .map(|offset| header + 1 + offset)
+        .unwrap_or(lines.len());
+    Some(
+        lines[header..end]
+            .iter()
+            .map(|(_, line)| line.as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+}
+
+/// niubash#1144 (defect A1 regression pin): the associate wiring. Every
+/// associate `[Run]` step names its scope explicitly — a bare
+/// `associate --quiet`, the pre-1.5.5 shape, is exactly the defect that
+/// wrote the associations into the installing administrator's HKCU during
+/// an all-users install, invisible to every other account. The user-scope
+/// steps run as the original user (HKCU); the machine-scope steps keep
+/// Setup's elevated identity (HKLM) and must not carry
+/// `runasoriginaluser`. The uninstall hook removes the scope the
+/// registration probe reports, so the two hives cannot drift apart.
+/// (Pin ported from the superseded #1200 pin set; this script's
+/// `--set-default` steps spell `--scope` before `--set-default`.)
+#[test]
+fn associate_steps_write_each_scope_to_its_own_hive() {
+    let lines = script_lines();
+    assert!(
+        check_associate_wiring(&lines).is_ok(),
+        "{}",
+        check_associate_wiring(&lines).unwrap_err()
+    );
+}
+
+fn check_associate_wiring(lines: &[(usize, String)]) -> Result<(), String> {
+    let run = section_rows(lines, "Run");
+    let associate: Vec<_> = run
+        .iter()
+        .filter(|(_, row)| {
+            row_value(row, "Parameters")
+                .is_some_and(|p| p.split_whitespace().next() == Some("associate"))
+        })
+        .collect();
+    // (Parameters, Check, Tasks, runs as original user)
+    let expected: [(&str, &str, &str, bool); 4] = [
+        (
+            "associate --scope user --quiet",
+            "not IsAdminInstallMode",
+            "associate and not associatedefault",
+            true,
+        ),
+        (
+            "associate --scope machine --quiet",
+            "IsAdminInstallMode",
+            "associate and not associatedefault",
+            false,
+        ),
+        (
+            "associate --scope user --set-default --quiet",
+            "not IsAdminInstallMode",
+            "associate and associatedefault",
+            true,
+        ),
+        (
+            "associate --scope machine --set-default --quiet",
+            "IsAdminInstallMode",
+            "associate and associatedefault",
+            false,
+        ),
+    ];
+    if associate.len() != expected.len() {
+        return Err(format!(
+            "[Run] must carry exactly the four scoped associate steps (every associate \
+             step names its --scope; a bare `associate --quiet` is the A1 defect shape): \
+             {associate:?}"
+        ));
+    }
+    for (parameters, check, tasks, original_user) in expected {
+        let found: Vec<_> = associate
+            .iter()
+            .filter(|(_, row)| row_value(row, "Parameters") == Some(parameters))
+            .collect();
+        let [(_, row)] = found.as_slice() else {
+            return Err(format!(
+                "[Run] must carry exactly one `{parameters}` step: {found:?}"
+            ));
+        };
+        if row_value(row, "Check") != Some(check) {
+            return Err(format!(
+                "the `{parameters}` step must be gated `Check: {check}`: {row:?}"
+            ));
+        }
+        if row_value(row, "Tasks") != Some(tasks) {
+            return Err(format!(
+                "the `{parameters}` step must be bound to `Tasks: {tasks}`: {row:?}"
+            ));
+        }
+        let flags = row_value(row, "Flags").unwrap_or_default();
+        let has_original_user = flags
+            .split_whitespace()
+            .any(|flag| flag == "runasoriginaluser");
+        if has_original_user != original_user {
+            return Err(format!(
+                "the `{parameters}` step must {}carry runasoriginaluser — user scope \
+                 runs as the starting account into HKCU, machine scope keeps Setup's \
+                 elevated identity into HKLM: {row:?}",
+                if original_user { "" } else { "NOT " }
+            ));
+        }
+    }
+
+    let body = routine_body(lines, "procedure RemoveAppFileAssociations(")
+        .ok_or_else(|| "RemoveAppFileAssociations must exist".to_string())?;
+    for needle in [
+        "ThisInstallIsMachineScope()",
+        "associate --remove --scope machine --quiet",
+        "associate --remove --scope user --quiet",
+    ] {
+        if !body.contains(needle) {
+            return Err(format!(
+                "RemoveAppFileAssociations must read the install's own \
+                 registration (ThisInstallIsMachineScope probes the HKLM \
+                 uninstall key) and remove the scope it reports (missing \
+                 `{needle}`)"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// niubash#1144: the uninstall deletes exactly the two sanctioned fragment
+/// directories, each exactly once, as recursive deletes. This script names
+/// both directories in both modes — exactly one of the pair ever exists
+/// (the install mode decides), so the rows are deliberately ungated; a
+/// mode `Check:` on either would leak the other mode's fragment. (Pin
+/// ported from the superseded #1200 pin set, whose script gated each
+/// delete to its own mode instead.)
+#[test]
+fn uninstall_deletes_exactly_the_two_fragment_directories() {
+    let lines = script_lines();
+    assert!(
+        check_fragment_deletes(&lines).is_ok(),
+        "{}",
+        check_fragment_deletes(&lines).unwrap_err()
+    );
+}
+
+fn check_fragment_deletes(lines: &[(usize, String)]) -> Result<(), String> {
+    let rows = section_rows(lines, "UninstallDelete");
+    for path in SANCTIONED_FRAGMENT_DIRS {
+        let found: Vec<_> = rows
+            .iter()
+            .filter(|(_, row)| row_value(row, "Name") == Some(path))
+            .collect();
+        match found.as_slice() {
+            [(_, row)]
+                if row_value(row, "Type") == Some("filesandordirs")
+                    && row_value(row, "Check").is_none() => {}
+            _ => {
+                return Err(format!(
+                    "[UninstallDelete] must delete `{path}` exactly once as \
+                     filesandordirs with no mode gate (both modes name both \
+                     sanctioned fragment directories; exactly one ever \
+                     exists): {found:?}"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// niubash#1144: the runtime reads the installer's registration — its
 /// uninstall key is named after the AppId — to tell an all-users tree from
 /// a per-user one. The two spellings must name the same id.
@@ -1346,7 +1537,7 @@ fn insert_after_header(base: &[(usize, String)], header: &str, line: &str) -> Ve
 fn issue1144_mutations_are_rejected() {
     let base = script_lines();
     type Check = fn(&[(usize, String)]) -> Result<(), String>;
-    let checks: [Check; 7] = [
+    let checks: [Check; 9] = [
         check_privileges,
         check_no_foreign_locations,
         check_app_confined_file_surfaces,
@@ -1354,6 +1545,8 @@ fn issue1144_mutations_are_rejected() {
         check_registry_writes,
         check_shortcut_working_dirs,
         check_mode_gates,
+        check_associate_wiring,
+        check_fragment_deletes,
     ];
     for check in checks {
         check(&base).expect("the shipped script passes every guard");
@@ -1523,4 +1716,37 @@ fn issue1144_mutations_are_rejected() {
     );
     let err = check_mode_gates(&m).unwrap_err();
     assert!(err.contains("machinepath"), "{err}");
+
+    // 18. The retired WT-form shortcut rewrite sneaking back as a [Run]
+    // step, in either mode. (Vector 16 in the superseded #1200 pin set.)
+    let m = insert_after_header(
+        &base,
+        "[Run]",
+        r#"Filename: "{app}\{#AppExeName}"; Parameters: "--install-wt-shortcuts --quiet --update-only"; Flags: runhidden waituntilterminated; Tasks: wtprofile; Check: not IsAdminInstallMode"#,
+    );
+    let err = check_mode_gates(&m).unwrap_err();
+    assert!(err.contains("--install-wt-shortcuts"), "{err}");
+
+    // 19. The original A1 defect shape itself: an associate step with no
+    // scope at all. (Vector 19 in the superseded #1200 pin set; #1200's
+    // vector 18 — the machine step demoted to the original user — is
+    // vector 16 above, guarded by check_mode_gates.)
+    let m = mutate_lines(
+        &base,
+        |l| l.contains(r#"Parameters: "associate --scope user --quiet""#),
+        r#"Filename: "{app}\{#AppExeName}"; Parameters: "associate --quiet"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: associate and not associatedefault; Check: not IsAdminInstallMode"#,
+    );
+    let err = check_associate_wiring(&m).unwrap_err();
+    assert!(err.contains("--scope"), "{err}");
+
+    // 20. The all-users fragment delete re-aimed at a foreign folder.
+    // (Vector 20 in the superseded #1200 pin set.)
+    let m = mutate_lines(
+        &base,
+        |l| l.contains("{commonappdata}"),
+        r#"Type: filesandordirs; Name: "{commonappdata}\Git"; Check: IsAdminInstallMode"#,
+    );
+    assert!(check_no_foreign_locations(&m).is_err());
+    let err = check_fragment_deletes(&m).unwrap_err();
+    assert!(err.contains("Fragments"), "{err}");
 }
