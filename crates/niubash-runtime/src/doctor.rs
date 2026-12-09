@@ -871,11 +871,13 @@ fn dual_layer_rows(
             "not registered"
         },
     ));
-    // §8.5 defensive net.
+    // §8.5 defensive net. Doctor reports association state; the
+    // first-run offer's shown-marker does not apply here.
     if crate::dual_layer::association_hint_needed(
         crate::install_scope::InstallScope::AllUsers,
         machine_association_registered,
         user_association_registered,
+        false,
     ) {
         rows.push(" hint: run 'niu associate' to add Niubash to your Open-with menu".to_string());
     } else if !machine_association_registered && user_association_registered {

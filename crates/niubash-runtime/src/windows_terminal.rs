@@ -95,9 +95,33 @@ pub fn install_niubash_fragment(
     let path = fragment_path(scope, &local_app_data, &program_data);
     install_niubash_fragment_at(commandline, icon, &path)?;
     if scope == FragmentScope::User {
-        let _ = remove_legacy_inline_profiles(commandline, icon, candidate_settings_paths());
+        // The legacy inline profile was generated with the PNG icon
+        // selection, not the fragment's `.ico`: reconstruct the
+        // comparison profile with that selection, or the exact match
+        // in `remove_legacy_inline_profiles` never fires.
+        let legacy_icon = legacy_icon_path(commandline);
+        let _ = remove_legacy_inline_profiles(
+            commandline,
+            legacy_icon.as_deref(),
+            candidate_settings_paths(),
+        );
     }
     Ok(path)
+}
+
+/// The icon the pre-fragment installer embedded in the inline WT
+/// profile: the PNG candidate selection (first existing file wins),
+/// mirroring the base installer's `windows_terminal_icon_path`.
+fn legacy_icon_path(commandline: &Path) -> Option<PathBuf> {
+    let app_dir = commandline.parent()?;
+    [
+        app_dir.join("assets").join("niubash-icon-256.png"),
+        app_dir.join("assets").join("niubash-icon.png"),
+        app_dir.join("niubash-icon-256.png"),
+        app_dir.join("niubash-icon.png"),
+    ]
+    .into_iter()
+    .find(|path| path.is_file())
 }
 
 /// Testable fragment write at an explicit path.

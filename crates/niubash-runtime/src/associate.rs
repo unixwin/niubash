@@ -344,6 +344,10 @@ pub fn remove_in_store(
         .filter(|s| !s.trim().is_empty());
     let open_command = store.read_default(&format!("{NIUBASH_PROG_ID}\\shell\\open\\command"));
 
+    let app_exe_name = exe_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("niu.exe");
     match &registered_root {
         Some(owner) => {
             if !same_install_root(owner, &install_root_str) {
@@ -354,6 +358,23 @@ pub fn remove_in_store(
         }
         None => {
             if open_command.is_none() {
+                // Recovery for a partially completed earlier removal:
+                // the ProgID tree is gone but the Applications entry
+                // survived (its delete failed after the ProgID delete
+                // succeeded). Judging only the ProgID would report
+                // NotRegistered forever and orphan the entry; when the
+                // Applications open command is exactly this exe's,
+                // finish the removal instead.
+                let app_command_key = format!("Applications\\{app_exe_name}\\shell\\open\\command");
+                let exe_str = exe_path.to_string_lossy().into_owned();
+                if store.read_default(&app_command_key).as_deref()
+                    == Some(format!("\"{exe_str}\" \"%1\"").as_str())
+                {
+                    store.delete_key_tree(&format!("Applications\\{app_exe_name}"))?;
+                    return Ok(AssociationRemoveOutcome::Removed {
+                        install_root: install_root_str,
+                    });
+                }
                 return Ok(AssociationRemoveOutcome::NotRegistered);
             }
         }
@@ -365,10 +386,6 @@ pub fn remove_in_store(
         let _ = store.delete_default(".sh");
     }
     store.delete_key_tree(NIUBASH_PROG_ID)?;
-    let app_exe_name = exe_path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("niu.exe");
     store.delete_key_tree(&format!("Applications\\{app_exe_name}"))?;
 
     Ok(AssociationRemoveOutcome::Removed {

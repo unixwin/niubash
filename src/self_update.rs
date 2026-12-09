@@ -96,8 +96,14 @@ fn elevation_blocked(
 }
 
 /// The live §9.1 guard. `Some(message)` means: print it, exit non-zero,
-/// download nothing, show no UAC prompt.
+/// download nothing, show no UAC prompt. `--check` and `--dry-run`
+/// never launch the installer (check does not even download), so the
+/// guard does not apply to them: non-elevated automation keeps its
+/// patch visibility on a per-machine install.
 fn non_interactive_update_block(options: &SelfUpdateOptions) -> Option<String> {
+    if options.check || options.dry_run {
+        return None;
+    }
     #[cfg(windows)]
     {
         let ssh_session = std::env::var_os("SSH_CONNECTION").is_some()
