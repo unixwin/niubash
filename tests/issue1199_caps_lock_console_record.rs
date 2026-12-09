@@ -207,14 +207,26 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     );
 
     // Still responsive: type a command as key records and read the echo
-    // back off the child's screen buffer.
-    let mut records: Vec<INPUT_RECORD> = Vec::new();
-    for ch in "echo ISSUE1199_ALIVE".encode_utf16() {
-        records.push(key_record(0, 0, ch, CAPSLOCK_ON, true));
-        records.push(key_record(0, 0, ch, CAPSLOCK_ON, false));
+    // back off the child's screen buffer. Records carry the same virtual
+    // key codes a physical keyboard produces — a zero VK with only a
+    // UnicodeChar set is not accepted as typing.
+    fn type_text(records: &mut Vec<INPUT_RECORD>, text: &str, state: u32) {
+        for ch in text.encode_utf16() {
+            let c = char::from_u32(u32::from(ch)).unwrap_or(' ');
+            let vk = match c {
+                'a'..='z' | 'A'..='Z' | '0'..='9' => c.to_ascii_uppercase() as u16,
+                ' ' => 0x20,
+                _ => 0,
+            };
+            records.push(key_record(vk, 0, ch, state, true));
+            records.push(key_record(vk, 0, ch, state, false));
+        }
+        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, true));
+        records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, false));
     }
-    records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, true));
-    records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, false));
+
+    let mut records: Vec<INPUT_RECORD> = Vec::new();
+    type_text(&mut records, "echo ISSUE1199ALIVE", CAPSLOCK_ON);
     write_records(conin, &records);
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -222,24 +234,19 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(250));
         screen = scrape(conout);
-        if screen.matches("ISSUE1199_ALIVE").count() >= 2 {
+        if screen.matches("ISSUE1199ALIVE").count() >= 2 {
             break;
         }
     }
     assert!(
-        screen.matches("ISSUE1199_ALIVE").count() >= 2,
+        screen.matches("ISSUE1199ALIVE").count() >= 2,
         "typed command did not execute after Caps Lock; screen:\n{screen}"
     );
     let _ = std::io::stdout().flush();
 
     // Clean shutdown through the same console.
     let mut records: Vec<INPUT_RECORD> = Vec::new();
-    for ch in "exit".encode_utf16() {
-        records.push(key_record(0, 0, ch, 0, true));
-        records.push(key_record(0, 0, ch, 0, false));
-    }
-    records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, true));
-    records.push(key_record(VK_RETURN, 0x1C, b'\r' as u16, 0, false));
+    type_text(&mut records, "exit", 0);
     write_records(conin, &records);
     let deadline = Instant::now() + Duration::from_secs(5);
     let status = loop {
