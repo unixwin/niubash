@@ -455,41 +455,45 @@ impl NiubashSyntaxHighlighter {
             }
         };
 
-        let known = command_on_path(
-            command,
+        let index = build_path_command_index(
             &env_path_dirs(&env_vars),
             &probe_extensions(env_vars.get("PATHEXT").map(String::as_str)),
         );
+        let known = index_contains_command(&index, command);
         if let Ok(mut state) = state.lock() {
             state.command_probe.note_probe();
-            state.command_probe.store(&fingerprint, command, known);
+            state.command_probe.store_index(&fingerprint, index);
         }
         known
     }
 
     /// Highlighters built without engine state probe the process
-    /// environment instead; their memo sits on the highlighter itself.
+    /// environment instead; their cached PATH index sits on the highlighter.
     fn probe_process_env(&self, command: &str) -> bool {
         if !probe_eligible(command) {
             return false;
         }
         let fingerprint = process_env_fingerprint();
-        let Ok(mut probe) = self.local_probe.lock() else {
-            return false;
-        };
-        if let Some(known) = probe.lookup(&fingerprint, command) {
-            return known;
+        {
+            let Ok(mut probe) = self.local_probe.lock() else {
+                return false;
+            };
+            if let Some(known) = probe.lookup(&fingerprint, command) {
+                return known;
+            }
         }
         let dirs: Vec<PathBuf> = std::env::var_os("PATH")
             .map(|path| std::env::split_paths(&path).collect())
             .unwrap_or_default();
-        let known = command_on_path(
-            command,
+        let index = build_path_command_index(
             &dirs,
             &probe_extensions(std::env::var("PATHEXT").ok().as_deref()),
         );
-        probe.note_probe();
-        probe.store(&fingerprint, command, known);
+        let known = index_contains_command(&index, command);
+        if let Ok(mut probe) = self.local_probe.lock() {
+            probe.note_probe();
+            probe.store_index(&fingerprint, index);
+        }
         known
     }
 }
@@ -546,12 +550,90 @@ fn probe_extensions(pathext: Option<&str>) -> Vec<String> {
     extensions
 }
 
-fn command_on_path(command: &str, dirs: &[PathBuf], extensions: &[String]) -> bool {
-    dirs.iter().any(|dir| {
-        extensions
-            .iter()
-            .any(|ext| dir.join(format!("{command}{ext}")).is_file())
-    })
+fn index_contains_command(index: &HashSet<String>, command: &str) -> bool {
+    if cfg!(windows) {
+        index.contains(&command.to_ascii_lowercase())
+    } else {
+        index.contains(command)
+    }
+}
+
+/// Scan every unique directory on `dirs` once and collect all runnable bare
+/// command names into a lookup set (niubash#1208).
+///
+/// On Windows, entries are stored lowercased (matching NTFS case-insensitivity)
+/// under both their full file name and every matching `PATHEXT` stem. On Unix,
+/// only regular files (or symlinks to regular files) with an execute bit are
+/// recorded under their exact file name.
+fn build_path_command_index(dirs: &[PathBuf], extensions: &[String]) -> HashSet<String> {
+    let mut commands = HashSet::new();
+    let mut visited_dirs = HashSet::new();
+    #[cfg(windows)]
+    let lower_exts: Vec<String> = extensions
+        .iter()
+        .filter(|ext| !ext.is_empty())
+        .map(|ext| ext.to_ascii_lowercase())
+        .collect();
+    #[cfg(not(windows))]
+    let _ = extensions;
+
+    for dir in dirs {
+        if !visited_dirs.insert(dir) {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                continue;
+            }
+            if !entry_is_runnable_file(&entry, &ft) {
+                continue;
+            }
+            let file_name = entry.file_name();
+            let Some(name) = file_name.to_str() else {
+                continue;
+            };
+            #[cfg(windows)]
+            {
+                let lower = name.to_ascii_lowercase();
+                for ext in &lower_exts {
+                    if lower.len() > ext.len() && lower.ends_with(ext.as_str()) {
+                        commands.insert(lower[..lower.len() - ext.len()].to_string());
+                    }
+                }
+                commands.insert(lower);
+            }
+            #[cfg(not(windows))]
+            {
+                commands.insert(name.to_string());
+            }
+        }
+    }
+    commands
+}
+
+#[cfg(unix)]
+fn entry_is_runnable_file(entry: &std::fs::DirEntry, ft: &std::fs::FileType) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let meta = if ft.is_symlink() {
+        std::fs::metadata(entry.path())
+    } else {
+        entry.metadata()
+    };
+    meta.is_ok_and(|m| m.is_file() && (m.permissions().mode() & 0o111 != 0))
+}
+
+#[cfg(not(unix))]
+fn entry_is_runnable_file(entry: &std::fs::DirEntry, ft: &std::fs::FileType) -> bool {
+    if ft.is_file() {
+        return true;
+    }
+    ft.is_symlink() && std::fs::metadata(entry.path()).is_ok_and(|m| m.is_file())
 }
 
 fn contains_variable(word: &str) -> bool {
@@ -1313,6 +1395,74 @@ mod tests {
         assert_eq!(state.lock().unwrap().command_probe.probe_count(), 0);
 
         let _ = std::fs::remove_dir_all(temp);
+    }
+
+    /// Typing across prefixes under a long PATH must build the PATH command
+    /// index once and answer every subsequent keystroke (both hits and misses)
+    /// from memory without re-walking PATH (niubash#1208).
+    #[test]
+    fn live_probe_index_avoids_per_keystroke_walks_for_typing_prefixes() {
+        let _env_lock = crate::test_support::PROCESS_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT"]);
+        let root = unique_temp_dir("niubash-highlight-long-path-index");
+        let mut dirs = Vec::new();
+        for idx in 0..48 {
+            let dir = root.join(format!("bin_{idx:02}"));
+            std::fs::create_dir_all(&dir).unwrap();
+            write_probe_command(&dir.join(probe_command_file_name(&format!("tool_{idx:02}"))));
+            dirs.push(dir);
+        }
+        let target_dir = dirs.last().unwrap();
+        write_probe_command(&target_dir.join(probe_command_file_name("probe1208cmd")));
+
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        let long_path = dirs
+            .iter()
+            .map(|d| d.display().to_string())
+            .collect::<Vec<_>>()
+            .join(sep);
+
+        let state = Arc::new(Mutex::new(CompletionState::new(PathBuf::from("."))));
+        let shell = probe_shell(&long_path);
+        let highlighter = NiubashSyntaxHighlighter::new_with_commands_and_state(
+            &SyntaxHighlightConfig::default(),
+            std::iter::empty::<String>(),
+            state.clone(),
+        )
+        .with_shell(shell.clone());
+
+        for prefix in [
+            "p",
+            "pr",
+            "pro",
+            "prob",
+            "probe1208",
+            "probe1208c",
+            "probe1208cm",
+            "probe1208cmdx",
+        ] {
+            let styled = highlighter.highlight(prefix, 0);
+            assert_eq!(
+                style_for(&styled, prefix),
+                highlighter.style(SyntaxKind::UnknownToken),
+                "prefix `{prefix}` should render unknown"
+            );
+        }
+
+        let styled = highlighter.highlight("probe1208cmd --version", 0);
+        assert_eq!(
+            style_for(&styled, "probe1208cmd"),
+            highlighter.style(SyntaxKind::Command)
+        );
+        assert_eq!(
+            state.lock().unwrap().command_probe.probe_count(),
+            1,
+            "all typing prefixes and hits under the same PATH must share one index scan"
+        );
+
+        let _ = std::fs::remove_dir_all(root);
     }
 
     fn style_for(styled: &StyledText, fragment: &str) -> Style {

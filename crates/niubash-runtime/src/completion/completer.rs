@@ -28,39 +28,48 @@ use std::sync::{Arc, Mutex};
 #[derive(Debug, Default)]
 pub struct CommandProbe {
     fingerprint: Option<String>,
-    results: HashMap<String, bool>,
+    /// Snapshot of executable command names discovered across PATH for
+    /// `fingerprint` (lowercased on Windows, exact case on Unix). Once built,
+    /// both positive and negative lookups resolve in O(1) memory without
+    /// touching the filesystem on every keystroke (niubash#1208).
+    path_index: Option<HashSet<String>>,
     probes: usize,
 }
 
 impl CommandProbe {
-    /// The memoized answer for `command`, or `None` when the name was never
-    /// probed under the current fingerprint. A fingerprint mismatch retires
-    /// every remembered answer.
+    /// The cached answer for `command`, or `None` when no PATH index has been
+    /// built for the current fingerprint. A fingerprint mismatch retires the
+    /// cached index.
     pub fn lookup(&mut self, fingerprint: &str, command: &str) -> Option<bool> {
         self.retire_stale(fingerprint);
-        self.results.get(command).copied()
-    }
-
-    /// Record a probe outcome. The probe ran under this fingerprint, so a
-    /// fingerprint that moved between `lookup` and `store` drops the result
-    /// rather than memoizing an answer the current env never produced.
-    pub fn store(&mut self, fingerprint: &str, command: &str, known: bool) {
-        if self.fingerprint.as_deref() == Some(fingerprint) {
-            self.results.insert(command.to_string(), known);
+        let index = self.path_index.as_ref()?;
+        if cfg!(windows) {
+            Some(index.contains(&command.to_ascii_lowercase()))
+        } else {
+            Some(index.contains(command))
         }
     }
 
-    /// Forget every remembered answer (explicit invalidation hook).
-    pub fn clear(&mut self) {
-        self.results.clear();
+    /// Store a newly built PATH command index for `fingerprint`. If the
+    /// fingerprint moved while the index was being built outside the lock,
+    /// drop the stale snapshot rather than caching it under the new env.
+    pub fn store_index(&mut self, fingerprint: &str, index: HashSet<String>) {
+        if self.fingerprint.as_deref() == Some(fingerprint) {
+            self.path_index = Some(index);
+        }
     }
 
-    /// Number of live probes performed — memoization evidence for tests.
+    /// Forget the cached PATH index (explicit invalidation hook).
+    pub fn clear(&mut self) {
+        self.path_index = None;
+    }
+
+    /// Number of live PATH scans performed — caching evidence for tests.
     pub fn probe_count(&self) -> usize {
         self.probes
     }
 
-    /// Count one live probe (one filesystem walk for one command name).
+    /// Count one live PATH scan (one index build across PATH directories).
     pub fn note_probe(&mut self) {
         self.probes += 1;
     }
@@ -70,7 +79,7 @@ impl CommandProbe {
             return;
         }
         self.fingerprint = Some(fingerprint.to_string());
-        self.results.clear();
+        self.path_index = None;
     }
 }
 
