@@ -28,7 +28,16 @@ jobs:
         with:
           ref: master
 
-      - uses: taiki-e/install-action@tokei
+      - name: Cache tokei binary
+        id: cache-tokei
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/tokei
+          key: tokei-${{ runner.os }}-v1
+
+      - name: Install tokei
+        if: steps.cache-tokei.outputs.cache-hit != 'true'
+        run: cargo install --locked tokei
 
       - name: Regenerate README auto blocks
         env:
