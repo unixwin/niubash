@@ -7810,6 +7810,10 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // variables carries the GNU citations; the seed in
         // ensure_prompt_terminal_env stays as the no-console fallback.
         shell.borrow_mut().refresh_winsize_variables();
+        let jump = shell.borrow_mut().take_session_exit_jump();
+        if let Some(status) = jump {
+            end_repl_session(&mut shell.borrow_mut(), status);
+        }
         typeahead.arm();
         // niubash#775: a plugin's `rl_macro_bind` macro has no editor
         // event of its own; route it into the engine macro registry first
@@ -8020,6 +8024,10 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // loop-top bind above covers the post-command face; this is the
         // pre-expansion one.
         shell.borrow_mut().refresh_winsize_variables();
+        let jump = shell.borrow_mut().take_session_exit_jump();
+        if let Some(status) = jump {
+            end_repl_session(&mut shell.borrow_mut(), status);
+        }
         // The foreground command (or widget/exit path) below owns the
         // terminal: the guard stays disarmed until the next prompt
         // rebuild at the top of the loop.
@@ -8523,6 +8531,9 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
         // niubash#799: same winsize fold as the line-editor loop — the
         // no-editing reader still expands `$COLUMNS`/`$LINES` per line.
         shell.refresh_winsize_variables();
+        if let Some(status) = shell.take_session_exit_jump() {
+            end_repl_session(shell, status);
+        }
         // niubash#180: same live-session apply as the line-editor loop.
         shell.apply_setup_config_if_pending();
         // niubash#646: same settings refresh as the line-editor loop.
