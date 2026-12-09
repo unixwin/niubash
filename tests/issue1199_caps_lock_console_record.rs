@@ -20,13 +20,30 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
     use std::io::Write as _;
     use std::os::windows::process::CommandExt as _;
     use std::time::{Duration, Instant};
-    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
     use windows_sys::Win32::System::Console::{
-        AttachConsole, FreeConsole, GetConsoleScreenBufferInfo, GetConsoleWindow, GetStdHandle,
+        AttachConsole, FreeConsole, GetConsoleScreenBufferInfo, GetConsoleWindow,
         ReadConsoleOutputCharacterW, WriteConsoleInputW, CONSOLE_SCREEN_BUFFER_INFO, COORD,
         INPUT_RECORD, INPUT_RECORD_0, KEY_EVENT, KEY_EVENT_RECORD, KEY_EVENT_RECORD_0,
-        STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
     };
+
+    fn console_device(name: &str, access: u32) -> HANDLE {
+        let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                access,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                std::ptr::null_mut(),
+            )
+        }
+    }
 
     const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
     const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
@@ -151,9 +168,27 @@ fn issue1199_caps_lock_record_keeps_shell_alive() {
         let _ = std::fs::remove_dir_all(&root);
         return;
     };
-    let conin = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
-    let conout = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
-    assert!(!conin.is_null() && !conout.is_null());
+    // CONIN$/CONOUT$ name the attached console directly. GetStdHandle
+    // would be wrong here: a test process started with redirected std
+    // handles keeps them across AttachConsole, so the "console" handles
+    // could silently be files/pipes instead.
+    let conin = console_device("CONIN$", GENERIC_READ | GENERIC_WRITE);
+    let conout = console_device("CONOUT$", GENERIC_READ | GENERIC_WRITE);
+    assert!(
+        !conin.is_null() && conin as isize != -1 && !conout.is_null() && conout as isize != -1,
+        "cannot open the child console devices"
+    );
+    // From here on the child must not outlive the test, even on panic.
+    struct KillOnDrop<'a>(&'a mut std::process::Child);
+    impl Drop for KillOnDrop<'_> {
+        fn drop(&mut self) {
+            if self.0.try_wait().ok().flatten().is_none() {
+                let _ = self.0.kill();
+            }
+        }
+    }
+    let mut guard = KillOnDrop(&mut child);
+    let child = &mut *guard.0;
 
     // The reporter's key press: Caps Lock down+up, console state carrying
     // CAPSLOCK_ON, no character — the record that falls through the
