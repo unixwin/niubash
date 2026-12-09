@@ -621,7 +621,7 @@ dependencies = [
 
 [[package]]
 name = "niubash"
-version = "1.5.4"
+version = "1.5.5"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -639,7 +639,7 @@ dependencies = [
 
 [[package]]
 name = "niubash-runtime"
-version = "1.5.4"
+version = "1.5.5"
 dependencies = [
  "anyhow",
  "colored",
