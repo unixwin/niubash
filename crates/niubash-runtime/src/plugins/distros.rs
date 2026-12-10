@@ -215,6 +215,60 @@ fn read_distro_registry() -> Vec<DistroRecord> {
 /// refresh path (the destination is replaced); a *different* origin taking
 /// an imported name is refused, as is any name colliding with a built-in
 /// (built-ins are listed first and would shadow the import).
+/// Best-effort removal of a temporary import staging directory.
+///
+/// On Windows, killing a timed-out `git clone` tree (`git_clone_bounded`) can
+/// leave transient file/directory handles or read-only `.git` object files
+/// held briefly after process termination, causing a single `remove_dir_all`
+/// to fail and strand `.staging-*` leftovers. Clear read-only attributes and
+/// retry briefly so failed imports leave no staging directory behind.
+fn cleanup_staging_dir(path: &Path) {
+    for attempt in 0..20 {
+        if !path.exists() {
+            return;
+        }
+        if fs::remove_dir_all(path).is_ok() {
+            return;
+        }
+        clear_readonly_recursive(path);
+        if fs::remove_dir_all(path).is_ok() {
+            return;
+        }
+        if attempt + 1 < 20 {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+}
+
+fn clear_readonly_recursive(path: &Path) {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        let mut perms = meta.permissions();
+        if perms.readonly() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                perms.set_mode(perms.mode() | 0o200);
+            }
+            #[cfg(not(unix))]
+            {
+                // On Windows, `set_readonly(false)` only clears
+                // `FILE_ATTRIBUTE_READONLY`; it does not make the entry
+                // world-writable as on Unix.
+                #[allow(clippy::permissions_set_readonly_false)]
+                perms.set_readonly(false);
+            }
+            let _ = fs::set_permissions(path, perms);
+        }
+        if meta.is_dir() {
+            if let Ok(entries) = fs::read_dir(path) {
+                for entry in entries.flatten() {
+                    clear_readonly_recursive(&entry.path());
+                }
+            }
+        }
+    }
+}
+
 pub fn import(origin: &str) -> anyhow::Result<Collection> {
     let normalized = super::sources::normalize_origin(origin);
     let staging = distros_root().join(format!(
@@ -241,12 +295,12 @@ pub fn import(origin: &str) -> anyhow::Result<Collection> {
         Ok(())
     })();
     if result.is_err() {
-        let _ = fs::remove_dir_all(&staging);
+        cleanup_staging_dir(&staging);
         result?;
     }
 
     let text = fs::read_to_string(staging.join(COLLECTION_MANIFEST)).map_err(|err| {
-        let _ = fs::remove_dir_all(&staging);
+        cleanup_staging_dir(&staging);
         anyhow!("no {COLLECTION_MANIFEST} at the root of '{normalized}': {err}")
     })?;
     // `inspect_err` is 1.76; the crate MSRV is 1.70 — same cleanup, no
@@ -254,12 +308,12 @@ pub fn import(origin: &str) -> anyhow::Result<Collection> {
     let collection = match parse_manifest(&text) {
         Ok(collection) => collection,
         Err(err) => {
-            let _ = fs::remove_dir_all(&staging);
+            cleanup_staging_dir(&staging);
             return Err(err);
         }
     };
     if let Err(err) = validate_collection(&collection) {
-        let _ = fs::remove_dir_all(&staging);
+        cleanup_staging_dir(&staging);
         return Err(err);
     }
 
@@ -273,7 +327,7 @@ pub fn import(origin: &str) -> anyhow::Result<Collection> {
         }
         match listing.origin {
             CollectionOrigin::Builtin => {
-                let _ = fs::remove_dir_all(&staging);
+                cleanup_staging_dir(&staging);
                 bail!(
                     "collection name '{}' collides with a built-in collection; \
                      rename it in its {COLLECTION_MANIFEST}",
@@ -281,7 +335,7 @@ pub fn import(origin: &str) -> anyhow::Result<Collection> {
                 );
             }
             CollectionOrigin::Imported { origin, .. } if origin != normalized => {
-                let _ = fs::remove_dir_all(&staging);
+                cleanup_staging_dir(&staging);
                 bail!(
                     "collection '{}' is already imported from '{origin}'; \
                      remove it first: niu plugin distro remove {}",
@@ -801,6 +855,23 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn cleanup_staging_dir_removes_readonly_nested_files() {
+        let pid = std::process::id();
+        let temp = std::env::temp_dir().join(format!("niu-staging-cleanup-{pid}"));
+        let _ = fs::remove_dir_all(&temp);
+        let nested = temp.join(".git").join("objects");
+        fs::create_dir_all(&nested).unwrap();
+        let file = nested.join("pack-readonly");
+        fs::write(&file, b"readonly").unwrap();
+        let mut perms = fs::metadata(&file).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&file, perms).unwrap();
+
+        cleanup_staging_dir(&temp);
+        assert!(!temp.exists(), "staging directory must be removed");
     }
 
     #[test]

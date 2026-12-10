@@ -9,6 +9,7 @@ use rubash::api::Session;
 use ruline::{Highlighter, StyledText};
 
 use crate::autosuggest::parse_style;
+use crate::completion::completer::path_index_name;
 use crate::completion::{command::CommandCompleter, CommandProbe, CompletionState};
 use crate::config::SyntaxHighlightConfig;
 use crate::path_utils::{
@@ -427,7 +428,7 @@ impl NiubashSyntaxHighlighter {
         // completion lock; a memo miss reads the env from the
         // capture and re-locks only to record the outcome, so the
         // filesystem walk never runs under the lock (niubash#574).
-        let (fingerprint, env_vars) = {
+        let (fingerprint, index_key, env_vars) = {
             let Ok(mut state) = state.lock() else {
                 return false;
             };
@@ -450,18 +451,33 @@ impl NiubashSyntaxHighlighter {
                 Some(known) => return known,
                 None => {
                     let env_vars: HashMap<String, String> = view.env.iter().cloned().collect();
-                    (fingerprint, env_vars)
+                    // The scanned PATH image answers next when one
+                    // exists for the probe's own inputs (niubash#1208).
+                    let index_key = path_index_key(&env_vars);
+                    let extensions = probe_extensions(env_vars.get("PATHEXT").map(String::as_str));
+                    if let Some(known) =
+                        state
+                            .command_probe
+                            .lookup_index(&index_key, command, &extensions)
+                    {
+                        return known;
+                    }
+                    (fingerprint, index_key, env_vars)
                 }
             }
         };
 
-        let known = command_on_path(
-            command,
-            &env_path_dirs(&env_vars),
-            &probe_extensions(env_vars.get("PATHEXT").map(String::as_str)),
-        );
+        // One scan of every PATH directory builds the image; the name
+        // itself is then answered from that same image, so the answer
+        // and the cached image can never disagree.
+        let extensions = probe_extensions(env_vars.get("PATHEXT").map(String::as_str));
+        let names = build_path_index(&env_path_dirs(&env_vars));
+        let known = extensions
+            .iter()
+            .any(|ext| names.contains(&path_index_name(&format!("{command}{ext}"))));
         if let Ok(mut state) = state.lock() {
             state.command_probe.note_probe();
+            state.command_probe.store_index(&index_key, names);
             state.command_probe.store(&fingerprint, command, known);
         }
         known
@@ -473,23 +489,33 @@ impl NiubashSyntaxHighlighter {
         if !probe_eligible(command) {
             return false;
         }
+        // The process fingerprint covers exactly PATH + PATHEXT, so it
+        // doubles as the PATH-image key (niubash#1208).
         let fingerprint = process_env_fingerprint();
-        let Ok(mut probe) = self.local_probe.lock() else {
-            return false;
-        };
-        if let Some(known) = probe.lookup(&fingerprint, command) {
-            return known;
+        let extensions = probe_extensions(std::env::var("PATHEXT").ok().as_deref());
+        {
+            let Ok(mut probe) = self.local_probe.lock() else {
+                return false;
+            };
+            if let Some(known) = probe.lookup(&fingerprint, command) {
+                return known;
+            }
+            if let Some(known) = probe.lookup_index(&fingerprint, command, &extensions) {
+                return known;
+            }
         }
         let dirs: Vec<PathBuf> = std::env::var_os("PATH")
             .map(|path| std::env::split_paths(&path).collect())
             .unwrap_or_default();
-        let known = command_on_path(
-            command,
-            &dirs,
-            &probe_extensions(std::env::var("PATHEXT").ok().as_deref()),
-        );
-        probe.note_probe();
-        probe.store(&fingerprint, command, known);
+        let names = build_path_index(&dirs);
+        let known = extensions
+            .iter()
+            .any(|ext| names.contains(&path_index_name(&format!("{command}{ext}"))));
+        if let Ok(mut probe) = self.local_probe.lock() {
+            probe.note_probe();
+            probe.store_index(&fingerprint, names);
+            probe.store(&fingerprint, command, known);
+        }
         known
     }
 }
@@ -546,12 +572,61 @@ fn probe_extensions(pathext: Option<&str>) -> Vec<String> {
     extensions
 }
 
-fn command_on_path(command: &str, dirs: &[PathBuf], extensions: &[String]) -> bool {
-    dirs.iter().any(|dir| {
-        extensions
-            .iter()
-            .any(|ext| dir.join(format!("{command}{ext}")).is_file())
-    })
+/// The PATH-image key: exactly the inputs the probe's resolution
+/// depends on — PATH, PATHEXT, and the engine's serialized `hash`
+/// table (its mutation is the signal that resolution moved while PATH
+/// stood still, niubash#574). Any of them moving rebuilds the image;
+/// unrelated environment churn does not (niubash#1208).
+fn path_index_key(env_vars: &HashMap<String, String>) -> String {
+    let mut key = String::new();
+    for name in ["PATH", "PATHEXT", "__RUBASH_HASH_TABLE"] {
+        if let Some(value) = env_vars.get(name) {
+            key.push_str(value);
+        }
+        key.push('\u{1e}');
+    }
+    key
+}
+
+/// Scan `dirs` once and collect the name of every regular file — the
+/// image [`CommandProbe::lookup_index`] answers from. The file test
+/// mirrors the walked probe it replaces (a regular file, symlinks
+/// followed), so the indexed answer equals the walked answer for
+/// every name; only the cost changes, from one directory walk per
+/// unmemoized name to one scan per PATH (niubash#1208).
+fn build_path_index(dirs: &[PathBuf]) -> HashSet<String> {
+    let mut names = HashSet::new();
+    let mut seen: HashSet<&PathBuf> = HashSet::new();
+    for dir in dirs {
+        if !seen.insert(dir) {
+            continue;
+        }
+        // An empty PATH entry means the current directory, as in the
+        // walked probe (an empty dir joins to the bare name).
+        let dir = if dir.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            dir.as_path()
+        };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let is_file = match entry.file_type() {
+                Ok(kind) if kind.is_file() => true,
+                Ok(kind) if kind.is_symlink() => {
+                    entry.metadata().map(|meta| meta.is_file()).unwrap_or(false)
+                }
+                _ => false,
+            };
+            if is_file {
+                if let Some(name) = entry.file_name().to_str() {
+                    names.insert(path_index_name(name));
+                }
+            }
+        }
+    }
+    names
 }
 
 fn contains_variable(word: &str) -> bool {
@@ -1505,5 +1580,150 @@ mod tests {
             .unwrap()
             .as_nanos();
         std::env::temp_dir().join(format!("{}-{}-{}", prefix, std::process::id(), nanos))
+    }
+    /// niubash#1208: with a wide PATH the first probe scans every
+    /// directory once into the PATH image; every later name — hit or
+    /// miss — is answered from the image, never by re-walking. (The
+    /// per-name memo alone could not do this: each growing prefix of a
+    /// typed command is a distinct name, hence a fresh walk.)
+    #[test]
+    fn live_probe_scans_wide_path_once_for_many_names() {
+        let _env_lock = crate::test_support::PROCESS_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT"]);
+        let root = unique_temp_dir("niubash-1208-index");
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        for d in 0..60 {
+            let dir = root.join(format!("dir{d:02}"));
+            std::fs::create_dir_all(&dir).unwrap();
+            for f in 0..8 {
+                write_probe_command(&dir.join(probe_command_file_name(&format!("idx{d}cmd{f}"))));
+            }
+            dirs.push(dir);
+        }
+        let path = std::env::join_paths(dirs.iter())
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let state = Arc::new(Mutex::new(CompletionState::new(PathBuf::from("."))));
+        let shell = probe_shell(&path);
+        let highlighter = NiubashSyntaxHighlighter::new_with_commands_and_state(
+            &SyntaxHighlightConfig::default(),
+            std::iter::empty::<String>(),
+            state.clone(),
+        )
+        .with_shell(shell.clone());
+
+        // Hits in the first and last PATH dirs render as commands.
+        for name in ["idx0cmd0", "idx59cmd7", "idx30cmd3"] {
+            let styled = highlighter.highlight(&format!("{name} --help"), 0);
+            assert_eq!(
+                style_for(&styled, name),
+                highlighter.style(SyntaxKind::Command),
+                "{name} should resolve through the image"
+            );
+        }
+        // Misses render unknown — answered by absence from the image.
+        for name in ["idx0cmd99", "neverinstalled", "idx60cmd0"] {
+            let styled = highlighter.highlight(&format!("{name} --help"), 0);
+            assert_eq!(
+                style_for(&styled, name),
+                highlighter.style(SyntaxKind::UnknownToken),
+                "{name} should stay unknown"
+            );
+        }
+        // Six names, one scan.
+        assert_eq!(state.lock().unwrap().command_probe.probe_count(), 1);
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// niubash#1208: the image is keyed by the probe's inputs, so a
+    /// PATH change retires it — a command that arrives with the new
+    /// PATH is recognised on the next paint, with exactly one rescan.
+    #[test]
+    fn live_probe_rebuilds_path_image_when_path_moves() {
+        let _env_lock = crate::test_support::PROCESS_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT"]);
+        let root = unique_temp_dir("niubash-1208-rebuild");
+        let dir_a = root.join("a");
+        let dir_b = root.join("b");
+        std::fs::create_dir_all(&dir_a).unwrap();
+        std::fs::create_dir_all(&dir_b).unwrap();
+        write_probe_command(&dir_b.join(probe_command_file_name("probe1208late")));
+
+        let state = Arc::new(Mutex::new(CompletionState::new(PathBuf::from("."))));
+        let shell = probe_shell(&dir_a.display().to_string());
+        let highlighter = NiubashSyntaxHighlighter::new_with_commands_and_state(
+            &SyntaxHighlightConfig::default(),
+            std::iter::empty::<String>(),
+            state.clone(),
+        )
+        .with_shell(shell.clone());
+
+        let styled = highlighter.highlight("probe1208late --help", 0);
+        assert_eq!(
+            style_for(&styled, "probe1208late"),
+            highlighter.style(SyntaxKind::UnknownToken)
+        );
+        assert_eq!(state.lock().unwrap().command_probe.probe_count(), 1);
+
+        // PATH grows to cover the install dir: the next paint rescans
+        // once and the command renders known.
+        let grown = std::env::join_paths([&dir_a, &dir_b])
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        probe_shell_set(&shell, "PATH", &grown);
+        let styled = highlighter.highlight("probe1208late --help", 0);
+        assert_eq!(
+            style_for(&styled, "probe1208late"),
+            highlighter.style(SyntaxKind::Command)
+        );
+        assert_eq!(state.lock().unwrap().command_probe.probe_count(), 2);
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// niubash#1208: the process-env probe behind shell-less
+    /// highlighters shares the image — one scan serves every name.
+    #[test]
+    fn process_probe_scans_wide_path_once_for_many_names() {
+        let _env_lock = crate::test_support::PROCESS_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT"]);
+        let root = unique_temp_dir("niubash-1208-process");
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        for d in 0..40 {
+            let dir = root.join(format!("pdir{d:02}"));
+            std::fs::create_dir_all(&dir).unwrap();
+            for f in 0..6 {
+                write_probe_command(&dir.join(probe_command_file_name(&format!("pidx{d}cmd{f}"))));
+            }
+            dirs.push(dir);
+        }
+        std::env::set_var("PATH", std::env::join_paths(dirs.iter()).unwrap());
+
+        let highlighter = NiubashSyntaxHighlighter::new(&SyntaxHighlightConfig::default());
+        for name in ["pidx0cmd0", "pidx39cmd5"] {
+            let styled = highlighter.highlight(&format!("{name} --help"), 0);
+            assert_eq!(
+                style_for(&styled, name),
+                highlighter.style(SyntaxKind::Command),
+                "{name} should resolve through the image"
+            );
+        }
+        let styled = highlighter.highlight("pidxnotreal --help", 0);
+        assert_eq!(
+            style_for(&styled, "pidxnotreal"),
+            highlighter.style(SyntaxKind::UnknownToken)
+        );
+        assert_eq!(highlighter.local_probe.lock().unwrap().probe_count(), 1);
+
+        let _ = std::fs::remove_dir_all(root);
     }
 }

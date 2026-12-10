@@ -25,11 +25,44 @@ use std::sync::{Arc, Mutex};
 /// retires the memo instead of serving stale answers. The shell also clears
 /// the memo explicitly after `hash` / `wpm` command lines, since a package
 /// install changes the filesystem without touching any fingerprinted env.
+///
+/// Beneath the per-name memo sits a scanned image of the whole PATH
+/// (niubash#1208): the first probe under a new index key enumerates every
+/// PATH directory once and remembers the resolvable file names, so any
+/// later name — hit or miss — is answered from the image instead of
+/// re-walking the directories. Typing a command paints once per keystroke
+/// and each growing prefix is a distinct name, so the walked probe cost
+/// scaled with PATH length on every keystroke; the image makes it flat.
 #[derive(Debug, Default)]
 pub struct CommandProbe {
     fingerprint: Option<String>,
     results: HashMap<String, bool>,
     probes: usize,
+    index: Option<PathIndex>,
+}
+
+/// A scanned image of one PATH: the file name of every regular file in
+/// every PATH directory, in [`path_index_name`] storage form. Paired with
+/// the key of the inputs it was scanned from (PATH + PATHEXT + the
+/// serialized `hash` table); a key mismatch means the image is stale and
+/// the next probe rebuilds it. Presence in the image is the positive
+/// cache and absence the negative cache, so both answers are O(1) once
+/// the image exists (niubash#1208).
+#[derive(Debug)]
+struct PathIndex {
+    key: String,
+    names: HashSet<String>,
+}
+
+/// Storage form of a file name in the PATH image. Windows resolution is
+/// case-insensitive, so names fold to lowercase there; everywhere else
+/// the on-disk spelling is authoritative.
+pub(crate) fn path_index_name(name: &str) -> String {
+    if cfg!(windows) {
+        name.to_lowercase()
+    } else {
+        name.to_string()
+    }
 }
 
 impl CommandProbe {
@@ -51,8 +84,38 @@ impl CommandProbe {
     }
 
     /// Forget every remembered answer (explicit invalidation hook).
+    /// The PATH image goes too: the lines this hook answers to install
+    /// or remove commands under an unchanged PATH, which is exactly
+    /// the image's blind spot.
     pub fn clear(&mut self) {
         self.results.clear();
+        self.index = None;
+    }
+
+    /// The indexed answer for `command` under `key`, or `None` when no
+    /// image exists for that key yet. The candidate names are the same
+    /// ones the walked probe stats (`command` plus each extension), so
+    /// the indexed answer equals the walked answer for every name.
+    pub fn lookup_index(&self, key: &str, command: &str, extensions: &[String]) -> Option<bool> {
+        let index = self.index.as_ref()?;
+        if index.key != key {
+            return None;
+        }
+        Some(extensions.iter().any(|ext| {
+            index
+                .names
+                .contains(&path_index_name(&format!("{command}{ext}")))
+        }))
+    }
+
+    /// Install a freshly scanned PATH image under `key`, replacing any
+    /// older image. `names` must already be in [`path_index_name`]
+    /// storage form.
+    pub fn store_index(&mut self, key: &str, names: HashSet<String>) {
+        self.index = Some(PathIndex {
+            key: key.to_string(),
+            names,
+        });
     }
 
     /// Number of live probes performed — memoization evidence for tests.

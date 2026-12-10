@@ -104,12 +104,13 @@ fn main() {
     // to run the SDK's arm64 rc.exe, which is an arm64 binary and cannot
     // launch on x64 (os error 216). Cross-building a gnu-target windows
     // binary from a non-windows host IS supported since niubash#1007:
-    // `embed_icon_coff()` emits the icon via a windres-family tool as a
-    // COFF object (the windows-gnu-link CI leg pins it). The msvc target
+    // `compile_resource_script()` emits resources via a windres-family tool
+    // as a COFF object (the windows-gnu-link CI leg pins it). The msvc target
     // still needs rc.exe from the SDK (or llvm-rc); a missing tool fails
-    // loudly instead of silently skipping the icon.
+    // loudly instead of silently skipping the resource.
     if std::env::var_os("CARGO_CFG_TARGET_OS").as_deref() == Some(std::ffi::OsStr::new("windows")) {
         embed_windows_icon();
+        embed_windows_version_info();
     }
 }
 
@@ -549,22 +550,19 @@ fn rubash_revision_from_lock() -> Option<String> {
 
     None
 }
-
-// Compiled on every host: the only call site is runtime-gated on
-// CARGO_CFG_TARGET_OS == "windows" (see main), and gating the definition on
+// Compiled on every host: the only call sites are runtime-gated on
+// CARGO_CFG_TARGET_OS == "windows" (see main), and gating the definitions on
 // the host triple instead would break non-Windows hosts that cross-check a
 // Windows target (E0425: the call site compiles, the definition does not).
 fn embed_windows_icon() {
     use std::env;
-    use std::path::{Path, PathBuf};
-    use std::process::Command;
+    use std::path::PathBuf;
 
     let manifest_dir =
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let assets_dir = manifest_dir.join("assets");
     let rc_file = assets_dir.join("niubash.rc");
     let icon_file = assets_dir.join("niubash-icon.ico");
-    let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
 
     println!("cargo:rerun-if-changed={}", rc_file.display());
     println!("cargo:rerun-if-changed={}", icon_file.display());
@@ -578,24 +576,144 @@ fn embed_windows_icon() {
         return;
     }
 
-    // niubash#1006: the resource format is decided by the TARGET's linker,
-    // not the host. MSVC `link.exe` takes the `.res` that rc.exe writes;
-    // GNU ld/lld (`*-pc-windows-gnu` targets) reject that format and need a
-    // COFF object from a windres-family tool instead.
-    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
-        embed_icon_coff(&assets_dir, &rc_file, &out_dir);
+    let compiled = compile_resource_script(&rc_file, "niubash");
+    println!("cargo:rustc-link-arg-bin=niu={}", compiled.display());
+}
+
+/// Stamp the package version into a `VERSIONINFO` resource on both shipped
+/// executables (niubash#1216). Explorer's properties dialog, `fastfetch` and
+/// similar tools read a PE's version from this resource; `--version` output
+/// is invisible to them, and the icon resource above carries no version at
+/// all, so without this block the version field comes back empty.
+///
+/// The numbers and strings are generated from `CARGO_PKG_VERSION` at build
+/// time, never hard-coded in a checked-in `.rc`: a version bump in
+/// Cargo.toml flows into the resource on the next build. The resource
+/// compiler the icon already requires does the work, so this adds no new
+/// build prerequisite; the NIU_NO_ICON opt-out (hosts with no resource
+/// compiler at all, niubash#1006) skips the version resource too.
+fn embed_windows_version_info() {
+    use std::env;
+    use std::path::PathBuf;
+
+    if env::var_os("NIU_NO_ICON").is_some() {
+        println!(
+            "cargo:warning=NIU_NO_ICON is set; shipped executables are built without the version resource"
+        );
         return;
     }
+    // The version lives in the manifest; watch it so a bump alone (with no
+    // source edit) re-runs this script and re-stamps the resource.
+    println!("cargo:rerun-if-changed=Cargo.toml");
 
-    let out_file = out_dir.join("niubash.res");
+    let version = env::var("CARGO_PKG_VERSION").expect("cargo sets CARGO_PKG_VERSION");
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
+
+    // (bin target, FileDescription, InternalName, OriginalFilename). The
+    // `bash` face ships the same bytes as sh.exe / niu-shim.exe.
+    let faces: [(&str, &str, &str, &str); 2] = [
+        ("niu", "niu - niubash shell", "niu", "niu.exe"),
+        (
+            "bash",
+            "niubash forwarding shim (bash face)",
+            "bash",
+            "bash.exe",
+        ),
+    ];
+    for (bin, description, internal_name, original_filename) in faces {
+        let script = version_info_script(&version, description, internal_name, original_filename);
+        let rc_file = out_dir.join(format!("{bin}-version.rc"));
+        fs::write(&rc_file, script).expect("write generated version resource script");
+        let compiled = compile_resource_script(&rc_file, &format!("{bin}-version"));
+        println!("cargo:rustc-link-arg-bin={bin}={}", compiled.display());
+    }
+}
+
+/// One generated `VERSIONINFO` script for a shipped executable. Pure ASCII:
+/// rc.exe reads the script in the host code page.
+fn version_info_script(
+    version: &str,
+    description: &str,
+    internal_name: &str,
+    original_filename: &str,
+) -> String {
+    let [major, minor, patch, build] = version_numeric_parts(version);
+    format!(
+        r#"1 VERSIONINFO
+FILEVERSION {major},{minor},{patch},{build}
+PRODUCTVERSION {major},{minor},{patch},{build}
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "unixwin team"
+            VALUE "FileDescription", "{description}"
+            VALUE "FileVersion", "{version}"
+            VALUE "InternalName", "{internal_name}"
+            VALUE "OriginalFilename", "{original_filename}"
+            VALUE "ProductName", "niubash"
+            VALUE "ProductVersion", "{version}"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+"#
+    )
+}
+
+/// The four numeric fields a `VERSIONINFO` carries, taken from the leading
+/// digits of each `.`/`-`-separated component of the package version:
+/// "1.5.5" -> [1, 5, 5, 0]. Splitting on `-` too keeps a pre-release
+/// suffix from leaking into a field ("1.5.5-beta.1" -> [1, 5, 5, 0]).
+fn version_numeric_parts(version: &str) -> [u32; 4] {
+    let mut parts = [0u32; 4];
+    let components = version.split(|c| c == '.' || c == '-');
+    for (slot, component) in parts.iter_mut().zip(components) {
+        let digits: String = component
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        *slot = digits.parse().unwrap_or(0);
+    }
+    parts
+}
+
+/// Compile one `.rc` script into the object form the TARGET's linker
+/// accepts and return the output path (niubash#1006: the format is decided
+/// by the target's linker, not the host). MSVC `link.exe` takes the `.res`
+/// rc.exe writes; GNU ld/lld (`*-pc-windows-gnu` targets) reject that
+/// format and need a COFF object from a windres-family tool instead. The
+/// compiler runs with the script's own directory as its working directory
+/// so relative references (the icon named by `assets/niubash.rc`) resolve.
+fn compile_resource_script(rc_file: &Path, out_stem: &str) -> PathBuf {
+    use std::env;
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
+
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+        let out_file = out_dir.join(format!("{out_stem}-coff.o"));
+        compile_resource_script_coff(rc_file, &out_file);
+        return out_file;
+    }
+
+    let out_file = out_dir.join(format!("{out_stem}.res"));
     let rc_exe = find_resource_compiler().unwrap_or_else(|| {
         panic!(
-            "could not find rc.exe or llvm-rc.exe; install the Windows SDK or LLVM resource compiler to embed niu.exe icon"
+            "could not find rc.exe or llvm-rc.exe; install the Windows SDK or LLVM resource compiler to embed niu.exe resources"
         )
     });
 
     let status = Command::new(&rc_exe)
-        .current_dir(&assets_dir)
+        .current_dir(rc_file.parent().expect("resource script directory"))
         .arg("/nologo")
         .arg(format!("/fo{}", out_file.display()))
         .arg(rc_file.file_name().expect("resource file name"))
@@ -606,140 +724,135 @@ fn embed_windows_icon() {
         panic!("{} failed with status {status}", rc_exe.display());
     }
 
-    println!("cargo:rustc-link-arg-bin=niu={}", out_file.display());
+    out_file
+}
 
-    /// Compile `niubash.rc` into a COFF object for a `*-pc-windows-gnu`
-    /// target and hand it to GNU ld. Three spellings of the same tool
-    /// family are probed, each with its own way of naming the output
-    /// machine:
-    ///
-    /// - `<triplet>-w64-mingw32-windres` — the MinGW-w64 cross tool; its
-    ///   configured default target already matches the Rust target, so no
-    ///   `--target` is needed.
-    /// - `llvm-windres` (and the `llvm-windres-<ver>` names Linux distros
-    ///   ship) — takes an LLVM architecture name (`--target=aarch64`).
-    /// - bare `windres` — e.g. an MSYS2 or distro binutils build, which
-    ///   may default to a non-PE format; gets an explicit BFD target
-    ///   (`--target=pe-x86-64`).
-    fn embed_icon_coff(assets_dir: &Path, rc_file: &Path, out_dir: &Path) {
-        let target = env::var("TARGET").unwrap_or_default();
-        let (mingw_prefix, bfd_target, llvm_arch) = if target.starts_with("aarch64") {
-            ("aarch64-w64-mingw32-", "pe-aarch64-little", "aarch64")
-        } else if target.starts_with("i686")
-            || target.starts_with("i586")
-            || target.starts_with("i386")
-        {
-            ("i686-w64-mingw32-", "pe-i386", "i386")
-        } else {
-            ("x86_64-w64-mingw32-", "pe-x86-64", "x86_64")
-        };
+/// Compile an `.rc` script into a COFF object for a `*-pc-windows-gnu`
+/// target, for GNU ld to consume. Three spellings of the same tool family
+/// are probed, each with its own way of naming the output machine:
+///
+/// - `<triplet>-w64-mingw32-windres` — the MinGW-w64 cross tool; its
+///   configured default target already matches the Rust target, so no
+///   `--target` is needed.
+/// - `llvm-windres` (and the `llvm-windres-<ver>` names Linux distros
+///   ship) — takes an LLVM architecture name (`--target=aarch64`).
+/// - bare `windres` — e.g. an MSYS2 or distro binutils build, which
+///   may default to a non-PE format; gets an explicit BFD target
+///   (`--target=pe-x86-64`).
+fn compile_resource_script_coff(rc_file: &Path, out_file: &Path) {
+    use std::env;
+    use std::process::Command;
 
-        let (compiler, mut args) = find_in_path(&format!("{mingw_prefix}windres"))
-            .map(|path| (path, Vec::new()))
-            .or_else(|| {
-                find_llvm_windres().map(|path| (path, vec![format!("--target={llvm_arch}")]))
-            })
-            .or_else(|| {
-                find_in_path("windres").map(|path| (path, vec![format!("--target={bfd_target}")]))
-            })
-            .unwrap_or_else(|| {
-                panic!(
-                    "could not find a windres-compatible resource compiler \
-                     (tried {mingw_prefix}windres, llvm-windres*, windres); \
-                     install binutils-mingw-w64 or LLVM, or set NIU_NO_ICON=1 \
-                     to build without the niu.exe icon"
-                )
-            });
+    let target = env::var("TARGET").unwrap_or_default();
+    let (mingw_prefix, bfd_target, llvm_arch) = if target.starts_with("aarch64") {
+        ("aarch64-w64-mingw32-", "pe-aarch64-little", "aarch64")
+    } else if target.starts_with("i686") || target.starts_with("i586") || target.starts_with("i386")
+    {
+        ("i686-w64-mingw32-", "pe-i386", "i386")
+    } else {
+        ("x86_64-w64-mingw32-", "pe-x86-64", "x86_64")
+    };
 
-        args.extend([
-            "-i".to_string(),
-            rc_file
-                .file_name()
-                .expect("resource file name")
-                .to_string_lossy()
-                .into_owned(),
-            "-O".to_string(),
-            "coff".to_string(),
-        ]);
-        let out_file = out_dir.join("niubash-icon-coff.o");
-        args.extend(["-o".to_string(), out_file.display().to_string()]);
+    let (compiler, mut args) = find_in_path(&format!("{mingw_prefix}windres"))
+        .map(|path| (path, Vec::new()))
+        .or_else(|| find_llvm_windres().map(|path| (path, vec![format!("--target={llvm_arch}")])))
+        .or_else(|| {
+            find_in_path("windres").map(|path| (path, vec![format!("--target={bfd_target}")]))
+        })
+        .unwrap_or_else(|| {
+            panic!(
+                "could not find a windres-compatible resource compiler \
+                 (tried {mingw_prefix}windres, llvm-windres*, windres); \
+                 install binutils-mingw-w64 or LLVM, or set NIU_NO_ICON=1 \
+                 to build without niu.exe resources"
+            )
+        });
 
-        let status = Command::new(&compiler)
-            .current_dir(assets_dir)
-            .args(&args)
-            .status()
-            .unwrap_or_else(|err| panic!("failed to run {}: {err}", compiler.display()));
-        if !status.success() {
-            panic!("{} failed with status {status}", compiler.display());
-        }
-        println!("cargo:rustc-link-arg-bin=niu={}", out_file.display());
+    args.extend([
+        "-i".to_string(),
+        rc_file
+            .file_name()
+            .expect("resource file name")
+            .to_string_lossy()
+            .into_owned(),
+        "-O".to_string(),
+        "coff".to_string(),
+        "-o".to_string(),
+        out_file.display().to_string(),
+    ]);
+
+    let status = Command::new(&compiler)
+        .current_dir(rc_file.parent().expect("resource script directory"))
+        .args(&args)
+        .status()
+        .unwrap_or_else(|err| panic!("failed to run {}: {err}", compiler.display()));
+    if !status.success() {
+        panic!("{} failed with status {status}", compiler.display());
     }
+}
 
-    /// `llvm-windres` on Debian/Ubuntu is `llvm-windres-<ver>` on PATH, or
-    /// lives unversioned elsewhere. Accept the unversioned name first, then
-    /// the highest-suffixed one on PATH.
-    fn find_llvm_windres() -> Option<PathBuf> {
-        if let Some(path) = find_in_path("llvm-windres") {
-            return Some(path);
-        }
-        let path = std::env::var_os("PATH")?;
-        let mut candidates: Vec<PathBuf> = Vec::new();
-        for dir in std::env::split_paths(&path) {
-            let Ok(entries) = std::fs::read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let file_name = entry.file_name();
-                if file_name.to_string_lossy().starts_with("llvm-windres-")
-                    && entry.path().is_file()
-                {
-                    candidates.push(entry.path());
-                }
+/// `llvm-windres` on Debian/Ubuntu is `llvm-windres-<ver>` on PATH, or
+/// lives unversioned elsewhere. Accept the unversioned name first, then
+/// the highest-suffixed one on PATH.
+fn find_llvm_windres() -> Option<PathBuf> {
+    if let Some(path) = find_in_path("llvm-windres") {
+        return Some(path);
+    }
+    let path = std::env::var_os("PATH")?;
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    for dir in std::env::split_paths(&path) {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let file_name = entry.file_name();
+            if file_name.to_string_lossy().starts_with("llvm-windres-") && entry.path().is_file() {
+                candidates.push(entry.path());
             }
         }
-        candidates.sort();
-        candidates.pop()
     }
+    candidates.sort();
+    candidates.pop()
+}
 
-    fn find_resource_compiler() -> Option<PathBuf> {
-        find_in_path("rc.exe")
-            .or_else(|| find_in_path("llvm-rc.exe"))
-            .or_else(|| find_in_path("llvm-rc"))
-            .or_else(find_windows_sdk_rc)
-    }
+fn find_resource_compiler() -> Option<PathBuf> {
+    find_in_path("rc.exe")
+        .or_else(|| find_in_path("llvm-rc.exe"))
+        .or_else(|| find_in_path("llvm-rc"))
+        .or_else(find_windows_sdk_rc)
+}
 
-    fn find_in_path(exe: &str) -> Option<PathBuf> {
-        let path = std::env::var_os("PATH")?;
-        std::env::split_paths(&path)
-            .map(|dir| dir.join(exe))
-            .find(|candidate| candidate.is_file())
-    }
+fn find_in_path(exe: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|dir| dir.join(exe))
+        .find(|candidate| candidate.is_file())
+}
 
-    fn find_windows_sdk_rc() -> Option<PathBuf> {
-        let arch_dir = match std::env::var("TARGET").ok()?.as_str() {
-            target if target.contains("aarch64") => "arm64",
-            target if target.contains("i686") => "x86",
-            _ => "x64",
+fn find_windows_sdk_rc() -> Option<PathBuf> {
+    let arch_dir = match std::env::var("TARGET").ok()?.as_str() {
+        target if target.contains("aarch64") => "arm64",
+        target if target.contains("i686") => "x86",
+        _ => "x64",
+    };
+
+    let mut candidates = Vec::new();
+    for root_var in ["ProgramFiles(x86)", "ProgramFiles"] {
+        let Some(root) = std::env::var_os(root_var) else {
+            continue;
         };
-
-        let mut candidates = Vec::new();
-        for root_var in ["ProgramFiles(x86)", "ProgramFiles"] {
-            let Some(root) = std::env::var_os(root_var) else {
-                continue;
-            };
-            let bin_dir = Path::new(&root).join("Windows Kits").join("10").join("bin");
-            let Ok(entries) = std::fs::read_dir(bin_dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let candidate = entry.path().join(arch_dir).join("rc.exe");
-                if candidate.is_file() {
-                    candidates.push(candidate);
-                }
+        let bin_dir = Path::new(&root).join("Windows Kits").join("10").join("bin");
+        let Ok(entries) = std::fs::read_dir(bin_dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let candidate = entry.path().join(arch_dir).join("rc.exe");
+            if candidate.is_file() {
+                candidates.push(candidate);
             }
         }
-
-        candidates.sort();
-        candidates.pop()
     }
+
+    candidates.sort();
+    candidates.pop()
 }

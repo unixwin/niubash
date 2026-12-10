@@ -160,6 +160,18 @@ niubash-win-x64-setup.exe /VERYSILENT /ALLUSERS    # unattended, from an elevate
 niubash-win-x64-setup.exe /VERYSILENT /CURRENTUSER # unattended per-user install
 ```
 
+**Unattended installs must name a mode.** On a machine with no previous
+niubash install, a silent run that passes neither switch stops at the
+install-mode dialog and waits for input that never comes: the dialog is
+shown even under `/VERYSILENT`, before Setup has written a log line or a
+single file (niubash#1222 — this is what failed the winget 1.5.5
+installation validation). Adding `/SUPPRESSMSGBOXES` to a `/SILENT` or
+`/VERYSILENT` run also unblocks it, by taking the dialog's recommended
+choice, which is the per-user default; the winget manifest passes
+`/CURRENTUSER /SUPPRESSMSGBOXES` in its silent switches for this reason.
+Once any install exists on the machine, upgrades reuse its recorded mode
+and the dialog does not appear.
+
 What the all-users mode (Inno Setup's administrative install mode) changes:
 
 | | Per user (default) | All users |
