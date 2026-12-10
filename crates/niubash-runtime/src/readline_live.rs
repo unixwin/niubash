@@ -74,7 +74,6 @@ const MAX_KEYMAP_DEPTH: usize = 8;
 
 // --- ABI state helpers ----------------------------------------------------
 
-#[allow(dead_code)]
 fn abi_line_buffer() -> *mut c_char {
     // SAFETY: reading the exported pointer is an atomic-sized read of a
     // process-wide global; callers use the result only while the ABI is not

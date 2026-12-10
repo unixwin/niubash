@@ -42,7 +42,6 @@ use crate::prompt_segments::{
 use crate::winuxcmd;
 
 const COMPATIBLE_SHELL_PATH_ENV: &str = "NIU_COMPATIBLE_SHELL_PATH";
-#[allow(dead_code)]
 const NIU_RC_FILE: &str = ".niubashrc";
 /// Niubash-native non-interactive environment file variable. Takes precedence
 /// over `BASH_ENV` so an agent shell can point at a dedicated init file.
@@ -6483,13 +6482,6 @@ fn single_command_word(ast: &Ast) -> Option<&str> {
     ast.commands[0].words.first().map(String::as_str)
 }
 
-#[allow(dead_code)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum CommandNotFoundProviderOutput {
-    Suggestions(Vec<String>),
-    Empty,
-    Failed(String),
-}
 /// Test-facing default-policy shape of the hint builder: production always
 /// resolves the policy from `Shell::command_not_found_hint`.
 #[cfg(test)]
