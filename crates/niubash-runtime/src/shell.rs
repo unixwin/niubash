@@ -263,6 +263,11 @@ pub struct Shell {
     /// embeds the default verbatim (`PS1='[\t] \s-\v\$ '`) decorates the
     /// floor rather than claiming the slot.
     ps1_seeded_default: bool,
+    /// niubash#1215: last non-zero `(columns, rows)` observed by
+    /// [`Shell::refresh_winsize_variables`]. Windows has no kernel SIGWINCH
+    /// signal, so a change from a previously observed size synthesizes a
+    /// WINCH trap delivery when a WINCH trap is active.
+    last_terminal_size: Option<(u16, u16)>,
     pub home_dir: PathBuf,
     pub shell_root: Option<PathBuf>,
     pub history_path: PathBuf,
@@ -1059,6 +1064,7 @@ impl Shell {
             prompt_selection,
             vcs_pass_seq: 0,
             ps1_seeded_default: false,
+            last_terminal_size: None,
             floor_prompt: prompt,
             home_dir,
             shell_root,
@@ -2449,6 +2455,7 @@ impl Shell {
                 println!("{}", crate::setup_wizard::session_apply_notice());
             }
             Ok(code) => {
+                self.session_exit_jump = None;
                 log::warn!(
                     "{} exited with status {} during the setup re-apply",
                     path.display(),
@@ -2457,6 +2464,7 @@ impl Shell {
                 eprintln!("{}", crate::setup_wizard::session_apply_failed_notice());
             }
             Err(err) => {
+                self.session_exit_jump = None;
                 log::warn!(
                     "{} failed during the setup re-apply: {}",
                     path.display(),
@@ -3553,17 +3561,78 @@ impl Shell {
     /// contract's `notify_terminal_size`, which writes `LINES` then
     /// `COLUMNS` as plain (non-exported) shell variables the same way
     /// `bind_variable` does in the C.
-    pub(crate) fn refresh_winsize_variables(&mut self) {
-        if self.session_mut().options().get("checkwinsize") == Some(false) {
-            return;
-        }
-        let Some((columns, rows)) = crate::terminal::terminal_size() else {
-            return;
+    pub(crate) fn refresh_winsize_variables(&mut self) -> Option<i32> {
+        let (columns, rows) = crate::terminal::terminal_size()?;
+        self.apply_terminal_size_observation(columns, rows, cfg!(not(unix)))
+    }
+
+    /// Linux / Windows mailbox wire number for `SIGWINCH` (matches
+    /// `rubash::signals::table` and Unix `libc::SIGWINCH` on Linux/macOS).
+    const SIGWINCH_WIRE_NUMBER: i32 = 28;
+
+    /// Whether the shell currently has a non-empty, non-reset `WINCH` trap
+    /// installed (`trap 'action' WINCH`). An unset or ignored (`trap '' WINCH`)
+    /// disposition returns `false` so synthetic resize notifications never
+    /// enter the engine's untrapped-signal abort path.
+    fn has_active_winch_trap(&self) -> bool {
+        let Some(action) = self.session().variable_value("__RUBASH_TRAP_SIGWINCH") else {
+            return false;
         };
-        if columns > 0 && rows > 0 {
+        if action.is_empty() {
+            return false;
+        }
+        if let Some(reset) = self.session().variable_value("__RUBASH_TRAP_RESET") {
+            if reset.split(':').any(|entry| entry == "SIGWINCH") {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Observe a terminal `(columns, rows)` sample: bind `$COLUMNS`/`$LINES`
+    /// when `checkwinsize` is enabled (niubash#799), and when the size changed
+    /// from a prior observation and a `WINCH` trap is active (niubash#1215),
+    /// queue `SIGWINCH` (on platforms without kernel `SIGWINCH` delivery) and
+    /// drain pending traps immediately so even an empty Enter after a resize
+    /// runs the trap before the next prompt.
+    pub(crate) fn apply_terminal_size_observation(
+        &mut self,
+        columns: u16,
+        rows: u16,
+        synthesize_winch_on_resize: bool,
+    ) -> Option<i32> {
+        if columns == 0 || rows == 0 {
+            return None;
+        }
+        let resized = self
+            .last_terminal_size
+            .is_some_and(|prev| prev != (columns, rows));
+        self.last_terminal_size = Some((columns, rows));
+
+        if self.session_mut().options().get("checkwinsize") != Some(false) {
             self.session_mut()
                 .notify_terminal_size(i32::from(columns), i32::from(rows));
         }
+
+        if resized && self.has_active_winch_trap() {
+            let prior_jump = self.session_exit_jump.take();
+            if synthesize_winch_on_resize {
+                self.session_mut().inject_signal(Self::SIGWINCH_WIRE_NUMBER);
+            }
+            self.run_boundary_trap_poll();
+            self.sync_process_cwd_from_executor_pwd();
+            self.sync_process_path_from_executor_path();
+            self.sync_alias_mirror_from_executor();
+            use std::io::Write as _;
+            let _ = std::io::stdout().flush();
+            let _ = std::io::stderr().flush();
+            let poll_jump = self.session_exit_jump.take();
+            if poll_jump.is_none() {
+                self.session_exit_jump = prior_jump;
+            }
+            return poll_jump;
+        }
+        None
     }
 
     /// Compute the current title for `run_title_hooks`.
@@ -13081,6 +13150,7 @@ complete -F _envtooldyn_hook envtooldyn
             prompt_selection: crate::config::PromptSelection::default(),
             vcs_pass_seq: 0,
             ps1_seeded_default: false,
+            last_terminal_size: None,
             floor_prompt: PromptBackend::Template(NiubashPrompt::new(None, None)),
             home_dir: PathBuf::from("."),
             shell_root: None,
@@ -14183,5 +14253,138 @@ gap7_widget() {
             .execute_interactive_line("kill %1 2>/dev/null; wait 2>/dev/null")
             .unwrap();
         assert!(!shell.should_defer_interactive_exit(InteractiveExitSource::ExitBuiltin));
+    }
+
+    #[test]
+    fn issue1215_winch_trap_fires_on_terminal_resize_and_respects_disposition() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH"]);
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        shell
+            .execute_interactive_line(
+                "WINCH_COUNT=0; trap 'WINCH_COUNT=$((WINCH_COUNT + 1))' WINCH",
+            )
+            .unwrap();
+
+        // First observation establishes the baseline without firing WINCH.
+        shell.apply_terminal_size_observation(100, 30, true);
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            shell.session().variable_value("COLUMNS").as_deref(),
+            Some("100")
+        );
+        assert_eq!(
+            shell.session().variable_value("LINES").as_deref(),
+            Some("30")
+        );
+
+        // Unchanged dimensions do not fire WINCH.
+        shell.apply_terminal_size_observation(100, 30, true);
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("0")
+        );
+
+        // Resizing from 100x30 to 120x40 fires the WINCH trap and updates vars.
+        shell.apply_terminal_size_observation(120, 40, true);
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("1")
+        );
+        assert_eq!(
+            shell.session().variable_value("COLUMNS").as_deref(),
+            Some("120")
+        );
+        assert_eq!(
+            shell.session().variable_value("LINES").as_deref(),
+            Some("40")
+        );
+
+        // With checkwinsize off, WINCH trap still fires while COLUMNS/LINES stay unchanged.
+        shell
+            .execute_interactive_line("shopt -u checkwinsize")
+            .unwrap();
+        shell.apply_terminal_size_observation(132, 45, true);
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("2")
+        );
+        assert_eq!(
+            shell.session().variable_value("COLUMNS").as_deref(),
+            Some("120")
+        );
+        assert_eq!(
+            shell.session().variable_value("LINES").as_deref(),
+            Some("40")
+        );
+
+        // Ignored WINCH (`trap '' WINCH`) and reset WINCH (`trap - WINCH`) must
+        // be no-ops and never disturb `$?` or arm a session exit jump.
+        shell.execute_interactive_line("trap '' WINCH").unwrap();
+        shell.session_mut().set_last_status(0);
+        shell.apply_terminal_size_observation(140, 50, true);
+        assert_eq!(
+            shell.session().variable_value("WINCH_COUNT").as_deref(),
+            Some("2")
+        );
+        assert_eq!(shell.session().last_status(), 0);
+        assert_eq!(shell.take_session_exit_jump(), None);
+
+        shell.execute_interactive_line("trap - WINCH").unwrap();
+        shell.session_mut().set_last_status(0);
+        shell.apply_terminal_size_observation(150, 55, true);
+        assert_eq!(shell.session().last_status(), 0);
+        assert_eq!(shell.take_session_exit_jump(), None);
+    }
+
+    #[test]
+    fn issue1215_winch_trap_exit_arms_session_exit_jump() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH"]);
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        shell
+            .execute_interactive_line("trap 'exit 7' WINCH")
+            .unwrap();
+        assert_eq!(shell.apply_terminal_size_observation(100, 30, true), None);
+
+        assert_eq!(
+            shell.apply_terminal_size_observation(120, 40, true),
+            Some(7)
+        );
+        assert_eq!(shell.take_session_exit_jump(), None);
+    }
+
+    #[test]
+    fn issue1215_winch_observation_isolates_prior_session_exit_jump() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH"]);
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+
+        shell
+            .execute_interactive_line("WINCH_SEEN=0; trap 'WINCH_SEEN=1' WINCH")
+            .unwrap();
+        assert_eq!(shell.apply_terminal_size_observation(100, 30, true), None);
+
+        // A stale jump from outside the resize poll must never be reported as a
+        // resize exit, whether or not a resize occurs.
+        shell.session_exit_jump = Some(9);
+        assert_eq!(shell.apply_terminal_size_observation(100, 30, true), None);
+        assert_eq!(shell.apply_terminal_size_observation(120, 40, true), None);
+        assert_eq!(
+            shell.session().variable_value("WINCH_SEEN").as_deref(),
+            Some("1")
+        );
+        assert_eq!(shell.take_session_exit_jump(), Some(9));
     }
 }

@@ -473,6 +473,14 @@ fn end_editor_session_for_jump(shell: &Rc<RefCell<Shell>>, status: i32) -> ! {
     end_repl_session(&mut shell.borrow_mut(), status)
 }
 
+fn end_fallback_session_for_jump(shell: &mut Shell, status: i32) -> ! {
+    #[cfg(unix)]
+    if shell.hangup_death_pending() {
+        end_repl_session_on_hangup(shell, status);
+    }
+    end_repl_session(shell, status)
+}
+
 pub fn build_line_editor(shell: &Rc<RefCell<Shell>>) -> anyhow::Result<Reedline> {
     let shell_ref = shell.borrow();
     // Infallible since niubash#134: a history file that cannot be opened
@@ -7809,7 +7817,13 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // foreground command owned the terminal). Shell::refresh_winsize_
         // variables carries the GNU citations; the seed in
         // ensure_prompt_terminal_env stays as the no-console fallback.
-        shell.borrow_mut().refresh_winsize_variables();
+        let jump = {
+            let _resize_ctrl_c_watch = crate::ctrl_c::ForegroundWatch::arm();
+            shell.borrow_mut().refresh_winsize_variables()
+        };
+        if let Some(status) = jump {
+            end_editor_session_for_jump(&shell, status);
+        }
         typeahead.arm();
         // niubash#775: a plugin's `rl_macro_bind` macro has no editor
         // event of its own; route it into the engine macro registry first
@@ -8019,7 +8033,13 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // `echo $COLUMNS` right after a resize sees the new width. The
         // loop-top bind above covers the post-command face; this is the
         // pre-expansion one.
-        shell.borrow_mut().refresh_winsize_variables();
+        let jump = {
+            let _resize_ctrl_c_watch = crate::ctrl_c::ForegroundWatch::arm();
+            shell.borrow_mut().refresh_winsize_variables()
+        };
+        if let Some(status) = jump {
+            end_editor_session_for_jump(&shell, status);
+        }
         // The foreground command (or widget/exit path) below owns the
         // terminal: the guard stays disarmed until the next prompt
         // rebuild at the top of the loop.
@@ -8522,7 +8542,9 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
         }
         // niubash#799: same winsize fold as the line-editor loop — the
         // no-editing reader still expands `$COLUMNS`/`$LINES` per line.
-        shell.refresh_winsize_variables();
+        if let Some(status) = shell.refresh_winsize_variables() {
+            end_fallback_session_for_jump(shell, status);
+        }
         // niubash#180: same live-session apply as the line-editor loop.
         shell.apply_setup_config_if_pending();
         // niubash#646: same settings refresh as the line-editor loop.
@@ -8612,6 +8634,9 @@ fn run_repl_without_line_editor(shell: &mut Shell) -> anyhow::Result<()> {
         // handler-thread fallback flush covers the history).
         if crate::ctrl_c::console_close_requested() {
             end_repl_session_on_console_close(shell);
+        }
+        if let Some(status) = shell.refresh_winsize_variables() {
+            end_fallback_session_for_jump(shell, status);
         }
         let line = line.trim_end_matches(['\r', '\n']);
         if pending.is_empty() && line.trim().is_empty() {
