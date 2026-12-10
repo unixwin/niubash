@@ -657,8 +657,7 @@ fn issue851_effective_flags_uses_the_current_segment() {
     assert_eq!(flags.len(), 1);
     assert_eq!(flags[0].long.as_deref(), Some("--detach"));
 
-    let flags =
-        ExternalCompletionPlugin::effective_flags(&def, &context("true; git checkout -"));
+    let flags = ExternalCompletionPlugin::effective_flags(&def, &context("true; git checkout -"));
     assert_eq!(
         flags.len(),
         1,
