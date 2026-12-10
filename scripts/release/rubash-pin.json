@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "rubash_rev": "b181ce5f83c213f101686bbfa133a28f1de03776",
+  "rubash_rev": "5bf71141cd8ae139970877eb34a9f7f32cc57e1a",
   "rubash_version": "1.5.4",
   "description": "Rubash source pin for niubash releases (rubash#827, conclusion B). Every release job fetches exactly this rubash commit into ../rubash -- where the [patch] path override in Cargo.toml deterministically picks it up -- and fails the release unless the checked-out HEAD equals rubash_rev. This is the source-level twin of winuxcmd-pin.json (niubash#312/#327): the bundled WinuxCmd was already pinned, but the compiled engine was \"whatever rubash master HEAD was at build time\".",
   "notes": [
