@@ -7817,7 +7817,10 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // foreground command owned the terminal). Shell::refresh_winsize_
         // variables carries the GNU citations; the seed in
         // ensure_prompt_terminal_env stays as the no-console fallback.
-        let jump = shell.borrow_mut().refresh_winsize_variables();
+        let jump = {
+            let _resize_ctrl_c_watch = crate::ctrl_c::ForegroundWatch::arm();
+            shell.borrow_mut().refresh_winsize_variables()
+        };
         if let Some(status) = jump {
             end_editor_session_for_jump(&shell, status);
         }
@@ -8030,7 +8033,10 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // `echo $COLUMNS` right after a resize sees the new width. The
         // loop-top bind above covers the post-command face; this is the
         // pre-expansion one.
-        let jump = shell.borrow_mut().refresh_winsize_variables();
+        let jump = {
+            let _resize_ctrl_c_watch = crate::ctrl_c::ForegroundWatch::arm();
+            shell.borrow_mut().refresh_winsize_variables()
+        };
         if let Some(status) = jump {
             end_editor_session_for_jump(&shell, status);
         }

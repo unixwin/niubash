@@ -14257,6 +14257,9 @@ gap7_widget() {
 
     #[test]
     fn issue1215_winch_trap_fires_on_terminal_resize_and_respects_disposition() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH"]);
         let mut shell = test_shell(HookConfig::default());
         shell.enter_interactive();
 
@@ -14342,6 +14345,9 @@ gap7_widget() {
 
     #[test]
     fn issue1215_winch_trap_exit_arms_session_exit_jump() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH"]);
         let mut shell = test_shell(HookConfig::default());
         shell.enter_interactive();
 
@@ -14359,6 +14365,9 @@ gap7_widget() {
 
     #[test]
     fn issue1215_winch_observation_isolates_prior_session_exit_jump() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH"]);
         let mut shell = test_shell(HookConfig::default());
         shell.enter_interactive();
 
