@@ -123,8 +123,7 @@ fn bundled_candidates_climb_to_ancestor_installations() {
     assert_eq!(found.root, PathBuf::from(r"C:\tools\winuxcmd"));
 
     // A package payload deep in the tree still reaches the bundled tree.
-    let from_payload =
-        bundled_winuxcmd_candidates(Path::new(r"C:\tools\winuxcmd\opt\niugit\bin"));
+    let from_payload = bundled_winuxcmd_candidates(Path::new(r"C:\tools\winuxcmd\opt\niugit\bin"));
     assert!(from_payload
         .iter()
         .any(|candidate| candidate.path == *r"C:\tools\winuxcmd\usr\bin\winuxcmd.exe"));
