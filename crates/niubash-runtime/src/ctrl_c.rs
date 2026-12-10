@@ -801,8 +801,7 @@ pub struct ForegroundWatch {
     // Held only for its Drop (disarming stops the watcher thread);
     // the value itself is never read.
     #[cfg(windows)]
-    #[allow(dead_code)]
-    inner: Option<watch_imp::Watch>,
+    _inner: Option<watch_imp::Watch>,
 }
 
 impl ForegroundWatch {
@@ -812,7 +811,7 @@ impl ForegroundWatch {
         #[cfg(windows)]
         {
             Self {
-                inner: watch_imp::Watch::arm(),
+                _inner: watch_imp::Watch::arm(),
             }
         }
         #[cfg(not(windows))]
