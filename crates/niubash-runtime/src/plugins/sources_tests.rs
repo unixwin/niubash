@@ -448,8 +448,7 @@ fn verb_fetch_budget_bounds_an_explicit_fetch_by_default() {
         "NIU_PLUGIN_LOADER_PATH",
         &temp.join("generated/plugins.niu"),
     );
-    let _budget =
-        EnvVarGuard::set_os("NIU_PLUGIN_FETCH_TIMEOUT_MS", std::ffi::OsStr::new("300"));
+    let _budget = EnvVarGuard::set_os("NIU_PLUGIN_FETCH_TIMEOUT_MS", std::ffi::OsStr::new("300"));
 
     let start = Instant::now();
     let err = install_or_adopt(SourceInstallRequest {
@@ -1647,8 +1646,7 @@ fn corrupt_registry_text(pinned: &SourceRecord) -> String {
         schema: Some(SOURCE_REGISTRY_SCHEMA.to_string()),
         sources: vec![pinned.clone()],
     };
-    let mut text =
-        serde_json::to_string_pretty(&registry).expect("healthy records must serialize");
+    let mut text = serde_json::to_string_pretty(&registry).expect("healthy records must serialize");
     text.push_str("\n{\"id\": \"broken-entry\", this is not json\n");
     text
 }
@@ -1736,8 +1734,7 @@ fn corrupt_registry_is_preserved_and_never_silently_rewritten() {
     };
     fs::write(&path, serde_json::to_string_pretty(&registry).unwrap()).unwrap();
     assert!(registry_corruption().is_none(), "repaired file parses");
-    write_source_registry(std::slice::from_ref(&pinned))
-        .expect("post-repair write must succeed");
+    write_source_registry(std::slice::from_ref(&pinned)).expect("post-repair write must succeed");
     let records = read_source_registry();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].commit_sha.as_deref(), Some("abc123def456"));
