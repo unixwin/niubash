@@ -984,8 +984,7 @@ fn shared_ledger_lets_the_twin_account_for_cleared_lines() {
 
     let mut editor = LiveFileBackedHistory::with_file(100, path.clone());
     let ledger = editor.ledger();
-    let mut provider_view =
-        LiveFileBackedHistory::with_shared_ledger(100, path.clone(), ledger);
+    let mut provider_view = LiveFileBackedHistory::with_shared_ledger(100, path.clone(), ledger);
     editor
         .save(HistoryItem::from_command_line("TYPED"))
         .unwrap();
@@ -1051,11 +1050,8 @@ fn issue971_session_end_flush_handle_writes_without_the_repl_thread() {
     std::fs::write(&path, "seed\n").unwrap();
 
     let provider = RubashHistoryProvider::with_file(100, path.clone());
-    let mut editor = LiveFileBackedHistory::with_shared_state(
-        100,
-        provider.shared_state(),
-        provider.ledger(),
-    );
+    let mut editor =
+        LiveFileBackedHistory::with_shared_state(100, provider.shared_state(), provider.ledger());
     editor
         .save(HistoryItem::from_command_line("echo CLOSE_MARKER"))
         .unwrap();
@@ -1098,11 +1094,8 @@ fn issue614_cleared_list_does_not_resurrect_on_later_queries() {
     std::fs::write(&path, "SEEDONE\nSEEDTWO\n").unwrap();
 
     let mut provider = RubashHistoryProvider::with_file(100, path.clone());
-    let mut editor = LiveFileBackedHistory::with_shared_state(
-        100,
-        provider.shared_state(),
-        provider.ledger(),
-    );
+    let mut editor =
+        LiveFileBackedHistory::with_shared_state(100, provider.shared_state(), provider.ledger());
     // The editor records the typed lines; the provider runs -c.
     editor
         .save(HistoryItem::from_command_line("echo MARKER"))
@@ -1608,11 +1601,8 @@ fn issue660_editor_saves_drop_lines_while_history_option_off() {
     let mut provider = RubashHistoryProvider::with_file(100, path.clone());
     // The production sharing: the editor twin is built over the
     // provider's session state (build_line_editor, niubash#773).
-    let mut editor = LiveFileBackedHistory::with_shared_state(
-        100,
-        provider.shared_state(),
-        provider.ledger(),
-    );
+    let mut editor =
+        LiveFileBackedHistory::with_shared_state(100, provider.shared_state(), provider.ledger());
     editor.set_history_option_gate();
     provider.settings().lock().unwrap().history_enabled = false;
 
