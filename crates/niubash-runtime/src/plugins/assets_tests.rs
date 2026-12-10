@@ -1188,8 +1188,7 @@ fn corrupt_owner_rc_is_preserved_byte_identically_through_plugin_ops() {
             "the corrupt rc is preserved through the verb round"
         );
     }
-    super::super::sync::sync_spec(super::super::sync::SyncOptions::default())
-        .expect("final sync");
+    super::super::sync::sync_spec(super::super::sync::SyncOptions::default()).expect("final sync");
     assert_eq!(
         fs::read(rc_file()).unwrap(),
         corrupt_bytes,
