@@ -11,9 +11,8 @@
 //!   niu plugin discover → read-only overview of external plugin sources
 //!   niu plugin source <cmd> → manage external plugin-manager sources
 //!   niu --completion-probe "line" [cursor] → print REPL completions
-//!   niu --install-wt-profile → add/update the Windows Terminal profile
-//!   niu --install-wt-shortcuts → desktop/Start-menu shortcuts (WT form
-//!     `wt.exe -p Niubash` when WT + profile are present, conhost otherwise)
+//!   niu --install-wt-profile → write the Windows Terminal profile fragment
+//!   niu --install-wt-shortcuts → deprecated no-op (niubash#1144 §7.1)
 //!   niu update / --self-update → download and run the latest installer
 //!   self-update / update-niubash → REPL commands for Niubash self-update
 
@@ -462,6 +461,7 @@ fn run(args: &[String]) -> anyhow::Result<()> {
             "plugin" => return run_plugin_command(args),
             "skill" => return skill::run_skill_command(args),
             "associate" => return run_associate_command(&args[2..]),
+            "path" => return run_path_command(&args[2..]),
             "update" => return self_update::run(&args[2..]),
             // Anything else is a script name, for every face.
             _ => {}
@@ -1947,13 +1947,11 @@ fn print_usage() {
     println!("  Invoke the binary as `bash` or `sh` (shim or symlink) for the full");
     println!("  byte-for-byte GNU usage form: `bash --help`.");
     println!();
-    println!("  --install-wt-profile      Add/update the Windows Terminal profile");
+    println!("  --install-wt-profile      Write the Windows Terminal profile fragment");
+    println!("      --scope user|machine  Fragment location (default: install mode)");
     println!("      --set-default         Also set Niubash as the WT default profile");
     println!("      --quiet               Suppress non-error profile output");
-    println!("  --install-wt-shortcuts    Rewrite desktop/Start-menu shortcuts (WT form");
-    println!("                            `wt.exe -p Niubash` when WT is detected)");
-    println!("      --update-only         Only touch shortcut files that already exist");
-    println!("      --quiet               Suppress non-error shortcut output");
+    println!("  --install-wt-shortcuts    Deprecated no-op (shortcuts are single-form)");
     println!("  update                    Download and run the latest release installer");
     println!("      --check               Only report the latest release");
     println!("      --dry-run             Download installer without running it");
@@ -1985,8 +1983,10 @@ fn print_usage() {
     println!();
     println!("  skill install|status      Install/check the AI agent skill bundle");
     println!("                            ([--target codex|claude|zcode|cursor|all|<dir>])");
-    println!("  associate [--set-default|--remove|--status]");
+    println!("  associate [--scope user|machine] [--set-default|--remove|--status]");
     println!("                            Manage Windows .sh/.bash file associations");
+    println!("  path --add-user-bin|--remove-user-bin");
+    println!("                            Opt-in user-layer bin on your HKCU PATH");
     println!();
     println!("  --completion-probe <line> [cursor]  Debug: print completion candidates");
     println!();
@@ -4665,24 +4665,76 @@ fn show_setup_usage() {
 fn print_associate_usage() {
     println!("Usage:  niu associate [options]");
     println!();
-    println!("Manage per-user Windows file associations for .sh and .bash under");
-    println!("HKCU\\Software\\Classes (never modifies Explorer UserChoice):");
+    println!("Manage Windows file associations for .sh and .bash (never modifies");
+    println!("Explorer UserChoice). Default scope is the invoking user");
+    println!("(HKCU\\Software\\Classes); --scope machine writes HKLM\\Software\\Classes");
+    println!("of a per-machine installation from an elevated shell:");
     println!();
     println!("  niu associate                Add Niubash to Open-with for .sh and .bash");
     println!("  niu associate --set-default  Also set Niubash as .sh default if unset");
     println!("  niu associate --remove       Remove associations owned by this install");
-    println!("  niu associate --status       Show current .sh/.bash association status");
+    println!("  niu associate --status       Show .sh/.bash association status, both scopes");
+    println!("  niu associate --scope user|machine");
+    println!("                               Select the scope (default: user; no short form)");
     println!("  niu associate --quiet        Suppress non-error output");
     println!("  niu associate --help         Show this help");
 }
 
+fn print_path_usage() {
+    println!("Usage:  niu path [options]");
+    println!();
+    println!("Opt-in external visibility for your per-user layer (niubash#1144 §4.3).");
+    println!("Inside niu, your commands shadow machine commands via session PATH");
+    println!("injection; these options only affect external shells:");
+    println!();
+    println!("  niu path --add-user-bin      Append %LOCALAPPDATA%\\Niubash\\root\\bin");
+    println!("                               to your HKCU\\Environment\\Path");
+    println!("  niu path --remove-user-bin   Remove that entry again");
+}
+
+fn run_path_command(args: &[String]) -> anyhow::Result<()> {
+    let mut add = false;
+    let mut remove = false;
+    for arg in args {
+        match arg.as_str() {
+            "-h" | "--help" => {
+                print_path_usage();
+                return Ok(());
+            }
+            "--add-user-bin" => add = true,
+            "--remove-user-bin" => remove = true,
+            unknown => anyhow::bail!("unknown path option '{unknown}'"),
+        }
+    }
+    if add == remove {
+        anyhow::bail!("specify exactly one of --add-user-bin or --remove-user-bin");
+    }
+    if add {
+        let bin = niubash_runtime::dual_layer::add_user_bin_to_user_path()?;
+        println!(
+            "Added {} to your user PATH (HKCU\\Environment\\Path)",
+            bin.display()
+        );
+    } else {
+        let bin = niubash_runtime::dual_layer::remove_user_bin_from_user_path()?;
+        println!(
+            "Removed {} from your user PATH (HKCU\\Environment\\Path)",
+            bin.display()
+        );
+    }
+    Ok(())
+}
+
 fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
+    use niubash_runtime::associate::AssociationScope;
     let mut set_default = false;
     let mut remove = false;
     let mut status = false;
     let mut quiet = false;
+    let mut scope = AssociationScope::User;
 
-    for arg in args {
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
         match arg.as_str() {
             "-h" | "--help" => {
                 print_associate_usage();
@@ -4692,6 +4744,16 @@ fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
             "--remove" | "--uninstall" => remove = true,
             "--status" => status = true,
             "--quiet" => quiet = true,
+            "--scope" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| anyhow::anyhow!("--scope requires user|machine"))?;
+                scope = match value.as_str() {
+                    "user" => AssociationScope::User,
+                    "machine" => AssociationScope::Machine,
+                    other => anyhow::bail!("unknown associate scope '{other}'"),
+                };
+            }
             unknown => anyhow::bail!("unknown associate option '{unknown}'"),
         }
     }
@@ -4701,17 +4763,50 @@ fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
     }
 
     if status {
-        let report = niubash_runtime::associate::status_current_exe()?;
-        println!("{}", report.render());
+        // §8.4: both scopes, and which one currently wins (HKCU over HKLM).
+        let user = niubash_runtime::associate::status_current_exe_scoped(AssociationScope::User)?;
+        let machine =
+            niubash_runtime::associate::status_current_exe_scoped(AssociationScope::Machine)?;
+        println!("[user scope — HKCU\\Software\\Classes]");
+        println!("{}", user.render());
+        println!("[machine scope — HKLM\\Software\\Classes]");
+        println!("{}", machine.render());
+        // The winning scope is decided by registration PRESENCE: an
+        // HKCU ProgID overrides the HKLM one for this user even when a
+        // different install owns it. Ownership is reported separately
+        // so the two are never conflated.
+        let (winner, winner_status) = if user.registered_install_root.is_some() {
+            ("user", &user)
+        } else if machine.registered_install_root.is_some() {
+            ("machine", &machine)
+        } else {
+            ("none", &user)
+        };
+        if winner == "none" {
+            println!("effective for you       : no scope registered");
+        } else if winner_status.this_install_registered {
+            println!("effective for you       : {winner} scope wins (this install)");
+        } else {
+            println!(
+                "effective for you       : {winner} scope wins (another install: {})",
+                winner_status
+                    .registered_install_root
+                    .as_deref()
+                    .unwrap_or("unknown")
+            );
+        }
         return Ok(());
     }
 
     if remove {
-        let outcome = niubash_runtime::associate::remove_current_exe()?;
+        let outcome = niubash_runtime::associate::remove_current_exe_scoped(scope)?;
         if !quiet {
             match outcome {
                 niubash_runtime::associate::AssociationRemoveOutcome::Removed { install_root } => {
-                    println!("Removed Niubash file associations for {install_root}");
+                    println!(
+                        "Removed Niubash file associations for {install_root} ({} scope)",
+                        scope.label()
+                    );
                 }
                 niubash_runtime::associate::AssociationRemoveOutcome::NotRegistered => {
                     println!("No Niubash file association was registered.");
@@ -4728,7 +4823,7 @@ fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
         return Ok(());
     }
 
-    let summary = niubash_runtime::associate::register_current_exe(set_default)?;
+    let summary = niubash_runtime::associate::register_current_exe_scoped(scope, set_default)?;
     if !quiet {
         println!(
             "Registered {} for .sh and .bash (InstallRoot = {})",
@@ -4768,34 +4863,57 @@ fn run_associate_command(args: &[String]) -> anyhow::Result<()> {
 
 #[cfg(windows)]
 fn install_windows_terminal_profile(rest: &[String]) -> anyhow::Result<()> {
+    use niubash_runtime::windows_terminal::FragmentScope;
     let mut set_default = false;
     let mut quiet = false;
+    let mut scope: Option<FragmentScope> = None;
 
-    for arg in rest {
+    let mut iter = rest.iter();
+    while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--set-default" => set_default = true,
             "--quiet" => quiet = true,
+            "--scope" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| anyhow::anyhow!("--scope requires user|machine"))?;
+                scope = Some(match value.as_str() {
+                    "user" => FragmentScope::User,
+                    "machine" => FragmentScope::Machine,
+                    other => anyhow::bail!("unknown --install-wt-profile scope '{other}'"),
+                });
+            }
             unknown => anyhow::bail!("unknown --install-wt-profile option '{}'", unknown),
         }
     }
 
+    // niubash#1144 §7.2: the profile is a fragment now, never a
+    // settings.json upsert. Default scope follows the install mode.
     let commandline = std::env::current_exe()?;
-    let icon = windows_terminal_icon_path(&commandline);
-    let summary = niubash_runtime::windows_terminal::install_niubash_profile(
+    let scope = scope.unwrap_or_else(|| {
+        let install_root = commandline.parent().unwrap_or(&commandline);
+        if niubash_runtime::install_scope::InstallScope::of(install_root)
+            == niubash_runtime::install_scope::InstallScope::AllUsers
+        {
+            FragmentScope::Machine
+        } else {
+            FragmentScope::User
+        }
+    });
+    let icon = shortcut_icon_path(&commandline);
+    let fragment = niubash_runtime::windows_terminal::install_niubash_fragment(
         &commandline,
         icon.as_deref(),
-        set_default,
-        None,
+        scope,
     )?;
+    if set_default {
+        // The only remaining settings.json write: the current user's
+        // defaultProfile.
+        niubash_runtime::windows_terminal::set_default_niubash_profile()?;
+    }
 
     if !quiet {
-        if summary.updated.is_empty() {
-            println!("No Windows Terminal settings path was found.");
-        } else {
-            for path in summary.updated {
-                println!("Updated Windows Terminal profile: {}", path.display());
-            }
-        }
+        println!("Wrote Windows Terminal fragment: {}", fragment.display());
     }
 
     Ok(())
@@ -4808,108 +4926,17 @@ fn install_windows_terminal_profile(_rest: &[String]) -> anyhow::Result<()> {
     anyhow::bail!("--install-wt-profile is only supported on Windows")
 }
 
-/// niubash#211: (re)write the desktop and Start-menu shortcuts in the WT
-/// form — `wt.exe -p Niubash` — when a `wt.exe` resolves AND the Niubash WT
-/// profile is registered; otherwise the conhost baseline (direct `niu.exe`,
-/// the shape the installer's `[Icons]` entries always carried). Options:
-///
-/// - `--quiet` suppress the per-link report
-/// - `--update-only` touch only links that already exist (installer handoff:
-///   never grow an icon the user's task selection declined)
-/// - `--desktop <dir>` / `--start-menu <dir>` explicit link directories
-///   (the installer passes `{autodesktop}` / `{group}`); without them the
-///   known-folder defaults are used
-#[cfg(windows)]
+/// niubash#1144 §7.1 (D3): `--install-wt-shortcuts` is a deprecated
+/// no-op for two minor versions — shortcuts are single-form now and are
+/// owned by the installer; this flag touches nothing, prints a one-line
+/// deprecation notice (unless `--quiet`), and exits 0.
 fn install_windows_terminal_shortcuts(rest: &[String]) -> anyhow::Result<()> {
-    let mut quiet = false;
-    let mut update_only = false;
-    let mut desktop_dir: Option<PathBuf> = None;
-    let mut start_menu_dir: Option<PathBuf> = None;
-
-    let mut args = rest.iter();
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--quiet" => quiet = true,
-            "--update-only" => update_only = true,
-            "--desktop" => {
-                desktop_dir =
-                    Some(PathBuf::from(args.next().ok_or_else(|| {
-                        anyhow::anyhow!("--desktop requires a directory")
-                    })?))
-            }
-            "--start-menu" => {
-                start_menu_dir =
-                    Some(PathBuf::from(args.next().ok_or_else(|| {
-                        anyhow::anyhow!("--start-menu requires a directory")
-                    })?))
-            }
-            unknown => anyhow::bail!("unknown --install-wt-shortcuts option '{}'", unknown),
-        }
+    if !rest.iter().any(|arg| arg == "--quiet") {
+        println!(
+            "niu: --install-wt-shortcuts is deprecated; shortcuts are installed in a single form by the installer and are no longer rewritten"
+        );
     }
-
-    let commandline = std::env::current_exe()?;
-    let plan = niubash_runtime::shortcut::plan_for_installation(
-        &commandline,
-        shortcut_icon_path(&commandline).as_deref(),
-    );
-
-    let (desktop_lnk, start_menu_lnk) = match (desktop_dir, start_menu_dir) {
-        (Some(desktop), Some(start_menu)) => (
-            desktop.join(niubash_runtime::shortcut::LNK_FILE_NAME),
-            start_menu.join(niubash_runtime::shortcut::LNK_FILE_NAME),
-        ),
-        _ => niubash_runtime::shortcut::default_shortcut_paths()
-            .ok_or_else(|| anyhow::anyhow!("could not resolve the desktop or Start-menu folder"))?,
-    };
-
-    let summary = niubash_runtime::shortcut::install_shortcuts(
-        &plan,
-        &desktop_lnk,
-        &start_menu_lnk,
-        update_only,
-    )?;
-
-    if !quiet {
-        match plan.form {
-            niubash_runtime::shortcut::ShortcutForm::WindowsTerminal { wt_exe } => {
-                println!(
-                    "Shortcut form: Windows Terminal ({} -p ...)",
-                    wt_exe.display()
-                );
-            }
-            niubash_runtime::shortcut::ShortcutForm::Conhost => {
-                println!("Shortcut form: direct niu.exe (Windows Terminal not detected)");
-            }
-        }
-        for path in &summary.written {
-            println!("Wrote shortcut: {}", path.display());
-        }
-        for path in &summary.skipped {
-            println!("Skipped (not present): {}", path.display());
-        }
-    }
-
     Ok(())
-}
-
-/// Windows Terminal shortcut management is Windows-only; fail explicitly
-/// instead of silently succeeding on Unix.
-#[cfg(not(windows))]
-fn install_windows_terminal_shortcuts(_rest: &[String]) -> anyhow::Result<()> {
-    anyhow::bail!("--install-wt-shortcuts is only supported on Windows")
-}
-
-#[cfg(windows)]
-fn windows_terminal_icon_path(commandline: &std::path::Path) -> Option<PathBuf> {
-    let app_dir = commandline.parent()?;
-    [
-        app_dir.join("assets").join("niubash-icon-256.png"),
-        app_dir.join("assets").join("niubash-icon.png"),
-        app_dir.join("niubash-icon-256.png"),
-        app_dir.join("niubash-icon.png"),
-    ]
-    .into_iter()
-    .find(|path| path.is_file())
 }
 
 /// The icon a generated shortcut shows. A `.lnk` icon can only reference

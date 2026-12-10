@@ -67,6 +67,7 @@ pub mod config;
 pub mod console_guard;
 pub mod ctrl_c;
 pub mod doctor;
+pub mod dual_layer;
 pub(crate) mod easter_eggs;
 pub(crate) mod engine_seam;
 pub mod fonts;

@@ -265,6 +265,10 @@ pub struct Shell {
     ps1_seeded_default: bool,
     pub home_dir: PathBuf,
     pub shell_root: Option<PathBuf>,
+    /// niubash#1144 §4.4: the machine layer's winuxcmd root in a
+    /// per-machine install (`None` in every single-layer mode). `/etc`
+    /// reads fall back to it per file; it is never written.
+    pub machine_shell_root: Option<PathBuf>,
     pub history_path: PathBuf,
     pub history_max_size: usize,
     pub history_ignore_space_prefixed: bool,
@@ -793,6 +797,7 @@ impl Shell {
         };
         crate::startup_trace::tick("winuxcmd selected");
         let shell_root = prepare_shell_root(selected_winuxcmd_path.as_deref())?;
+        let machine_shell_root = machine_layer_root(selected_winuxcmd_path.as_deref());
         publish_process_shell_root(shell_root.as_deref());
         crate::startup_trace::tick("shell root prepared");
 
@@ -1062,6 +1067,7 @@ impl Shell {
             floor_prompt: prompt,
             home_dir,
             shell_root,
+            machine_shell_root,
             history_path,
             history_max_size: config.history.max_size,
             history_ignore_space_prefixed: config.history.ignore_space_prefixed,
@@ -2512,7 +2518,17 @@ impl Shell {
     /// skipped silently (open_startup_file's failed fopen is not an error).
     fn login_profile_paths(&self) -> Vec<PathBuf> {
         let mut files = Vec::new();
-        let system_profile = self.session().resolve_shell_path("/etc/profile");
+        // niubash#1144 §4.4 (D7): /etc/profile resolves through the one
+        // shared dual-layer function — user layer first, machine layer
+        // as the per-file fallback.
+        let resolved_profile = self.session().resolve_shell_path("/etc/profile");
+        let system_profile = match (&self.machine_shell_root, &self.shell_root) {
+            (Some(machine_root), Some(user_root)) => {
+                crate::dual_layer::resolve_etc_file(user_root, machine_root, "profile")
+                    .unwrap_or(resolved_profile)
+            }
+            _ => resolved_profile,
+        };
         if system_profile.exists() {
             files.push(system_profile);
         }
@@ -6882,15 +6898,46 @@ pub const SHELL_ROOT_SKELETON: [&str; 7] = [
     "dev/shm",
 ];
 
+/// The machine layer root (`<install_root>\winuxcmd`) when the selected
+/// WinuxCmd tree belongs to a per-machine install; `None` otherwise
+/// (niubash#1144 §2.2).
+fn machine_layer_root(winuxcmd_path: Option<&Path>) -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let wc_root = winuxcmd::installation_root(winuxcmd_path?);
+    let app_root = wc_root.parent()?;
+    if crate::install_scope::InstallScope::of(app_root)
+        == crate::install_scope::InstallScope::AllUsers
+    {
+        Some(wc_root)
+    } else {
+        None
+    }
+}
+
 fn prepare_shell_root(winuxcmd_path: Option<&Path>) -> anyhow::Result<Option<PathBuf>> {
     if !cfg!(windows) {
         return Ok(None);
     }
 
-    let root = std::env::var_os("NIU_ROOT")
+    // niubash#1144 §4.2: under a per-machine install with no explicit
+    // NIU_ROOT, the shell root is the *user* layer — writable `var\` and
+    // `dev\shm\` per user, closing the #1170 read-only-tree residual.
+    // An explicit NIU_ROOT keeps its existing precedence in both modes.
+    let explicit_root = std::env::var_os("NIU_ROOT")
         .filter(|value| !value.is_empty())
-        .map(|value| PathBuf::from(shell_path_to_host_path(&value.to_string_lossy())))
-        .or_else(|| winuxcmd_path.map(winuxcmd::installation_root));
+        .map(|value| PathBuf::from(shell_path_to_host_path(&value.to_string_lossy())));
+    if explicit_root.is_none() {
+        if let Some(_machine) = machine_layer_root(winuxcmd_path) {
+            if let Some(user_root) = crate::dual_layer::user_root() {
+                crate::dual_layer::ensure_user_root(&user_root)?;
+                return Ok(Some(user_root));
+            }
+        }
+    }
+
+    let root = explicit_root.or_else(|| winuxcmd_path.map(winuxcmd::installation_root));
     let Some(root) = root else {
         return Ok(None);
     };
@@ -13084,6 +13131,7 @@ complete -F _envtooldyn_hook envtooldyn
             floor_prompt: PromptBackend::Template(NiubashPrompt::new(None, None)),
             home_dir: PathBuf::from("."),
             shell_root: None,
+            machine_shell_root: None,
             history_path: PathBuf::from(".niubash_history"),
             history_max_size: 10000,
             history_ignore_space_prefixed: false,
