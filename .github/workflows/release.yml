@@ -160,6 +160,15 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
+      # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
+      # cloned from today's rubash-pin.json while the tag's Cargo.lock
+      # predates any new transitive deps (e.g. rustc-hash). Refresh only
+      # the rubash lock entry before `cargo ... --locked`; tag pushes
+      # keep their committed Cargo.lock untouched.
+      - name: Refresh Cargo.lock for dispatched tag
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo update -p rubash
+
       - name: Install Rust target
         run: rustup target add ${{ matrix.rust_target }}
 
@@ -1126,6 +1135,15 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
+      # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
+      # cloned from today's rubash-pin.json while the tag's Cargo.lock
+      # predates any new transitive deps (e.g. rustc-hash). Refresh only
+      # the rubash lock entry before `cargo ... --locked`; tag pushes
+      # keep their committed Cargo.lock untouched.
+      - name: Refresh Cargo.lock for dispatched tag
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo update -p rubash
+
       # Same contract as build-windows: the pinned-clone step above already
       # fetched exactly the pinned commit; this step re-derives the revision,
       # refuses a dirty tree, and cross-checks the pin before anything is
@@ -1337,6 +1355,15 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
+      # cloned from today's rubash-pin.json while the tag's Cargo.lock
+      # predates any new transitive deps (e.g. rustc-hash). Refresh only
+      # the rubash lock entry before `cargo ... --locked`; tag pushes
+      # keep their committed Cargo.lock untouched.
+      - name: Refresh Cargo.lock for dispatched tag
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo update -p rubash
 
       - name: Install Rust target
         run: rustup target add ${{ matrix.rust_target }}
@@ -1571,6 +1598,15 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           target: ${{ matrix.rust_target }}
 
+      # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
+      # cloned from today's rubash-pin.json while the tag's Cargo.lock
+      # predates any new transitive deps (e.g. rustc-hash). Refresh only
+      # the rubash lock entry before `cargo ... --locked`; tag pushes
+      # keep their committed Cargo.lock untouched.
+      - name: Refresh Cargo.lock for dispatched tag
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo update -p rubash
+
       - name: Pin rubash revision
         id: rubash
         run: |
@@ -1763,6 +1799,15 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           target: aarch64-unknown-linux-ohos
+
+      # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
+      # cloned from today's rubash-pin.json while the tag's Cargo.lock
+      # predates any new transitive deps (e.g. rustc-hash). Refresh only
+      # the rubash lock entry before `cargo ... --locked`; tag pushes
+      # keep their committed Cargo.lock untouched.
+      - name: Refresh Cargo.lock for dispatched tag
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo update -p rubash
 
       - name: cargo check (aarch64-unknown-linux-ohos, no binary produced)
         run: |
@@ -1978,6 +2023,15 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
+      # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
+      # cloned from today's rubash-pin.json while the tag's Cargo.lock
+      # predates any new transitive deps (e.g. rustc-hash). Refresh only
+      # the rubash lock entry before `cargo ... --locked`; tag pushes
+      # keep their committed Cargo.lock untouched.
+      - name: Refresh Cargo.lock for dispatched tag
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo update -p rubash
+
       - name: Build niu from the tag's own source
         run: cargo build --locked --release
 
@@ -2120,6 +2174,15 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
+      # cloned from today's rubash-pin.json while the tag's Cargo.lock
+      # predates any new transitive deps (e.g. rustc-hash). Refresh only
+      # the rubash lock entry before `cargo ... --locked`; tag pushes
+      # keep their committed Cargo.lock untouched.
+      - name: Refresh Cargo.lock for dispatched tag
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo update -p rubash
 
       - name: Build niu from the tag's own source
         run: cargo build --locked --release
