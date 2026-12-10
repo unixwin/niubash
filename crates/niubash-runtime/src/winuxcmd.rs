@@ -1978,7 +1978,6 @@ pub fn list_commands() -> Vec<String> {
 // tests stage .exe payloads, drive-letter paths and hardlink semantics
 // that do not exist off Windows.
 #[cfg(all(test, windows))]
-#[cfg(all(test, windows))]
 #[path = "winuxcmd_tests.rs"]
 mod tests;
 
@@ -1986,7 +1985,6 @@ mod tests;
 // (unlike the `tests` module above, which stages .exe payloads and
 // drive-letter paths), so the niubash#1050 nail runs on Linux CI and on
 // the Linux verification legs as well as on Windows.
-#[cfg(test)]
 #[cfg(test)]
 #[path = "winuxcmd_path_order_tests.rs"]
 mod path_order_tests;
