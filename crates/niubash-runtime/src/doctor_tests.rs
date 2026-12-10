@@ -225,9 +225,8 @@ fn claude_facts() -> ClaudeShellFacts {
 #[test]
 fn claude_shell_dangling_value_is_advice_with_token_note() {
     let mut facts = claude_facts();
-    facts.value = Some(
-        r"@@windows.home@@\AppData\Local\Programs\Niubash\winuxcmd\bin\bash.exe".to_string(),
-    );
+    facts.value =
+        Some(r"@@windows.home@@\AppData\Local\Programs\Niubash\winuxcmd\bin\bash.exe".to_string());
     facts.git_for_windows_present = true;
     let (tone, row) = claude_shell_row(&facts, Platform::Windows).unwrap();
     assert_eq!(tone, RowTone::Warn);
@@ -334,15 +333,12 @@ fn claude_shell_row_hidden_off_windows() {
 fn claude_shell_token_detector_names_the_shapes() {
     assert!(claude_shell_unrendered_token(r"@@windows.home@@\bash.exe")
         .is_some_and(|t| t.contains("@@")));
-    assert!(
-        claude_shell_unrendered_token(r"{{home}}\bash.exe").is_some_and(|t| t.contains("{{"))
-    );
+    assert!(claude_shell_unrendered_token(r"{{home}}\bash.exe").is_some_and(|t| t.contains("{{")));
     assert!(claude_shell_unrendered_token(r"~\bash.exe").is_some_and(|t| t.contains("~")));
+    assert!(claude_shell_unrendered_token(r"C:\$USER\bash.exe").is_some_and(|t| t.contains("$")));
     assert!(
-        claude_shell_unrendered_token(r"C:\$USER\bash.exe").is_some_and(|t| t.contains("$"))
+        claude_shell_unrendered_token(r"%USERPROFILE%\bash.exe").is_some_and(|t| t.contains("%"))
     );
-    assert!(claude_shell_unrendered_token(r"%USERPROFILE%\bash.exe")
-        .is_some_and(|t| t.contains("%")));
     assert_eq!(
         claude_shell_unrendered_token(r"C:\Users\test\bash.exe"),
         None
@@ -378,8 +374,7 @@ fn claude_shell_config_dir_resolves_from_home_and_override() {
 /// stays silent on a missing file, bad JSON, or a missing key.
 #[test]
 fn claude_shell_value_reads_settings_json_env() {
-    let dir =
-        std::env::temp_dir().join(format!("niu-doctor-1031-settings-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("niu-doctor-1031-settings-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let settings = dir.join("settings.json");
     std::fs::write(
@@ -405,8 +400,7 @@ fn claude_shell_value_reads_settings_json_env() {
 /// reads the files.
 #[test]
 fn claude_shell_names_niu_accepts_byte_identical_copy() {
-    let dir =
-        std::env::temp_dir().join(format!("niu-doctor-1031-bytes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("niu-doctor-1031-bytes-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let niu = dir.join("niu.exe");
     let copy = dir.join("bash.exe");
@@ -448,8 +442,7 @@ fn claude_shell_probe_is_quiet_off_shells() {
     assert!(!probe_shell_reports_niu(Path::new(
         "C:\\definitely\\not\\here\\bash.exe"
     )));
-    let dir =
-        std::env::temp_dir().join(format!("niu-doctor-1031-probe-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("niu-doctor-1031-probe-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let text = dir.join("bash.exe");
     std::fs::write(&text, b"not a shell at all").unwrap();
@@ -465,9 +458,7 @@ fn niugit_credential_row_hidden_off_windows_or_without_bundled_niugit() {
         bundled_niugit_present: true,
         standalone_git_path: Some(PathBuf::from(r"C:\Niubash\winuxcmd\bin\git.exe")),
         global_helper_configured: false,
-        recommended_helper: Some(
-            crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred,
-        ),
+        recommended_helper: Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred),
     };
     assert!(niugit_credential_row(&facts, Platform::Unix).is_none());
 
@@ -524,9 +515,7 @@ fn niugit_credential_row_recommends_wincred_when_no_host_gcm() {
         bundled_niugit_present: true,
         standalone_git_path: Some(PathBuf::from(r"C:\Niubash\winuxcmd\bin\git.exe")),
         global_helper_configured: false,
-        recommended_helper: Some(
-            crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred,
-        ),
+        recommended_helper: Some(crate::winuxcmd::ResolvedNiugitCredentialHelper::BundledWincred),
     };
     let (tone, row) = niugit_credential_row(&facts, Platform::Windows).unwrap();
     assert_eq!(tone, RowTone::Warn);
