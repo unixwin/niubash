@@ -85,10 +85,8 @@ fn highlights_existing_paths_and_prefixes() {
 
 #[test]
 fn highlights_aliases_and_exe_commands_as_commands() {
-    let highlighter = NiubashSyntaxHighlighter::new_with_commands(
-        &SyntaxHighlightConfig::default(),
-        ["fetch"],
-    );
+    let highlighter =
+        NiubashSyntaxHighlighter::new_with_commands(&SyntaxHighlightConfig::default(), ["fetch"]);
     let styled = highlighter.highlight("fetch; which.exe winuxcmd", 0);
 
     assert_eq!(
