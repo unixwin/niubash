@@ -175,8 +175,8 @@ fn rc_create_leaves_a_consumable_apply_pending_marker() {
     std::fs::create_dir_all(&home).unwrap();
 
     assert!(!take_apply_pending_marker(&home), "no marker before a run");
-    let outcome = write_rc_and_mark_done(&home, &clean_cfg(), Lang::En)
-        .expect("the rc write must succeed");
+    let outcome =
+        write_rc_and_mark_done(&home, &clean_cfg(), Lang::En).expect("the rc write must succeed");
     assert!(
         matches!(outcome, RcWrite::Created),
         "no previous rc means the run created it: {outcome:?}"
@@ -650,9 +650,7 @@ fn issue631_completion_interaction_step_preselects_the_effective_interaction() {
     assert_eq!(pick, "insert");
     // Ctrl-C cancels.
     let mut io = WizardIo::scripted(&[usize::MAX]);
-    assert!(
-        ask_completion_interaction(&mut io, &Lang::En, CompletionInteraction::Cycle).is_none()
-    );
+    assert!(ask_completion_interaction(&mut io, &Lang::En, CompletionInteraction::Cycle).is_none());
 }
 
 /// The Q2.7 write path is the same rule as Q2.6's: a differing pick
@@ -1123,15 +1121,13 @@ fn wizard_theme_pick_writes_the_spec_and_survives_sync() {
 
     // Every later sync verifies the pick: byte-identical rc (never
     // written), theme active in the loader, no competing framework.
-    crate::plugins::sync::sync_spec(crate::plugins::sync::SyncOptions::default())
-        .expect("sync 1");
+    crate::plugins::sync::sync_spec(crate::plugins::sync::SyncOptions::default()).expect("sync 1");
     let after = std::fs::read(home.join(PRIMARY_RC_FILE)).unwrap();
     assert_eq!(after, rc_bytes, "the rc is never rewritten");
     let loader_text = crate::plugins::loader::read_loader_text().unwrap_or_default();
     assert!(loader_text.contains("OSH_THEME='demox'"), "{loader_text}");
     assert!(!loader_text.contains("BASH_IT_THEME"), "{loader_text}");
-    crate::plugins::sync::sync_spec(crate::plugins::sync::SyncOptions::default())
-        .expect("sync 2");
+    crate::plugins::sync::sync_spec(crate::plugins::sync::SyncOptions::default()).expect("sync 2");
     assert_eq!(
         std::fs::read(home.join(PRIMARY_RC_FILE)).unwrap(),
         rc_bytes,
@@ -1185,8 +1181,8 @@ fn failed_collection_apply_is_journaled_and_reported_honestly() {
 
     // Partial failure: journal records the collection, no phantom
     // sources, and the failed entry by name.
-    let journal = apply_plugin_collection("g3test", Lang::En)
-        .expect("a picked collection always journals");
+    let journal =
+        apply_plugin_collection("g3test", Lang::En).expect("a picked collection always journals");
     assert_eq!(journal.name, "g3test");
     assert!(journal.sources.is_empty(), "{:?}", journal.sources);
     assert_eq!(journal.failed, ["omb-theme-90210"], "{:?}", journal.failed);
@@ -1525,16 +1521,12 @@ fn post_install_gallery_skip_changes_nothing() {
 
     // The non-interactive default is the same Skip.
     let mut io = WizardIo::new(false);
-    assert!(
-        run_post_install_theme_pick(&mut io, Lang::En, &home, &candidates, &mut cfg).is_none()
-    );
+    assert!(run_post_install_theme_pick(&mut io, Lang::En, &home, &candidates, &mut cfg).is_none());
 
     // Ctrl-C after Apply skips the pick too — state is already written,
     // so the flow must return (the finish screen follows), not cancel.
     let mut io = WizardIo::scripted(&[usize::MAX]);
-    assert!(
-        run_post_install_theme_pick(&mut io, Lang::En, &home, &candidates, &mut cfg).is_none()
-    );
+    assert!(run_post_install_theme_pick(&mut io, Lang::En, &home, &candidates, &mut cfg).is_none());
     assert_eq!(
         std::fs::read_to_string(home.join(PRIMARY_RC_FILE)).unwrap(),
         rc_before
@@ -2076,14 +2068,7 @@ fn niugit_credential_question_respects_bundle_existing_and_opt_in() {
     // Ctrl-C (usize::MAX) returns None so the wizard aborts cleanly.
     let mut io = WizardIo::scripted(&[usize::MAX]);
     assert_eq!(
-        ask_niugit_credential_helper_with(
-            &mut io,
-            &Lang::En,
-            true,
-            false,
-            false,
-            Some(wincred)
-        ),
+        ask_niugit_credential_helper_with(&mut io, &Lang::En, true, false, false, Some(wincred)),
         None
     );
 }
