@@ -466,9 +466,7 @@ fn extracts_latest_release_tag_from_redirect_url() {
         Some("v0.8.2".to_string())
     );
     assert_eq!(
-        latest_tag_from_url(
-            "https://github.com/unixwin/niubash/releases/tag/v0.8.2?expanded=true"
-        ),
+        latest_tag_from_url("https://github.com/unixwin/niubash/releases/tag/v0.8.2?expanded=true"),
         Some("v0.8.2".to_string())
     );
     assert_eq!(
