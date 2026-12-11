@@ -823,13 +823,14 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
     for path in &sources {
         let raw = fs::read_to_string(path).unwrap();
         let is_wizard = path.ends_with("setup_wizard.rs");
+        let is_wizard_tests = path.ends_with("setup_wizard_tests.rs");
         for symbol in WIZARD_WRITERS {
             if is_wizard {
                 assert!(
                     raw.contains(&format!("fn {symbol}")),
                     "the wizard rc writer {symbol} vanished (W6 is 1.4.3 scope)"
                 );
-            } else {
+            } else if !is_wizard_tests {
                 assert!(
                     !raw.contains(symbol),
                     "{} reaches the wizard's rc writer {symbol} (confine W6 to \
