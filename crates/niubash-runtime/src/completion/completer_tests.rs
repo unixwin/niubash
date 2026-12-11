@@ -167,8 +167,7 @@ NIU_COMP_RESULT="compdefonly"
 #[test]
 fn issue836_command_words_before_cursor_uses_the_quoted_segment() {
     let words = |input: &str| {
-        let context =
-            CompletionContext::new(PathBuf::from("."), input.to_string(), input.len());
+        let context = CompletionContext::new(PathBuf::from("."), input.to_string(), input.len());
         command_words_before_cursor(&context)
     };
     // The quoted `|` after the last real separator used to become
@@ -903,8 +902,7 @@ fn burndown_complete_specific_pins_the_gnu_source() {
 
     // complete-variable completes a variable name, keeping the
     // user's `$` prefix (bashline.c:2568).
-    let variables =
-        completer.complete_specific(SpecificCompletion::Variable, "$NIU_SPECIFIC", 13);
+    let variables = completer.complete_specific(SpecificCompletion::Variable, "$NIU_SPECIFIC", 13);
     assert!(
         variables
             .iter()
