@@ -4,6 +4,16 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.6] - 2026-12-11
+
+### Fixed
+
+- **`less` search and paging work again in the bundled commands (#2150, #2151)**: the bundled WinuxCmd 1.2.7 makes `less` echo its `/` search prompt as you type, restores PageDown paging (the pager key phase now reads console key events), and prints `Pattern not found` when a search misses.
+- **`cp`/`install` data-loss corner closed in the bundled commands**: copying with `--sparse=always` onto a device destination can no longer silently truncate the target when a length adjustment fails (WinuxCmd #2133).
+- **Console input and window resize**: the host's console-input path and SIGWINCH handling were reworked so keystrokes and terminal resizes are tracked faithfully by the line editor (#1218, #1219).
+- **Engine correctness wave (rubash)**: quoted `"$@"` / `"${a[@]}"` elements containing `-` no longer gain a phantom character in `${#n}` and pattern matching (#4520); glob quote-protection marks no longer leak into `[[ ]]` operands (#4452); trap and signal state reconciliation is generation-gated so sibling sessions cannot strand each other's dispositions (#4463); a command-substitution scanning slip that dropped empty fields next to quoted text is fixed (#4489).
+- **Bundle line**: the engine pin rises to rubash 1.5.6 (`4838809e`); the bundled WinuxCmd rises to 1.2.7.
+
 ## [1.5.5] - 2026-12-09
 
 ### Fixed
