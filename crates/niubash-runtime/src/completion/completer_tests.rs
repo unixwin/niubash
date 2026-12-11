@@ -167,7 +167,8 @@ NIU_COMP_RESULT="compdefonly"
 #[test]
 fn issue836_command_words_before_cursor_uses_the_quoted_segment() {
     let words = |input: &str| {
-        let context = CompletionContext::new(PathBuf::from("."), input.to_string(), input.len());
+        let context =
+            CompletionContext::new(PathBuf::from("."), input.to_string(), input.len());
         command_words_before_cursor(&context)
     };
     // The quoted `|` after the last real separator used to become
@@ -902,7 +903,8 @@ fn burndown_complete_specific_pins_the_gnu_source() {
 
     // complete-variable completes a variable name, keeping the
     // user's `$` prefix (bashline.c:2568).
-    let variables = completer.complete_specific(SpecificCompletion::Variable, "$NIU_SPECIFIC", 13);
+    let variables =
+        completer.complete_specific(SpecificCompletion::Variable, "$NIU_SPECIFIC", 13);
     assert!(
         variables
             .iter()
@@ -968,294 +970,293 @@ fn unique_temp_dir(prefix: &str) -> PathBuf {
         .as_nanos();
     std::env::temp_dir().join(format!("{}-{}-{}", prefix, std::process::id(), nanos))
 }
-}
 
-#[cfg(test)]
 mod cwd_priority_tests {
-use super::*;
+    use super::super::*;
 
-#[test]
-fn command_position_offers_matching_cwd_directory_ahead_of_path_commands() {
-    // Build a temp cwd that contains a directory whose name shares a prefix
-    // with a real PATH executable so we can prove directories win.
-    let temp_dir = unique_temp_dir("niubash-cwd-priority");
-    std::fs::create_dir_all(temp_dir.join("niubash")).unwrap();
-    std::fs::create_dir_all(temp_dir.join("other")).unwrap();
-    std::fs::write(temp_dir.join(" readme.txt"), "ignored").unwrap();
+    #[test]
+    fn command_position_offers_matching_cwd_directory_ahead_of_path_commands() {
+        // Build a temp cwd that contains a directory whose name shares a prefix
+        // with a real PATH executable so we can prove directories win.
+        let temp_dir = unique_temp_dir("niubash-cwd-priority");
+        std::fs::create_dir_all(temp_dir.join("niubash")).unwrap();
+        std::fs::create_dir_all(temp_dir.join("other")).unwrap();
+        std::fs::write(temp_dir.join(" readme.txt"), "ignored").unwrap();
 
-    let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
-    let mut completer = NiubashCompleter::new(state);
-    let suggestions = completer.complete("niu", 3);
+        let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
+        let mut completer = NiubashCompleter::new(state);
+        let suggestions = completer.complete("niu", 3);
 
-    let dir_suggestion = suggestions
-        .iter()
-        .find(|suggestion| suggestion.value == "./niubash/")
-        .unwrap_or_else(|| panic!("expected ./niubash/ ahead of PATH, got {suggestions:?}"));
-    assert_eq!(dir_suggestion.span.start, 0);
-    assert_eq!(dir_suggestion.span.end, 3);
-    assert!(!dir_suggestion.append_whitespace);
-
-    // Directories whose names do not match the prefix must not sneak in.
-    assert!(
-        !suggestions
+        let dir_suggestion = suggestions
             .iter()
-            .any(|suggestion| suggestion.value == "./other/"),
-        "unexpected ./other/ in {suggestions:?}"
-    );
+            .find(|suggestion| suggestion.value == "./niubash/")
+            .unwrap_or_else(|| panic!("expected ./niubash/ ahead of PATH, got {suggestions:?}"));
+        assert_eq!(dir_suggestion.span.start, 0);
+        assert_eq!(dir_suggestion.span.end, 3);
+        assert!(!dir_suggestion.append_whitespace);
 
-    let _ = std::fs::remove_dir_all(temp_dir);
-}
+        // Directories whose names do not match the prefix must not sneak in.
+        assert!(
+            !suggestions
+                .iter()
+                .any(|suggestion| suggestion.value == "./other/"),
+            "unexpected ./other/ in {suggestions:?}"
+        );
 
-#[test]
-fn command_position_offers_matching_cwd_file_with_dot_slash() {
-    // niubash#671 revised this pin: the fixture used to be a plain
-    // data file (`winuxfile.txt`), which the command slot must NOT
-    // offer — only an executable file qualifies. The `./` shape and
-    // span contract for qualifying files are unchanged.
-    let temp_dir = unique_temp_dir("niubash-cwd-priority-files");
-    std::fs::create_dir_all(&temp_dir).unwrap();
-    std::fs::write(temp_dir.join("winuxfile.txt"), "x").unwrap();
-    std::fs::write(temp_dir.join("winuxrun.exe"), "x").unwrap();
+        let _ = std::fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn command_position_offers_matching_cwd_file_with_dot_slash() {
+        // niubash#671 revised this pin: the fixture used to be a plain
+        // data file (`winuxfile.txt`), which the command slot must NOT
+        // offer — only an executable file qualifies. The `./` shape and
+        // span contract for qualifying files are unchanged.
+        let temp_dir = unique_temp_dir("niubash-cwd-priority-files");
+        std::fs::create_dir_all(&temp_dir).unwrap();
+        std::fs::write(temp_dir.join("winuxfile.txt"), "x").unwrap();
+        std::fs::write(temp_dir.join("winuxrun.exe"), "x").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(
+                temp_dir.join("winuxrun.exe"),
+                std::fs::Permissions::from_mode(0o755),
+            )
+            .unwrap();
+        }
+
+        let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
+        let mut completer = NiubashCompleter::new(state);
+        let suggestions = completer.complete("win", 3);
+
+        let file_suggestion = suggestions
+            .iter()
+            .find(|suggestion| suggestion.value == "./winuxrun.exe")
+            .unwrap_or_else(|| panic!("expected cwd file with ./, got {suggestions:?}"));
+        assert_eq!(file_suggestion.span.start, 0);
+        assert_eq!(file_suggestion.span.end, 3);
+        assert!(file_suggestion.append_whitespace);
+        assert!(
+            !suggestions
+                .iter()
+                .any(|suggestion| suggestion.value == "./winuxfile.txt"),
+            "plain data file leaked into command position: {suggestions:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn issue671_command_position_skips_plain_files_keeps_dirs_and_executables() {
+        let temp_dir = unique_temp_dir("niubash-issue671");
+        std::fs::create_dir_all(temp_dir.join("rundir")).unwrap();
+        std::fs::write(temp_dir.join("runnotes.txt"), "x").unwrap();
+        std::fs::write(temp_dir.join("runapp.exe"), "x").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(
+                temp_dir.join("runapp.exe"),
+                std::fs::Permissions::from_mode(0o755),
+            )
+            .unwrap();
+        }
+
+        let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
+        let mut completer = NiubashCompleter::new(state);
+        let suggestions = completer.complete("run", 3);
+
+        assert!(
+            suggestions
+                .iter()
+                .any(|suggestion| suggestion.value == "./rundir/"),
+            "directory must stay offered: {suggestions:?}"
+        );
+        assert!(
+            suggestions
+                .iter()
+                .any(|suggestion| suggestion.value == "./runapp.exe"),
+            "executable file must stay offered: {suggestions:?}"
+        );
+        assert!(
+            !suggestions
+                .iter()
+                .any(|suggestion| suggestion.value == "./runnotes.txt"),
+            "plain data file must not be offered at command position: {suggestions:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn command_position_empty_input_offers_cwd_entries() {
+        let temp_dir = unique_temp_dir("niubash-cwd-priority-empty");
+        std::fs::create_dir_all(temp_dir.join("localdir")).unwrap();
+        std::fs::write(temp_dir.join("localfile.txt"), "x").unwrap();
+        std::fs::write(temp_dir.join(".hidden"), "x").unwrap();
+
+        let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
+        let mut completer = NiubashCompleter::new(state);
+        let suggestions = completer.complete("", 0);
+
+        let dir_suggestion = suggestions
+            .iter()
+            .find(|suggestion| suggestion.value == "./localdir/")
+            .unwrap_or_else(|| panic!("expected cwd dir on empty Tab, got {suggestions:?}"));
+        assert!(!dir_suggestion.append_whitespace);
+
+        // niubash#671 revised this pin: a plain data file is not a
+        // command and must not be dumped into the empty-prompt list.
+        assert!(
+            !suggestions
+                .iter()
+                .any(|suggestion| suggestion.value == "./localfile.txt"),
+            "plain data file leaked into empty-input command position: {suggestions:?}"
+        );
+        assert!(
+            !suggestions
+                .iter()
+                .any(|suggestion| suggestion.value == ".hidden"),
+            "hidden file leaked without dot prefix: {suggestions:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn command_position_cwd_suggestions_respect_hidden_dot_prefix() {
+        let temp_dir = unique_temp_dir("niubash-cwd-priority-hidden");
+        std::fs::create_dir_all(temp_dir.join(".niubash")).unwrap();
+
+        let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
+        let mut completer = NiubashCompleter::new(state);
+
+        // Without a dot prefix, hidden directories should not be offered.
+        let visible = completer.complete("niu", 3);
+        assert!(
+            !visible
+                .iter()
+                .any(|suggestion| suggestion.value == ".niubash/"),
+            "hidden dir leaked without dot prefix: {visible:?}"
+        );
+
+        // With a dot prefix, the hidden directory should appear.
+        let dotted = completer.complete(".niu", 4);
+        assert!(
+            dotted
+                .iter()
+                .any(|suggestion| suggestion.value == ".niubash/"),
+            "expected .niubash/ for dotted prefix, got {dotted:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn argument_position_uses_path_completer_for_cwd_directories() {
+        // After `echo `, we are not at command position. The directory
+        // shortcut for command position must not fire; argument position is
+        // served by the path completer, which legitimately surfaces matching
+        // directories from cwd. We assert the directory appears (via
+        // PathCompleter), and that the command-position shortcut did not run
+        // by checking the suggestion span ends at the cursor rather than at
+        // the start of the typed word. Both paths produce a directory entry,
+        // but only the path completer runs at argument position.
+        let temp_dir = unique_temp_dir("niubash-cwd-priority-arg");
+        std::fs::create_dir_all(temp_dir.join("niubash")).unwrap();
+
+        let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
+        let mut completer = NiubashCompleter::new(state);
+        let suggestions = completer.complete("echo niu", 8);
+
+        let dir_suggestion = suggestions
+            .iter()
+            .find(|suggestion| suggestion.value == "niubash/")
+            .unwrap_or_else(|| panic!("expected niubash/ via PathCompleter, got {suggestions:?}"));
+
+        assert_eq!(dir_suggestion.span.start, 5);
+        assert_eq!(dir_suggestion.span.end, 8);
+
+        let _ = std::fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(
-            temp_dir.join("winuxrun.exe"),
-            std::fs::Permissions::from_mode(0o755),
-        )
-        .unwrap();
+    fn gap11_cwd_overlay_symlink_to_dir_completes_as_directory() {
+        // GAP-11 (niubash#863): the `./` overlay used to route a
+        // symlink-to-directory through the exec verdict and offer
+        // it as `./name` painted Executable — the engine's `-d`
+        // generation and GNU's display stat both treat the same
+        // entry as a directory. The FILTER is unchanged (the link
+        // still has to pass the exec verdict to be offered); only
+        // the KIND changes: `./name/`, directory paint, no space.
+        use crate::test_support::PROCESS_STATE_LOCK;
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT"]);
+
+        let temp_dir = unique_temp_dir("niubash-gap11-overlay");
+        std::fs::create_dir_all(temp_dir.join("realdir")).unwrap();
+        std::os::unix::fs::symlink("realdir", temp_dir.join("linkdir")).unwrap();
+        std::fs::write(temp_dir.join("tool.exe"), "x").unwrap();
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(
+                temp_dir.join("tool.exe"),
+                std::fs::Permissions::from_mode(0o755),
+            )
+            .unwrap();
+        }
+
+        let mut shell = crate::shell::Shell::new().unwrap();
+        assert!(shell
+            .execute_script(&format!("cd {}", temp_dir.display()))
+            .is_ok());
+        assert!(shell
+            .execute_script("export LS_COLORS='di=01;34:ln=01;36:ex=01;32:*.tar=01;31'")
+            .is_ok());
+        let shell = std::rc::Rc::new(std::cell::RefCell::new(shell));
+
+        let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
+        let mut completer = NiubashCompleter::with_shell(state, shell.clone());
+        let colors = crate::completion::FileColors::parse("di=01;34:ln=01;36:ex=01;32:*.tar=01;31");
+
+        let suggestions = completer.complete("link", 4);
+        let link = suggestions
+            .iter()
+            .find(|suggestion| suggestion.value == "./linkdir/")
+            .unwrap_or_else(|| panic!("expected ./linkdir/ in {suggestions:?}"));
+        assert_eq!(link.span.start, 0);
+        assert_eq!(link.span.end, 4);
+        assert!(!link.append_whitespace);
+        assert_eq!(
+            link.style,
+            colors.style_for(crate::completion::CandidateKind::Directory, "linkdir")
+        );
+
+        // Control: a plain executable file keeps the old shape —
+        // `./tool.exe`, space appended, executable paint — so the
+        // kind change is proven to be the symlink follow, not a
+        // blanket reclassification of the overlay.
+        let suggestions = completer.complete("tool", 4);
+        let tool = suggestions
+            .iter()
+            .find(|suggestion| suggestion.value == "./tool.exe")
+            .unwrap_or_else(|| panic!("expected ./tool.exe in {suggestions:?}"));
+        assert!(tool.append_whitespace);
+        assert_eq!(
+            tool.style,
+            colors.style_for(crate::completion::CandidateKind::Executable, "tool.exe")
+        );
+
+        let _ = std::fs::remove_dir_all(temp_dir);
     }
 
-    let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
-    let mut completer = NiubashCompleter::new(state);
-    let suggestions = completer.complete("win", 3);
-
-    let file_suggestion = suggestions
-        .iter()
-        .find(|suggestion| suggestion.value == "./winuxrun.exe")
-        .unwrap_or_else(|| panic!("expected cwd file with ./, got {suggestions:?}"));
-    assert_eq!(file_suggestion.span.start, 0);
-    assert_eq!(file_suggestion.span.end, 3);
-    assert!(file_suggestion.append_whitespace);
-    assert!(
-        !suggestions
-            .iter()
-            .any(|suggestion| suggestion.value == "./winuxfile.txt"),
-        "plain data file leaked into command position: {suggestions:?}"
-    );
-
-    let _ = std::fs::remove_dir_all(temp_dir);
-}
-
-#[test]
-fn issue671_command_position_skips_plain_files_keeps_dirs_and_executables() {
-    let temp_dir = unique_temp_dir("niubash-issue671");
-    std::fs::create_dir_all(temp_dir.join("rundir")).unwrap();
-    std::fs::write(temp_dir.join("runnotes.txt"), "x").unwrap();
-    std::fs::write(temp_dir.join("runapp.exe"), "x").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(
-            temp_dir.join("runapp.exe"),
-            std::fs::Permissions::from_mode(0o755),
-        )
-        .unwrap();
+    fn unique_temp_dir(prefix: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("{}-{}-{}", prefix, std::process::id(), nanos))
     }
-
-    let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
-    let mut completer = NiubashCompleter::new(state);
-    let suggestions = completer.complete("run", 3);
-
-    assert!(
-        suggestions
-            .iter()
-            .any(|suggestion| suggestion.value == "./rundir/"),
-        "directory must stay offered: {suggestions:?}"
-    );
-    assert!(
-        suggestions
-            .iter()
-            .any(|suggestion| suggestion.value == "./runapp.exe"),
-        "executable file must stay offered: {suggestions:?}"
-    );
-    assert!(
-        !suggestions
-            .iter()
-            .any(|suggestion| suggestion.value == "./runnotes.txt"),
-        "plain data file must not be offered at command position: {suggestions:?}"
-    );
-
-    let _ = std::fs::remove_dir_all(temp_dir);
-}
-
-#[test]
-fn command_position_empty_input_offers_cwd_entries() {
-    let temp_dir = unique_temp_dir("niubash-cwd-priority-empty");
-    std::fs::create_dir_all(temp_dir.join("localdir")).unwrap();
-    std::fs::write(temp_dir.join("localfile.txt"), "x").unwrap();
-    std::fs::write(temp_dir.join(".hidden"), "x").unwrap();
-
-    let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
-    let mut completer = NiubashCompleter::new(state);
-    let suggestions = completer.complete("", 0);
-
-    let dir_suggestion = suggestions
-        .iter()
-        .find(|suggestion| suggestion.value == "./localdir/")
-        .unwrap_or_else(|| panic!("expected cwd dir on empty Tab, got {suggestions:?}"));
-    assert!(!dir_suggestion.append_whitespace);
-
-    // niubash#671 revised this pin: a plain data file is not a
-    // command and must not be dumped into the empty-prompt list.
-    assert!(
-        !suggestions
-            .iter()
-            .any(|suggestion| suggestion.value == "./localfile.txt"),
-        "plain data file leaked into empty-input command position: {suggestions:?}"
-    );
-    assert!(
-        !suggestions
-            .iter()
-            .any(|suggestion| suggestion.value == ".hidden"),
-        "hidden file leaked without dot prefix: {suggestions:?}"
-    );
-
-    let _ = std::fs::remove_dir_all(temp_dir);
-}
-
-#[test]
-fn command_position_cwd_suggestions_respect_hidden_dot_prefix() {
-    let temp_dir = unique_temp_dir("niubash-cwd-priority-hidden");
-    std::fs::create_dir_all(temp_dir.join(".niubash")).unwrap();
-
-    let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
-    let mut completer = NiubashCompleter::new(state);
-
-    // Without a dot prefix, hidden directories should not be offered.
-    let visible = completer.complete("niu", 3);
-    assert!(
-        !visible
-            .iter()
-            .any(|suggestion| suggestion.value == ".niubash/"),
-        "hidden dir leaked without dot prefix: {visible:?}"
-    );
-
-    // With a dot prefix, the hidden directory should appear.
-    let dotted = completer.complete(".niu", 4);
-    assert!(
-        dotted
-            .iter()
-            .any(|suggestion| suggestion.value == ".niubash/"),
-        "expected .niubash/ for dotted prefix, got {dotted:?}"
-    );
-
-    let _ = std::fs::remove_dir_all(temp_dir);
-}
-
-#[test]
-fn argument_position_uses_path_completer_for_cwd_directories() {
-    // After `echo `, we are not at command position. The directory
-    // shortcut for command position must not fire; argument position is
-    // served by the path completer, which legitimately surfaces matching
-    // directories from cwd. We assert the directory appears (via
-    // PathCompleter), and that the command-position shortcut did not run
-    // by checking the suggestion span ends at the cursor rather than at
-    // the start of the typed word. Both paths produce a directory entry,
-    // but only the path completer runs at argument position.
-    let temp_dir = unique_temp_dir("niubash-cwd-priority-arg");
-    std::fs::create_dir_all(temp_dir.join("niubash")).unwrap();
-
-    let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
-    let mut completer = NiubashCompleter::new(state);
-    let suggestions = completer.complete("echo niu", 8);
-
-    let dir_suggestion = suggestions
-        .iter()
-        .find(|suggestion| suggestion.value == "niubash/")
-        .unwrap_or_else(|| panic!("expected niubash/ via PathCompleter, got {suggestions:?}"));
-
-    assert_eq!(dir_suggestion.span.start, 5);
-    assert_eq!(dir_suggestion.span.end, 8);
-
-    let _ = std::fs::remove_dir_all(temp_dir);
-}
-
-#[test]
-#[cfg(unix)]
-fn gap11_cwd_overlay_symlink_to_dir_completes_as_directory() {
-    // GAP-11 (niubash#863): the `./` overlay used to route a
-    // symlink-to-directory through the exec verdict and offer
-    // it as `./name` painted Executable — the engine's `-d`
-    // generation and GNU's display stat both treat the same
-    // entry as a directory. The FILTER is unchanged (the link
-    // still has to pass the exec verdict to be offered); only
-    // the KIND changes: `./name/`, directory paint, no space.
-    use crate::test_support::PROCESS_STATE_LOCK;
-    let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT"]);
-
-    let temp_dir = unique_temp_dir("niubash-gap11-overlay");
-    std::fs::create_dir_all(temp_dir.join("realdir")).unwrap();
-    std::os::unix::fs::symlink("realdir", temp_dir.join("linkdir")).unwrap();
-    std::fs::write(temp_dir.join("tool.exe"), "x").unwrap();
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(
-            temp_dir.join("tool.exe"),
-            std::fs::Permissions::from_mode(0o755),
-        )
-        .unwrap();
-    }
-
-    let mut shell = crate::shell::Shell::new().unwrap();
-    assert!(shell
-        .execute_script(&format!("cd {}", temp_dir.display()))
-        .is_ok());
-    assert!(shell
-        .execute_script("export LS_COLORS='di=01;34:ln=01;36:ex=01;32:*.tar=01;31'")
-        .is_ok());
-    let shell = std::rc::Rc::new(std::cell::RefCell::new(shell));
-
-    let state = Arc::new(Mutex::new(CompletionState::new(temp_dir.clone())));
-    let mut completer = NiubashCompleter::with_shell(state, shell.clone());
-    let colors = crate::completion::FileColors::parse("di=01;34:ln=01;36:ex=01;32:*.tar=01;31");
-
-    let suggestions = completer.complete("link", 4);
-    let link = suggestions
-        .iter()
-        .find(|suggestion| suggestion.value == "./linkdir/")
-        .unwrap_or_else(|| panic!("expected ./linkdir/ in {suggestions:?}"));
-    assert_eq!(link.span.start, 0);
-    assert_eq!(link.span.end, 4);
-    assert!(!link.append_whitespace);
-    assert_eq!(
-        link.style,
-        colors.style_for(crate::completion::CandidateKind::Directory, "linkdir")
-    );
-
-    // Control: a plain executable file keeps the old shape —
-    // `./tool.exe`, space appended, executable paint — so the
-    // kind change is proven to be the symlink follow, not a
-    // blanket reclassification of the overlay.
-    let suggestions = completer.complete("tool", 4);
-    let tool = suggestions
-        .iter()
-        .find(|suggestion| suggestion.value == "./tool.exe")
-        .unwrap_or_else(|| panic!("expected ./tool.exe in {suggestions:?}"));
-    assert!(tool.append_whitespace);
-    assert_eq!(
-        tool.style,
-        colors.style_for(crate::completion::CandidateKind::Executable, "tool.exe")
-    );
-
-    let _ = std::fs::remove_dir_all(temp_dir);
-}
-
-fn unique_temp_dir(prefix: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!("{}-{}-{}", prefix, std::process::id(), nanos))
 }
