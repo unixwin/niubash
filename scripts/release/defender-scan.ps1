@@ -64,7 +64,14 @@ if (-not $SkipSignatureUpdate) {
     }
     & $mpCmdRun -SignatureUpdate | Out-Host
     if ($LASTEXITCODE -ne 0) {
-        throw "MpCmdRun -SignatureUpdate failed with exit code $LASTEXITCODE"
+        # Best-effort only: a failed refresh must not abort the scan.
+        # Seen on the arm64 release leg: hr=0x80070652 ("another
+        # installation is already in progress") when a prior install
+        # step in the same job is still winding down — deterministic
+        # there, and retrying the job does not help. The installed
+        # definitions still judge the artifacts, and the signature
+        # anchor below records which ones were used.
+        Write-Host "::warning::MpCmdRun -SignatureUpdate failed with exit code $LASTEXITCODE; continuing with the installed definitions"
     }
 }
 

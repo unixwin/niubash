@@ -1001,6 +1001,10 @@ jobs:
           pwsh -NoProfile -File ./scripts/release/defender-scan.ps1 dist
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::warning::Defender scan did not pass on the ${{ matrix.arch }} release artifacts (exit $LASTEXITCODE) — shipping under the warn-only policy (niubash#511); first SOP step is a WDSI false-positive submission with the exact artifact bytes"
+            # Swallow the exit code: a pwsh step propagates a lingering
+            # $LASTEXITCODE into the step result, which would fail the
+            # job despite the warn-only policy above.
+            exit 0
           }
 
       - name: Upload package artifact
