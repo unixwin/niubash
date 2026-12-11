@@ -1334,6 +1334,43 @@ impl Completer for NiubashCompleter {
     }
 }
 
+/// Escape a single path segment so it is safe to insert into a shell line.
+/// Mirrors the escaping rules used by `path::shell_escape_path` but does not
+/// include quoting, because command-position suggestions are full tokens and
+/// the trailing `/` should remain visible to the user.
+fn shell_escape_path_segment(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for ch in value.chars() {
+        if matches!(
+            ch,
+            ' ' | '\t'
+                | '\\'
+                | '\''
+                | '"'
+                | '$'
+                | '`'
+                | '!'
+                | '&'
+                | ';'
+                | '('
+                | ')'
+                | '<'
+                | '>'
+                | '|'
+                | '*'
+                | '?'
+                | '['
+                | ']'
+                | '{'
+                | '}'
+        ) {
+            escaped.push('\\');
+        }
+        escaped.push(ch);
+    }
+    escaped
+}
+
 #[cfg(test)]
 #[path = "completer_tests.rs"]
 mod tests;
