@@ -600,9 +600,8 @@ fn vcs_segment_paints_cyan_clean_and_yellow_dirty() {
             // first: render_left reads the cache and never waits,
             // so a cold render would show no Vcs segment at all.
             let _ = crate::git_prompt::branch_segment(tmp.path());
-            let _ = crate::git_prompt::wait_for_segment_cache_idle(
-                std::time::Duration::from_secs(30),
-            );
+            let _ =
+                crate::git_prompt::wait_for_segment_cache_idle(std::time::Duration::from_secs(30));
             prompt.render_left()
         };
         let ansi = if expected == Color::Cyan {
