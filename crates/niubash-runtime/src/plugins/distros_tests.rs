@@ -32,9 +32,8 @@ fn builtin_collections_parse_and_validate() {
         .collect();
     assert_eq!(names, ["minimal", "recommended", "full"], "{names:?}");
     for listing in &listings {
-        validate_collection(&listing.collection).unwrap_or_else(|err| {
-            panic!("built-in '{}' invalid: {err}", listing.collection.name)
-        });
+        validate_collection(&listing.collection)
+            .unwrap_or_else(|err| panic!("built-in '{}' invalid: {err}", listing.collection.name));
     }
 }
 
@@ -482,8 +481,7 @@ fn apply_installs_an_independent_recipe_entry_offline() {
         .into_iter()
         .map(|(name, value)| EnvGuard::set(name, &value))
         .collect();
-    let fixtures =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sources");
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sources");
     seed_mirror_repo(
         &fixtures.join("complete-alias"),
         &sandbox.root.join("mirror/cykerway/complete-alias.git"),
@@ -566,8 +564,7 @@ fn apply_full_collection_installs_every_entry_offline() {
         .into_iter()
         .map(|(name, value)| EnvGuard::set(name, &value))
         .collect();
-    let fixtures =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sources");
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sources");
     let mirror = sandbox.root.join("mirror");
     for (fixture, owner_repo) in [
         ("oh-my-bash", "ohmybash/oh-my-bash.git"),
@@ -660,8 +657,7 @@ fn apply_names_a_drifted_entry_and_installs_the_rest() {
         .collect();
     // The drifted origin: the fixture tree WITHOUT the audited entry
     // file — what upstream renaming `complete_alias` would look like.
-    let fixtures =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sources");
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sources");
     let drifted = sandbox.root.join("drifted-src/complete-alias");
     seed_mirror_repo(&fixtures.join("complete-alias"), &drifted);
     fs::remove_file(drifted.join("complete_alias")).unwrap();
