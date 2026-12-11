@@ -893,6 +893,23 @@
 > master itself, once niu #1133 merged) is what surfaced the
 > gap. §6 grows 307 → 308 (one method).
 >
+> Addendum (signal face census backfill, 2026-12-11):
+> §5's completeness check on the pairing job (niu-canary,
+> rubash master `04ca8a82`) flagged two
+> consumed-but-unrecorded faces. One is recorded here
+> (§6 entry): the Tier A face `Session::inject_signal` —
+> the Session lift of the already-recorded
+> `Executor::inject_signal`, which niubash-runtime's
+> shell calls (`shell.rs:3619`) — whose own registration
+> no census ever made. §6 grows 308 → 309 (one method).
+> The second flagged path, `rubash::signals::table`, is
+> NOT recorded: `signals` is `pub(crate)` at the crate
+> root (`src/lib.rs`), so the path cannot resolve
+> publicly and a §6 entry would fail this tree's own
+> tripwire. Registering it waits on an engine-side
+> visibility decision (or a consumer-side reference
+> cleanup); the gap is noted here so it is not lost.
+>
 > Ledger v3 (1.5.0 Session contract publication, 2026-10-28): the
 > RFC's Tier A contract is now **published in-tree** as `rubash::api`
 > (full contract in 1.5.0; niubash migrates onto it inside the same
@@ -1853,6 +1870,7 @@ method rubash::api::Session::has_function
 method rubash::api::Session::history_entries
 method rubash::api::Session::inherit_process_stdin
 method rubash::api::Session::initialize_readline
+method rubash::api::Session::inject_signal
 method rubash::api::Session::invocation_shape
 method rubash::api::Session::is_known_keymap
 method rubash::api::Session::last_status
