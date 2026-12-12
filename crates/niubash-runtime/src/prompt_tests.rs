@@ -68,8 +68,11 @@ fn issue787_bash_prompt_rebuilds_from_the_landed_segment() {
         Some(segment) => format!("user@h /repo ({segment})\r\n$ "),
         None => "user@h /repo\r\n$ ".to_string(),
     });
-    let prompt = BashPrompt::new("user@h /repo\r\n$ ".to_string(), String::new())
-        .with_live_vcs(cell.clone(), None, rebuild);
+    let prompt = BashPrompt::new("user@h /repo\r\n$ ".to_string(), String::new()).with_live_vcs(
+        cell.clone(),
+        None,
+        rebuild,
+    );
     assert_eq!(prompt.render_prompt_left(), "user@h /repo\r\n$ ");
     assert!(cell.set_if_changed(&Some("main".to_string())));
     let left = prompt.render_prompt_left();
@@ -86,8 +89,7 @@ fn bash_prompt_strips_ignore_markers_from_left_right_and_multiline() {
     // bash-it colors.bash shape: purple="\[\e[0;35m\]" -> marker-wrapped
     // SGR in the rendered PS1, plus a marker-wrapped right-align tail and
     // a marker-wrapped PS2 continuation indicator.
-    let left =
-        "\x01\x1b[0;35m\x02user@h \x01\x1b[31m\x02\x1b[500C\x1b[6D\x01\x1b[0m\x02RIGHT\n$ ";
+    let left = "\x01\x1b[0;35m\x02user@h \x01\x1b[31m\x02\x1b[500C\x1b[6D\x01\x1b[0m\x02RIGHT\n$ ";
     let multiline = "> \x01\x1b[32m\x02cont\x01\x1b[0m\x02 ";
     let prompt = BashPrompt::new(left.to_string(), multiline.to_string());
     let rendered_left = prompt.render_prompt_left();
