@@ -4,6 +4,19 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.7] - 2026-12-12
+
+### Performance
+
+- **Startup reaches the first prompt much sooner (#1253)**: the readline keymaps are captured as ordered snapshots instead of being rebuilt on every call, one-shot and `-C` command runs skip loading the completion catalog, PATH sync no longer copies the whole variable table, and on Linux the fd table is pre-sized before worker threads start so the first prompt no longer waits on the kernel fd-table expansion. In Linux PTY tests the median time to the first prompt fell from 25.99 ms to 12.73 ms.
+- **Engine execution wave (rubash 1.5.7)**: array ranges are borrowed instead of copied during binding and expansion (#4572), word-prefix scanning is incremental across the fragments of a word (#4573), `read` field splitting avoids per-field allocations (#4574), builtin lookup narrows to a first-byte bucket (#4575), and redirect planning drops its per-command hash-set churn (#4576).
+
+### Fixed
+
+- **`rm -rf ""` can no longer empty the working directory (niubash #1243, rubash #4551)**: an empty operand in the Windows emulation funnel resolved to the current directory; empty operands now fail with ENOENT like GNU across the rm/cp/chmod/mkfifo arms.
+- **Embedded sessions no longer grow a phantom `main` frame (rubash #4569, #4571)**: seeding `$0` through `SessionBuilder::argv0` made embedded interactive sessions report a spurious `main` entry in FUNCNAME, breaking bash-preexec / Bash-it style hooks; the script main frame is now synthesized only for real script runs.
+- **Bundle line**: the engine pin rises to rubash 1.5.7 (`c04b913f`); the bundled WinuxCmd rises to 1.2.8 (the 2026-12-11 fix batch and the in-place `tr` transform, WinuxCmd #2175).
+
 ## [1.5.6] - 2026-12-11
 
 ### Fixed
