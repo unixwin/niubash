@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "winuxcmd_tag": "v1.2.7",
+  "winuxcmd_tag": "v1.2.8",
   "description": "WinuxCmd release pin for niubash releases (niubash#312). Tag-push releases bundle exactly this WinuxCmd tag: the workflow downloads the matching WinuxCmd-*-win-<arch>.zip asset and fails unless its SHA-256 equals the value recorded here. workflow_dispatch releases must instead pass the same information explicitly via the winuxcmd_tag and winuxcmd_sha256 inputs; this file is then only the reference for what the last pinned release used.",
   "sha256": {
-    "windows-x64": "744cb121c9df77595f8ae19ad19a964d9f2f6adb2f013592dc5efb2d913d7d70",
-    "windows-arm64": "3da8d6ad5b4a14cc44c330c44ccdc26386860dc5eb8e6c5bc690efa0b53a7f8f"
+    "windows-x64": "2f68b834305532fff399093fe2ec5ed9c795aab37838816d201ca7e3b6fa707d",
+    "windows-arm64": "50de248c8af656f91d2348c4954ca6db0bc6be0731dbc59b71649a99bc10a6f9"
   },
   "notes": [
     "Recorded from WinuxCmd v1.1.20 (2026-10-22); values taken from the v1.1.20 GitHub Release asset digests.",
@@ -17,6 +17,7 @@
     "Bumped to WinuxCmd v1.2.3 (2026-11-25) for the niubash 1.5.2 release; values taken from the v1.2.3 GitHub Release asset digests (WinuxCmd-1.2.3-win-<arch>.zip).",
     "Bumped to WinuxCmd v1.2.4 (2026-12-02) for the niubash 1.5.3 release; values taken from the v1.2.4 GitHub Release asset digests (WinuxCmd-1.2.4-win-<arch>.zip).",
     "Bumped to WinuxCmd v1.2.6 (2026-12-09) for the niubash 1.5.5 release; values taken from the v1.2.6 GitHub Release asset digests (WinuxCmd-1.2.6-win-<arch>.zip).",
-    "Bumped to WinuxCmd v1.2.7 (2026-12-11) for the niubash 1.5.6 release; values taken from the v1.2.7 GitHub Release asset digests (WinuxCmd-1.2.7-win-<arch>.zip)."
+    "Bumped to WinuxCmd v1.2.7 (2026-12-11) for the niubash 1.5.6 release; values taken from the v1.2.7 GitHub Release asset digests (WinuxCmd-1.2.7-win-<arch>.zip).",
+    "Bumped to WinuxCmd v1.2.8 (2026-12-12) for the niubash 1.5.7 release; values taken from the v1.2.8 GitHub Release asset digests (WinuxCmd-1.2.8-win-<arch>.zip)."
   ]
 }
