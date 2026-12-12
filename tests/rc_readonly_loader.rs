@@ -781,7 +781,13 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
     const ZONE_ALLOWED: [usize; 5] = [2, 3, 1, 2, 1];
 
     let assets_path = manifest.join("crates/niubash-runtime/src/plugins/assets.rs");
+    let assets_tests_path = manifest.join("crates/niubash-runtime/src/plugins/assets_tests.rs");
     for path in &sources {
+        if path == &assets_tests_path {
+            // Sibling #[cfg(test)] module extracted from assets.rs (#894);
+            // matches the in-file strip_test_modules(&raw) carve-out below.
+            continue;
+        }
         let raw = fs::read_to_string(path).unwrap();
         let display = path.strip_prefix(&manifest).unwrap_or(path).display();
         if path == &assets_path {
