@@ -141,7 +141,9 @@ mod ctrl_c_record_tests {
         // The #669 shape is unchanged: processed input on, yet a
         // record sits queued — the server synthesis was bypassed and
         // the delivery is owed. A non-Ctrl+C record never earns one.
-        assert!(super::super::queued_ctrl_c_earns_synthesized_delivery(true, true));
+        assert!(super::super::queued_ctrl_c_earns_synthesized_delivery(
+            true, true
+        ));
         assert!(!super::super::queued_ctrl_c_earns_synthesized_delivery(
             false, true
         ));
