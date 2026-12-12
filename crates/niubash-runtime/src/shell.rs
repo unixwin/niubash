@@ -192,6 +192,15 @@ pub enum InteractiveExitSource {
     ExitBuiltin,
 }
 
+// A shell can run interactive startup files and hooks without ever reading
+// an editor line (-C, -i script). Keep that independent of prompt semantics.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StartupMode {
+    Editor,
+    Command,
+    OneShot,
+}
+
 pub struct Shell {
     /// The engine session this shell drives (the 1.5.0 Session
     /// contract). Finish routes drive the session's finish guard
@@ -704,7 +713,14 @@ impl Shell {
         // name instead: `sh -c 'echo $0'` prints `sh`, never niu. The
         // one-shot `-c` path (new_one_shot) carries the same name: the shim
         // contract keys off the invocation, not off interactivity.
-        Self::new_with_script_name(Some(default_script_name().as_str()), false)
+        Self::new_with_script_name(Some(default_script_name().as_str()), StartupMode::Editor)
+    }
+
+    /// CLI command or script with ordinary startup and prompt semantics.
+    /// Callers that may enter the editor or probe completions use [`Shell::new`].
+    #[doc(hidden)]
+    pub fn new_for_command() -> anyhow::Result<Self> {
+        Self::new_with_script_name(Some(default_script_name().as_str()), StartupMode::Command)
     }
 
     /// Construct a shell for scripts arriving on process stdin.
@@ -713,7 +729,7 @@ impl Shell {
     /// promoted to the REPL by its caller (`-i`, or a terminal stdio set),
     /// so the prompt backend and completion state are initialized eagerly.
     pub fn new_for_stdin_script() -> anyhow::Result<Self> {
-        Self::new_with_script_name(None, false)
+        Self::new_with_script_name(None, StartupMode::Editor)
     }
 
     /// Construct a shell for scripts arriving on process stdin when the
@@ -730,7 +746,7 @@ impl Shell {
     /// sourced by the caller after construction, driven by executor marks
     /// and shell fields both constructors produce identically.
     pub fn new_for_stdin_script_fast() -> anyhow::Result<Self> {
-        Self::new_with_script_name(None, true)
+        Self::new_with_script_name(None, StartupMode::OneShot)
     }
 
     /// Construct a minimal shell for non-interactive one-shot execution
@@ -746,10 +762,11 @@ impl Shell {
     /// shell.c set_shell_name keys the `$0`/POSIX contract off the
     /// invocation name, not off interactivity.
     pub fn new_one_shot() -> anyhow::Result<Self> {
-        Self::new_with_script_name(Some(default_script_name().as_str()), true)
+        Self::new_with_script_name(Some(default_script_name().as_str()), StartupMode::OneShot)
     }
 
-    fn new_with_script_name(script_name: Option<&str>, one_shot: bool) -> anyhow::Result<Self> {
+    fn new_with_script_name(script_name: Option<&str>, mode: StartupMode) -> anyhow::Result<Self> {
+        let one_shot = mode == StartupMode::OneShot;
         // Consume the shim-forwarded invocation name before anything else
         // reads it: it must not leak into child processes. The `$0` default
         // above peeked at the same value (removal happens after that peek),
@@ -1045,11 +1062,16 @@ impl Shell {
 
         crate::startup_trace::tick("completion state");
 
-        // 9. Load completion dirs from config (inline, not in thread).
-        // One-shot shells skip the scan: nothing reads it without a REPL.
-        if !one_shot {
+        // 9. Even an empty directory list parses and installs the embedded
+        // applet definitions. Only the editor and completion probe use these
+        // plugins. Shell-level complete/compgen stay in the engine.
+        if mode == StartupMode::Editor {
             let mut s = completion_state.lock().unwrap();
             s.load_completion_dirs(&config.completion_dirs);
+        } else if mode == StartupMode::Command {
+            // Startup files can observe the cache directory created by
+            // ExternalCompletionPlugin::new even before any editor query.
+            let _ = crate::completion::external::resolve_cache_dir();
         }
 
         let native_widgets = config.native_widgets.clone();
@@ -4692,9 +4714,8 @@ impl Shell {
         let Some(path) = self.session_mut().variables().resolved_value("PATH") else {
             return;
         };
-        let env: HashMap<String, String> = self.session().environment_full().into_iter().collect();
-        let process_path = process_path_from_shell_path_list(&path, Some(&env));
-        std::env::set_var("PATH", &process_path);
+        let process_path = process_path_from_shell_path_list(&path, self.session());
+        std::env::set_var("PATH", process_path.as_ref());
         if cfg!(windows) && process_path != path {
             self.session_mut().variables().set("PATH", &process_path);
         }
@@ -7212,33 +7233,30 @@ fn sync_executor_path_from_process_path(session: &mut Session) {
     }
 }
 
-fn process_path_from_shell_path_list(value: &str, env: Option<&HashMap<String, String>>) -> String {
+// Called for each stdin batch as well as interactive commands. PATH already
+// has its resolved value. Reading the live session avoids copying, sorting
+// and re-hashing every shell variable just to translate a few directories.
+fn process_path_from_shell_path_list<'a>(
+    value: &'a str,
+    session: &Session,
+) -> std::borrow::Cow<'a, str> {
     if !cfg!(windows) {
-        return value.to_string();
+        return std::borrow::Cow::Borrowed(value);
     }
 
-    split_shell_path_list(value)
+    // Rubash's shell_path_process_entries resolves exactly one physical
+    // directory per entry via the same resolver as Session::resolve_shell_path.
+    // Keep the host's drive-aware splitting and final native spelling.
+    let entries = split_shell_path_list(value)
         .into_iter()
-        .flat_map(|entry| shell_path_entry_to_process_paths(&entry, env))
-        .collect::<Vec<_>>()
-        .join(";")
-}
-
-fn shell_path_entry_to_process_paths(
-    entry: &str,
-    env: Option<&HashMap<String, String>>,
-) -> Vec<String> {
-    if cfg!(windows) {
-        let paths = env
-            .map(|env| Session::resolve_shell_path_process_entries_from_env(entry, env))
-            .unwrap_or_else(|| vec![PathBuf::from(shell_path_to_host_path(entry))]);
-        paths
-            .into_iter()
-            .map(|path| path.to_string_lossy().replace('/', "\\"))
-            .collect()
-    } else {
-        vec![entry.to_string()]
-    }
+        .map(|entry| {
+            session
+                .resolve_shell_path(&entry)
+                .to_string_lossy()
+                .replace('/', "\\")
+        })
+        .collect::<Vec<_>>();
+    std::borrow::Cow::Owned(entries.join(";"))
 }
 
 fn host_path_to_shell_path_with_root(value: &str, root: Option<&Path>) -> String {
@@ -10128,16 +10146,56 @@ complete -F _envtooldyn_hook envtooldyn
 
     #[test]
     fn process_path_from_shell_path_list_converts_msys_drive_entries() {
+        let _lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let session = Session::builder().build().expect("test session builds");
         if cfg!(windows) {
             assert_eq!(
-                process_path_from_shell_path_list("/c/Users/me/bin;C:/Windows/System32", None),
+                process_path_from_shell_path_list("/c/Users/me/bin;C:/Windows/System32", &session),
                 r"C:\Users\me\bin;C:\Windows\System32"
             );
         } else {
-            assert_eq!(
-                process_path_from_shell_path_list("/home/me/bin:/usr/bin", None),
-                "/home/me/bin:/usr/bin"
-            );
+            let path = ":/home/me/bin::/usr/bin:";
+            let actual = process_path_from_shell_path_list(path, &session);
+            assert!(matches!(actual, std::borrow::Cow::Borrowed(_)));
+            assert_eq!(actual, path);
+        }
+    }
+
+    #[test]
+    fn path_sync_matches_snapshot_resolver_after_session_changes() {
+        let _lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut session = Session::builder().build().expect("test session builds");
+        for temp in ["D:/one", "D:/two words"] {
+            session.variables().set("TMPDIR", temp);
+            let snapshot: HashMap<_, _> = session.environment_full().into_iter().collect();
+            for entry in [
+                "/tmp",
+                "/usr/bin",
+                "/c/a b",
+                "/mnt/d/tools",
+                "C:/bin",
+                "rel",
+            ] {
+                assert_eq!(
+                    vec![session.resolve_shell_path(entry)],
+                    Session::resolve_shell_path_process_entries_from_env(entry, &snapshot),
+                    "{entry} with TMPDIR={temp}"
+                );
+            }
+            let path = ":/tmp::/usr/bin;C:/bin:/c/a b:";
+            let expected = if cfg!(windows) {
+                split_shell_path_list(path)
+                    .iter()
+                    .flat_map(|s| {
+                        Session::resolve_shell_path_process_entries_from_env(s, &snapshot)
+                    })
+                    .map(|p| p.to_string_lossy().replace('/', "\\"))
+                    .collect::<Vec<_>>()
+                    .join(";")
+            } else {
+                path.to_owned()
+            };
+            assert_eq!(process_path_from_shell_path_list(path, &session), expected);
         }
     }
 
@@ -10213,8 +10271,12 @@ complete -F _envtooldyn_hook envtooldyn
             "__RUBASH_SHELL_ROOT".to_string(),
             configured.to_string_lossy().to_string(),
         );
+        let mut session = Session::builder().build().expect("test session builds");
+        session
+            .variables()
+            .set("__RUBASH_SHELL_ROOT", &configured.to_string_lossy());
         assert_eq!(
-            process_path_from_shell_path_list("/usr/bin:/bin", Some(&env)),
+            process_path_from_shell_path_list("/usr/bin:/bin", &session),
             format!(
                 r"{}\usr\bin;{}\bin",
                 configured.display(),
@@ -10981,6 +11043,20 @@ complete -F _envtooldyn_hook envtooldyn
 
         assert!(shell.one_shot);
         assert!(matches!(shell.prompt, PromptBackend::Template(_)));
+    }
+
+    #[test]
+    fn command_shell_keeps_normal_startup_without_editor_plugins() {
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let command = Shell::new_for_command().expect("command shell");
+        assert!(!command.one_shot);
+        assert!(command.completion_state.lock().unwrap().plugins.is_empty());
+        drop(command);
+
+        for constructor in [Shell::new, Shell::new_for_stdin_script] {
+            let editor = constructor().expect("editor shell");
+            assert!(!editor.completion_state.lock().unwrap().plugins.is_empty());
+        }
     }
 
     #[test]

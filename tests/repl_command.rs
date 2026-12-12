@@ -16,6 +16,111 @@ fn niu_binary() -> PathBuf {
     fallback
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn worker_keeps_inherited_high_fd_and_user_redirections() {
+    use std::os::unix::process::CommandExt;
+
+    let home = unique_temp_dir("niu-worker-fd");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut cmd = Command::new(niu_binary());
+    cmd.args([
+        "--norc",
+        "-C",
+        r#"exec 3>&1; printf 'low\n' >&3; IFS= read -r token <&255 && printf '%s\n' "$token""#,
+    ])
+    .current_dir(&home)
+    .env("HOME", &home)
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+    // SAFETY: only async-signal-safe descriptor operations in the child.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::dup2(libc::STDIN_FILENO, 255) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    // A low soft limit cannot admit the inherited descriptor in the first
+    // place. The small-limit path is covered separately.
+    if unsafe { libc::sysconf(libc::_SC_OPEN_MAX) } > 255 {
+        let mut child = cmd.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(b"kept\n").unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(out.stdout, b"low\nkept\n");
+        assert!(out.stderr.is_empty());
+    }
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn worker_still_starts_with_a_small_fd_limit() {
+    use std::os::unix::process::CommandExt;
+
+    let home = unique_temp_dir("niu-worker-small-limit");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut cmd = Command::new(niu_binary());
+    cmd.args(["--norc", "-C", "exec 3>&1; printf ok >&3"])
+        .current_dir(&home)
+        .env("HOME", &home);
+    // SAFETY: adjust only the child's soft limit before exec, without
+    // allocations or changes to the caller's descriptor table.
+    unsafe {
+        cmd.pre_exec(|| {
+            let mut limit = libc::rlimit {
+                rlim_cur: 0,
+                rlim_max: 0,
+            };
+            if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            limit.rlim_cur = limit.rlim_cur.min(32);
+            if libc::setrlimit(libc::RLIMIT_NOFILE, &limit) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let out = cmd.output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, b"ok");
+    assert!(out.stderr.is_empty());
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[test]
+fn repl_command_keeps_rc_hooks_arguments_and_status_without_an_editor() {
+    let home = unique_temp_dir("niu-repl-command-hooks");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(
+        home.join(".niubashrc"),
+        "[ -d \"$NIU_COMPLETION_CACHE_DIR\" ] || exit 23\nalias say='printf alias'\nPROMPT_COMMAND='NIU_REPL_PRECMD_RAN=hook'\n",
+    )
+    .unwrap();
+    let out = Command::new(niu_binary())
+        .args([
+            "-C",
+            r#"say; printf ':%s:%s:%s\n' "$NIU_REPL_PRECMD_RAN" "$0" "$1"; printf 'tail\n' >&2; false"#,
+            "label",
+            "arg",
+        ])
+        .current_dir(&home)
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .env("NIU_COMPLETION_CACHE_DIR", home.join("custom-cache"))
+        .env_remove("NIU_REPL_PRECMD_RAN")
+        .output()
+        .expect("run -C");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(out.stdout, b"alias:hook:label:arg\n");
+    assert_eq!(out.stderr, b"tail\n");
+    let _ = std::fs::remove_dir_all(home);
+}
+
 #[test]
 fn repl_command_loads_primary_rc_aliases_after_long_path_setup() {
     let temp = unique_temp_dir("niubash-repl-command-primary-aliases");
