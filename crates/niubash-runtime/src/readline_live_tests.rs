@@ -55,6 +55,116 @@ fn lock_abi() -> std::sync::MutexGuard<'static, ()> {
 }
 
 #[test]
+fn pristine_leaves_are_unique_and_sorted_by_raw_path() {
+    let _guard = lock_abi();
+    let entries = baseline();
+    assert!(!entries.is_empty());
+    assert!(entries.windows(2).all(|pair| pair[0].key() < pair[1].key()));
+}
+
+#[test]
+fn ordered_scan_keeps_prefix_shadows_depth_limit_and_macro_bytes() {
+    let empty = readline::KeymapEntry {
+        r#type: readline::ISFUNC,
+        function: ptr::null_mut(),
+    };
+    // Function addresses are opaque identities to the scanner, never invoked.
+    let mut token = 0u8;
+    let function = readline::KeymapEntry {
+        r#type: readline::ISFUNC,
+        function: ptr::addr_of_mut!(token).cast(),
+    };
+    let mut text = [0xfeu8, b'!', 0];
+    let mut maps = vec![[empty; readline::KEYMAP_SIZE]; MAX_KEYMAP_DEPTH + 2];
+    maps[0][readline::ANYOTHERKEY] = function; // no prefix, ignored
+    maps[0][255] = readline::KeymapEntry {
+        r#type: readline::ISMACR,
+        function: text.as_mut_ptr().cast(),
+    };
+    maps[1][readline::ANYOTHERKEY] = function;
+    maps[1][1] = function;
+    maps[MAX_KEYMAP_DEPTH][255] = function;
+    maps[MAX_KEYMAP_DEPTH + 1][1] = function; // beyond the scan depth
+    for depth in (0..=MAX_KEYMAP_DEPTH).rev() {
+        let child = maps[depth + 1].as_mut_ptr().cast();
+        maps[depth][0] = readline::KeymapEntry {
+            r#type: readline::ISKMAP,
+            function: child,
+        };
+    }
+    let mut leaves = Vec::new();
+    collect_map(
+        maps[0].as_mut_ptr(),
+        [0; MAX_KEYMAP_DEPTH + 1],
+        &mut leaves,
+        ROOT_EMACS,
+        0,
+    );
+    let mut deep = vec![0; MAX_KEYMAP_DEPTH];
+    deep.push(255);
+    assert_eq!(
+        leaves
+            .iter()
+            .map(|l| l.key().1.to_vec())
+            .collect::<Vec<_>>(),
+        vec![vec![0], deep, vec![0, 1], vec![255]]
+    );
+    text.fill(0);
+    assert_eq!(leaves[3].slot, AbiSlot::Macro(vec![0xfe, b'!']));
+}
+
+#[test]
+fn ordered_merge_preserves_host_unbinds_long_keys_and_fingerprint() {
+    let leaf = |root, byte, function| {
+        let mut path = [0; MAX_KEYMAP_DEPTH + 1];
+        path[0] = byte;
+        KeymapLeaf {
+            root,
+            path,
+            len: 1,
+            slot: AbiSlot::Function(function),
+        }
+    };
+    let defaults = [
+        leaf(ROOT_EMACS, b'a', 1),
+        leaf(ROOT_EMACS, b'b', 2),
+        leaf(ROOT_EMACS, b'c', 3),
+        leaf(ROOT_VI_INSERT, b'a', 1),
+    ];
+    let live = [
+        leaf(ROOT_EMACS, b'b', 20),
+        leaf(ROOT_EMACS, b'c', 30),
+        leaf(ROOT_EMACS, b'd', 40),
+    ];
+    let long = vec![b'x'; MAX_KEYMAP_DEPTH + 2];
+    let mirror = BTreeMap::from([
+        ((ROOT_EMACS, vec![b'a']), None),
+        ((ROOT_EMACS, vec![b'b']), Some(AbiSlot::Function(20))),
+        ((ROOT_EMACS, vec![b'c']), None),
+        ((ROOT_EMACS, long.clone()), Some(AbiSlot::Function(77))),
+    ]);
+    let state = diff_maps(&defaults, &mirror, &live);
+    assert_eq!(state.bindings.len(), 2);
+    assert_eq!(state.bindings[0].payload, payload_for(ROOT_EMACS, b"c"));
+    assert_eq!(state.bindings[1].payload, payload_for(ROOT_EMACS, b"d"));
+    assert_eq!(state.unbinds.len(), 2);
+    assert_eq!(state.unbinds[0].keys.len(), long.len());
+    assert_eq!(state.unbinds[1].mode, KeymapMode::ViInsert);
+    // Rebuild the legacy fingerprint from owned keys in BTreeSet order.
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    for (root, path, slot) in [
+        (ROOT_EMACS, vec![b'c'], Some(AbiSlot::Function(30))),
+        (ROOT_EMACS, vec![b'd'], Some(AbiSlot::Function(40))),
+        (ROOT_EMACS, long, None),
+        (ROOT_VI_INSERT, vec![b'a'], None),
+    ] {
+        (root, path).hash(&mut hash);
+        slot.as_ref().hash(&mut hash);
+    }
+    assert_eq!(state.fingerprint, hash.finish());
+}
+
+#[test]
 fn octal_spelling_round_trips_every_byte() {
     let _guard = lock_abi();
     for byte in 0u8..=255 {
@@ -134,7 +244,7 @@ fn plugin_macro_is_reported_then_forwarded_once() {
     let _guard = lock_abi();
     let keyseq = "\\C-t";
     let path = translate_keyseq(keyseq).unwrap();
-    let pristine = baseline().get(&(ROOT_EMACS, path.clone())).cloned();
+    let pristine = pristine_slot(ROOT_EMACS, &path).cloned();
     unsafe {
         let sequence = CString::new(octal_spelling(&path)).unwrap();
         let text = CString::new("MAGIC").unwrap();

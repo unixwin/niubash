@@ -48,7 +48,7 @@ use std::hash::{Hash, Hasher};
 use std::os::raw::{c_char, c_int, c_ulong};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use ruline::{EditCommand, KeyCode, KeyModifiers, Reedline, ReedlineEvent};
 
@@ -646,83 +646,101 @@ fn macro_text(pointer: usize) -> Vec<u8> {
     bytes.to_vec()
 }
 
-/// Walk one keymap trie and record every leaf slot by its raw key path.
-/// Function and macro slots are both leaves; child keymaps are walked and
-/// their slots recorded under the extended path.
+/// A byte at the last permitted depth is still a leaf. Store that byte
+/// inline too, and use only the live prefix for comparisons (NUL is data).
+struct KeymapLeaf {
+    root: usize,
+    path: [u8; MAX_KEYMAP_DEPTH + 1],
+    len: usize,
+    slot: AbiSlot,
+}
+
+impl KeymapLeaf {
+    fn key(&self) -> (usize, &[u8]) {
+        (self.root, &self.path[..self.len])
+    }
+
+    fn entry(&self) -> ((usize, &[u8]), &AbiSlot) {
+        (self.key(), &self.slot)
+    }
+}
+
+impl RawEntry {
+    fn leaf(self) -> Option<AbiSlot> {
+        if self.function == 0 {
+            return None;
+        }
+        match self.kind {
+            readline::ISFUNC => Some(AbiSlot::Function(self.function)),
+            readline::ISMACR => Some(AbiSlot::Macro(macro_text(self.function))),
+            _ => None,
+        }
+    }
+}
+
+/// Emit leaves in (root, raw byte path) order. A prefix's ANYOTHERKEY
+/// shadow belongs to the prefix itself, so it precedes all descendants.
+/// The root has no prefix. This keeps the walk linear even on launches
+/// that never enter the editor, while still capturing macros by value.
 fn collect_map(
     map: *mut readline::KeymapEntry,
-    path: &mut Vec<u8>,
-    out: &mut BTreeMap<(usize, Vec<u8>), AbiSlot>,
+    mut path: [u8; MAX_KEYMAP_DEPTH + 1],
+    out: &mut Vec<KeymapLeaf>,
     root: usize,
     depth: usize,
 ) {
     if map.is_null() || depth > MAX_KEYMAP_DEPTH {
         return;
     }
-    for key in 0..readline::KEYMAP_SIZE - 1 {
-        let entry = RawEntry::read(map, key);
-        match entry.kind {
-            readline::ISFUNC if entry.function != 0 => {
-                let mut full = path.clone();
-                full.push(key as u8);
-                out.insert((root, full), AbiSlot::Function(entry.function));
-            }
-            readline::ISMACR if entry.function != 0 => {
-                let mut full = path.clone();
-                full.push(key as u8);
-                out.insert((root, full), AbiSlot::Macro(macro_text(entry.function)));
-            }
-            readline::ISKMAP if entry.function != 0 => {
-                path.push(key as u8);
-                collect_map(
-                    entry.function as *mut readline::KeymapEntry,
-                    path,
-                    out,
-                    root,
-                    depth + 1,
-                );
-                path.pop();
-            }
-            _ => {}
+    if depth != 0 {
+        if let Some(slot) = RawEntry::read(map, readline::ANYOTHERKEY).leaf() {
+            out.push(KeymapLeaf {
+                root,
+                path,
+                len: depth,
+                slot,
+            });
         }
     }
-    // A binding on a key that is itself a keymap prefix lands in that
-    // child map's `ANYOTHERKEY` shadow slot (`_rl_dispatch_subseq` runs it
-    // when the next key does not extend the sequence).  Report the shadow
-    // under the prefix path so the host mirror and the plugin diff see the
-    // same slot.
-    if !path.is_empty() {
-        let shadow = RawEntry::read(map, readline::ANYOTHERKEY);
-        match shadow.kind {
-            readline::ISFUNC if shadow.function != 0 => {
-                out.insert((root, path.clone()), AbiSlot::Function(shadow.function));
-            }
-            readline::ISMACR if shadow.function != 0 => {
-                out.insert(
-                    (root, path.clone()),
-                    AbiSlot::Macro(macro_text(shadow.function)),
-                );
-            }
-            _ => {}
+    for key in 0..readline::ANYOTHERKEY {
+        let entry = RawEntry::read(map, key);
+        if entry.function == 0 {
+            continue;
+        }
+        path[depth] = key as u8;
+        if entry.kind == readline::ISKMAP {
+            collect_map(
+                entry.function as *mut readline::KeymapEntry,
+                path,
+                out,
+                root,
+                depth + 1,
+            );
+        } else if let Some(slot) = entry.leaf() {
+            out.push(KeymapLeaf {
+                root,
+                path,
+                len: depth + 1,
+                slot,
+            });
         }
     }
 }
 
-fn scan_maps() -> BTreeMap<(usize, Vec<u8>), AbiSlot> {
-    let mut out = BTreeMap::new();
-    for root in [ROOT_EMACS, ROOT_VI_INSERT, ROOT_VI_MOVEMENT] {
-        let mut path = Vec::new();
-        collect_map(root_map(root), &mut path, &mut out, root, 0);
+fn scan_maps() -> Vec<KeymapLeaf> {
+    let roots = [ROOT_EMACS, ROOT_VI_INSERT, ROOT_VI_MOVEMENT];
+    let mut out = Vec::with_capacity(roots.len() * readline::ANYOTHERKEY);
+    for root in roots {
+        collect_map(root_map(root), [0; MAX_KEYMAP_DEPTH + 1], &mut out, root, 0);
     }
     out
 }
 
-/// `(root, key sequence)`: the key every live-routing map is indexed by.
+/// Host bindings can exceed the scanner's depth bound. Keep their full
+/// paths even when there can be no matching leaf in the scanned maps.
 type SlotKey = (usize, Vec<u8>);
-/// Keymap snapshot keyed by `(root, key sequence)` -> ABI slot.
-type KeymapSnapshot = BTreeMap<SlotKey, AbiSlot>;
 
-static BASELINE: Mutex<Option<KeymapSnapshot>> = Mutex::new(None);
+static BASELINE: OnceLock<Vec<KeymapLeaf>> = OnceLock::new();
 static INSTALLED_FINGERPRINT: Mutex<Option<u64>> = Mutex::new(None);
 /// Host-owned keymap slots (engine `bind` / `bind -x` / macros / inputrc),
 /// as last written into the ABI arrays.  `None` is an explicit host unbind
@@ -736,26 +754,21 @@ static FORWARDED_MACROS: Mutex<BTreeMap<SlotKey, Vec<u8>>> = Mutex::new(BTreeMap
 /// file, `enable -f`, or plugin can register a defun; the diff against this
 /// snapshot is what distinguishes a plugin binding from a host default.
 pub fn capture_baseline() {
-    let baseline = scan_maps();
-    if let Ok(mut slot) = BASELINE.lock() {
-        if slot.is_none() {
-            *slot = Some(baseline);
-        }
-    }
+    let _ = baseline();
 }
 
-fn baseline() -> BTreeMap<(usize, Vec<u8>), AbiSlot> {
-    if let Ok(slot) = BASELINE.lock() {
-        if let Some(value) = slot.as_ref() {
-            return value.clone();
-        }
-    }
-    // Lazy fallback: only reached if the host forgot the explicit call.
-    let captured = scan_maps();
-    if let Ok(mut slot) = BASELINE.lock() {
-        *slot = Some(captured.clone());
-    }
-    captured
+fn baseline() -> &'static [KeymapLeaf] {
+    // main captures eagerly, before rc and plugin writes. Retain the
+    // original lazy fallback for library callers that omit that step.
+    BASELINE.get_or_init(scan_maps)
+}
+
+fn pristine_slot(root: usize, path: &[u8]) -> Option<&'static AbiSlot> {
+    let leaves = baseline();
+    let index = leaves
+        .binary_search_by(|leaf| leaf.key().cmp(&(root, path)))
+        .ok()?;
+    Some(&leaves[index].slot)
 }
 
 fn host_mirror() -> BTreeMap<(usize, Vec<u8>), Option<AbiSlot>> {
@@ -763,25 +776,6 @@ fn host_mirror() -> BTreeMap<(usize, Vec<u8>), Option<AbiSlot>> {
         .lock()
         .map(|mirror| mirror.clone())
         .unwrap_or_default()
-}
-
-/// The keymap the plugin diff compares against: the pristine ABI defaults
-/// with the host mirror laid over them.  A host binding therefore never
-/// looks like a plugin binding, while a plugin write over the same slot
-/// still shows up as a change.
-fn expected_maps() -> BTreeMap<(usize, Vec<u8>), AbiSlot> {
-    let mut out = baseline();
-    for (key, value) in host_mirror() {
-        match value {
-            Some(slot) => {
-                out.insert(key, slot);
-            }
-            None => {
-                out.remove(&key);
-            }
-        }
-    }
-    out
 }
 
 /// One plugin-owned key binding as the editor sees it.
@@ -927,39 +921,63 @@ fn gnu_spelling(path: &[u8]) -> String {
 /// keymap movement, so the REPL can rebuild only when a plugin actually
 /// registered or removed something.
 pub fn plugin_state() -> PluginState {
-    let expected = expected_maps();
+    let pristine = baseline();
+    let mirror = host_mirror();
     let current = scan_maps();
-    let mut keys: BTreeSet<(usize, Vec<u8>)> = BTreeSet::new();
-    keys.extend(expected.keys().cloned());
-    keys.extend(current.keys().cloned());
+    diff_maps(pristine, &mirror, &current)
+}
 
+fn diff_maps(
+    pristine: &[KeymapLeaf],
+    mirror: &BTreeMap<SlotKey, Option<AbiSlot>>,
+    current: &[KeymapLeaf],
+) -> PluginState {
+    let mut defaults = pristine.iter().map(KeymapLeaf::entry).peekable();
+    let mut live = current.iter().map(KeymapLeaf::entry).peekable();
+    let mut host = mirror
+        .iter()
+        .map(|((root, path), slot)| ((*root, path.as_slice()), slot.as_ref()))
+        .peekable();
     let mut state = PluginState::default();
     let mut hash = std::collections::hash_map::DefaultHasher::new();
 
-    for (root, path) in keys {
-        let before = expected.get(&(root, path.clone()));
-        let after = current.get(&(root, path.clone()));
+    // All three inputs are ordered. Consume every occurrence of the
+    // smallest key together, including an explicit host unbind (Some(None)).
+    // Only changed slots need owned routing data.
+    while let Some(key) = [
+        defaults.peek().map(|e| e.0),
+        live.peek().map(|e| e.0),
+        host.peek().map(|e| e.0),
+    ]
+    .into_iter()
+    .flatten()
+    .min()
+    {
+        let default = defaults.next_if(|e| e.0 == key).map(|e| e.1);
+        let before = host.next_if(|e| e.0 == key).map(|e| e.1).unwrap_or(default);
+        let after = live.next_if(|e| e.0 == key).map(|e| e.1);
         if before == after {
             continue;
         }
-        (root, path.clone()).hash(&mut hash);
+        key.hash(&mut hash);
+        let (root, path) = key;
         after.hash(&mut hash);
 
-        let Some(keys) = keys_from_path(&path) else {
+        let Some(keys) = keys_from_path(path) else {
             continue;
         };
         match after {
             Some(AbiSlot::Macro(text)) => state.macros.push(PluginMacroBinding {
                 mode: root_mode(root),
                 root,
-                keyseq: gnu_spelling(&path),
+                keyseq: gnu_spelling(path),
                 text: String::from_utf8_lossy(text).into_owned(),
-                path,
+                path: path.to_vec(),
             }),
             Some(AbiSlot::Function(_)) => state.bindings.push(PluginKeyBinding {
                 mode: root_mode(root),
                 keys,
-                payload: payload_for(root, &path),
+                payload: payload_for(root, path),
             }),
             None => state.unbinds.push(PluginKeyUnbind {
                 mode: root_mode(root),
@@ -1190,13 +1208,13 @@ pub fn sync_host_keymap(
         .filter(|key| !desired.contains_key(*key))
         .cloned()
         .collect();
-    let pristine = baseline();
+    capture_baseline();
     for (root, path) in stale {
         // The host dropped its opinion about this key (a cleared `bind -r`
         // tombstone, or an entry removed from the registry): put the
         // pristine ABI default back, or unbind a slot the defaults never
         // filled.
-        let applied = match pristine.get(&(root, path.clone())) {
+        let applied = match pristine_slot(root, &path) {
             Some(AbiSlot::Function(function)) => bind_raw_function(root, &path, Some(*function)),
             Some(AbiSlot::Macro(text)) => bind_raw_macro(root, &path, text),
             None => bind_raw_function(root, &path, None),

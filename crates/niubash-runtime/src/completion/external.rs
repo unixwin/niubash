@@ -339,7 +339,7 @@ impl MemEntry {
 /// niubash#841: the pre-rename location is never written anymore;
 /// it stays readable through [`legacy_cache_dir`] so caches written
 /// by older builds keep working.
-fn resolve_cache_dir() -> Option<PathBuf> {
+pub(crate) fn resolve_cache_dir() -> Option<PathBuf> {
     if let Ok(dir) = std::env::var("NIU_COMPLETION_CACHE_DIR") {
         let p = PathBuf::from(dir);
         if !p.exists() {
