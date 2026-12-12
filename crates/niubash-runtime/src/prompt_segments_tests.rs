@@ -1,0 +1,996 @@
+use super::*;
+use crate::test_support::PROCESS_STATE_LOCK;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[test]
+fn segment_id_from_name_case_insensitive() {
+    assert_eq!(SegmentId::from_name("dir"), Some(SegmentId::Dir));
+    assert_eq!(SegmentId::from_name("DIR"), Some(SegmentId::Dir));
+    // niubash#331 revives the segment: "vcs" (the native id the oh-my-niu
+    // bundle declares) and "git" (the bundle segment name) both resolve.
+    assert_eq!(SegmentId::from_name("vcs"), Some(SegmentId::Vcs));
+    assert_eq!(SegmentId::from_name("git"), Some(SegmentId::Vcs));
+    assert_eq!(
+        SegmentId::from_name("prompt_char"),
+        Some(SegmentId::PromptChar)
+    );
+    assert_eq!(
+        SegmentId::from_name("prompt-char"),
+        Some(SegmentId::PromptChar)
+    );
+    assert_eq!(SegmentId::from_name("newline"), Some(SegmentId::Newline));
+    assert_eq!(SegmentId::from_name(""), None);
+}
+
+#[test]
+fn vcs_from_name_matrix() {
+    // Native id, bundle segment name, case, separator spellings — the
+    // parser strips non-alphanumerics, so every shape lands on Vcs.
+    for name in ["vcs", "git", "VCS", "Git", "GIT", "v-c-s", "v_c_s"] {
+        assert_eq!(
+            SegmentId::from_name(name),
+            Some(SegmentId::Vcs),
+            "{name:?} must resolve to SegmentId::Vcs"
+        );
+    }
+    // Near-misses stay unknown.
+    for name in ["gitstatus", "vc", "gitbash"] {
+        assert_eq!(SegmentId::from_name(name), None, "{name:?} is not Vcs");
+    }
+}
+
+#[test]
+fn preset_from_name_works() {
+    assert_eq!(
+        SegmentPreset::from_name("classic"),
+        Some(SegmentPreset::Classic)
+    );
+    assert_eq!(SegmentPreset::from_name("LEAN"), Some(SegmentPreset::Lean));
+    assert_eq!(
+        SegmentPreset::from_name("robbyrussell"),
+        Some(SegmentPreset::Robbyrussell)
+    );
+    assert_eq!(SegmentPreset::from_name("unknown"), None);
+}
+
+#[test]
+fn short_dir_replaces_home_with_tilde() {
+    let _process_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let home = unique_temp_dir("niubash-segment-prompt-home");
+    std::fs::create_dir_all(&home).unwrap();
+    let _home = EnvGuard::set("HOME", &home.to_string_lossy());
+    let home = shell_home_dir().unwrap();
+    let s = short_dir(&home);
+    assert_eq!(s, "~");
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[test]
+fn dir_segment_memo_misses_when_cwd_or_home_moves() {
+    // Audit item A2: the Dir memo must never serve a value computed
+    // under different inputs — moving cwd (same home) and moving
+    // HOME (same cwd) both have to miss and recompute.
+    let _process_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let home = unique_temp_dir("niubash-segment-memo-home");
+    let other_home = unique_temp_dir("niubash-segment-memo-other");
+    std::fs::create_dir_all(home.join("proj-a")).unwrap();
+    std::fs::create_dir_all(home.join("proj-b")).unwrap();
+    std::fs::create_dir_all(&other_home).unwrap();
+    let cfg = default_cfg();
+    let cell: DirMemoCell = Arc::new(Mutex::new(None));
+    let previous = std::env::current_dir().unwrap();
+    let sep = std::path::MAIN_SEPARATOR;
+    let _home = EnvGuard::set("HOME", &home.to_string_lossy());
+    let _userprofile = EnvGuard::set("USERPROFILE", &home.to_string_lossy());
+    // short_dir compares against the canonicalized home.
+    let canonical_home = shell_home_dir().unwrap();
+    let canon_a = canonical_home.join("proj-a");
+    let canon_b = canonical_home.join("proj-b");
+
+    std::env::set_current_dir(&canon_a).unwrap();
+    let first = render_content(&SegmentId::Dir, &cfg, None, Some(&cell), None).unwrap();
+    let again = render_content(&SegmentId::Dir, &cfg, None, Some(&cell), None).unwrap();
+    std::env::set_current_dir(&canon_b).unwrap();
+    let moved = render_content(&SegmentId::Dir, &cfg, None, Some(&cell), None).unwrap();
+    let foreign = {
+        let _home2 = EnvGuard::set("HOME", &other_home.to_string_lossy());
+        render_content(&SegmentId::Dir, &cfg, None, Some(&cell), None).unwrap()
+    };
+    std::env::set_current_dir(previous).unwrap();
+
+    assert_eq!(first, format!("~{sep}proj-a"));
+    assert_eq!(again, first);
+    assert_eq!(moved, format!("~{sep}proj-b"));
+    assert!(!foreign.starts_with('~'), "{foreign}");
+    assert!(foreign.ends_with("proj-b"), "{foreign}");
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&other_home);
+}
+
+#[test]
+fn short_dir_preserves_non_home_paths() {
+    let p = Path::new("C:\\");
+    let s = short_dir(p);
+    assert_eq!(s, "C:\\");
+}
+
+#[test]
+fn lean_preset_has_correct_elements() {
+    let cfg = SegmentPromptConfig::from_preset(SegmentPreset::Lean, "\u{276f}");
+    assert!(cfg.left_elements.contains(&SegmentId::Dir));
+    assert!(cfg.left_elements.contains(&SegmentId::Newline));
+    assert!(cfg.left_elements.contains(&SegmentId::PromptChar));
+    assert!(cfg.right_elements.is_empty());
+}
+
+#[test]
+fn classic_preset_has_right_elements() {
+    let cfg = SegmentPromptConfig::from_preset(SegmentPreset::Classic, "\u{276f}");
+    assert!(cfg.left_elements.contains(&SegmentId::Dir));
+    assert!(cfg.right_elements.contains(&SegmentId::Time));
+}
+
+#[test]
+fn time_content_renders_hhmm() {
+    let cfg = default_cfg();
+    let content = render_content(&SegmentId::Time, &cfg, None, None, None);
+    assert!(content.is_some());
+    let s = content.unwrap();
+    assert_eq!(s.len(), 5);
+    assert_eq!(&s[2..3], ":");
+}
+
+#[test]
+fn time_segment_renders_system_local_clock() {
+    let cfg = default_cfg();
+    let content = render_content(&SegmentId::Time, &cfg, None, None, None).unwrap();
+    let expected = format_local_time();
+    if content != expected {
+        let expected = format_local_time();
+        assert_eq!(content, expected);
+    }
+}
+
+#[test]
+fn prompt_char_is_symbol() {
+    let cfg = default_cfg();
+    let content = render_content(&SegmentId::PromptChar, &cfg, None, None, None);
+    assert_eq!(content.as_deref(), Some("\u{276f}"));
+}
+
+#[test]
+fn status_segment_shows_nothing_on_success() {
+    // Mutates the process env (NIU_LAST_EXIT_CODE): must serialize with
+    // every other env-touching test (Windows env races — wt61).
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let cfg = default_cfg();
+    std::env::remove_var("NIU_LAST_EXIT_CODE");
+    let content = render_content(&SegmentId::Status, &cfg, None, None, None);
+    assert!(content.is_none());
+}
+
+#[test]
+fn status_segment_shows_non_zero_code() {
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let cfg = default_cfg();
+    std::env::set_var("NIU_LAST_EXIT_CODE", "1");
+    let content = render_content(&SegmentId::Status, &cfg, None, None, None);
+    assert!(content.is_some());
+    assert!(content.unwrap().contains("1"));
+    std::env::remove_var("NIU_LAST_EXIT_CODE");
+}
+
+#[test]
+fn newline_renders_empty() {
+    let cfg = default_cfg();
+    let content = render_content(&SegmentId::Newline, &cfg, None, None, None);
+    assert_eq!(content, Some(String::new()));
+}
+
+/// rubash#2859 (flips the niubash#846 pin): the BackgroundJobs
+/// segment renders the count the pass stamped from the Session —
+/// a real background job shows, a killed-and-reaped one
+/// disappears — and the `NIU_BACKGROUND_JOBS` env read #846
+/// deleted stays deleted: a hand-set process value alone still
+/// produces nothing, because the segment's only input now is the
+/// stamp, and an unstamped prompt has no stamp.
+#[test]
+fn issue2859_background_jobs_segment_renders_real_session_count() {
+    use rubash::api::{RunOptions, Session};
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _env_restore = crate::test_support::ProcessEnvRestore::new(&["NIU_BACKGROUND_JOBS"]);
+    let cfg = default_cfg();
+    // Env fiction alone: no stamp → no segment.
+    std::env::set_var("NIU_BACKGROUND_JOBS", "3");
+    let content = render_content(&SegmentId::BackgroundJobs, &cfg, None, None, None);
+    assert!(
+        content.is_none(),
+        "no stamp → no segment, not env fiction: {content:?}"
+    );
+    std::env::remove_var("NIU_BACKGROUND_JOBS");
+
+    // A real Session holding a real background job: the count the
+    // production stamp reads renders as the segment.
+    let mut session = Session::builder().build().expect("session builds");
+    let outcome = session
+        .run("sleep 30 &", &RunOptions::new())
+        .expect("background run");
+    assert_eq!(outcome.status, 0);
+    let count = session.background_job_count();
+    assert_eq!(count, 1, "one running background job counts");
+    let content = render_content(&SegmentId::BackgroundJobs, &cfg, None, None, Some(count));
+    assert_eq!(content.as_deref(), Some("1&"));
+
+    // Kill + reap it: the count leaves with the job, and a
+    // stamped zero renders no segment.
+    let outcome = session
+        .run("kill %1 2>/dev/null; wait 2>/dev/null", &RunOptions::new())
+        .expect("cleanup run");
+    assert_eq!(outcome.status, 0);
+    let count = session.background_job_count();
+    assert_eq!(count, 0, "killed + reaped job leaves the count");
+    let content = render_content(&SegmentId::BackgroundJobs, &cfg, None, None, Some(count));
+    assert!(content.is_none(), "zero jobs → no segment: {content:?}");
+}
+
+/// niubash#846: the Custom segment reads the process-env value the
+/// per-line NIU_SEGMENT_* mirror publishes (the shell-level mirror
+/// itself is pinned in shell.rs `issue846_interactive_export_
+/// resyncs_prompt_channels`).
+#[test]
+fn issue846_custom_segment_reads_mirrored_value() {
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _env_restore = crate::test_support::ProcessEnvRestore::new(&["NIU_SEGMENT_T846"]);
+    let cfg = default_cfg();
+    std::env::set_var("NIU_SEGMENT_T846", "segval");
+    let content = render_content(
+        &SegmentId::Custom("t846".to_string()),
+        &cfg,
+        None,
+        None,
+        None,
+    );
+    assert_eq!(content.as_deref(), Some("segval"));
+}
+
+/// niubash#846: the CommandExecutionTime segment renders the
+/// value its (now real) producer publishes.
+#[test]
+fn issue846_command_execution_time_segment_renders_published_value() {
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _env_restore = crate::test_support::ProcessEnvRestore::new(&["NIU_CMD_EXEC_TIME_MS"]);
+    let cfg = default_cfg();
+    std::env::set_var("NIU_CMD_EXEC_TIME_MS", "42");
+    let content = render_content(&SegmentId::CommandExecutionTime, &cfg, None, None, None);
+    assert_eq!(content.as_deref(), Some("42ms"));
+}
+
+#[test]
+fn group_by_newline_splits_elements() {
+    let cfg = SegmentPromptConfig {
+        left_elements: vec![SegmentId::Dir, SegmentId::Newline, SegmentId::PromptChar],
+        ..default_cfg()
+    };
+    let prompt = SegmentPrompt::new(cfg);
+    let lines = prompt.render_lines();
+    assert_eq!(lines.len(), 2);
+}
+
+#[test]
+fn render_lean_does_not_panic() {
+    let cfg = SegmentPromptConfig::from_preset(SegmentPreset::Lean, "\u{276f}");
+    let prompt = SegmentPrompt::new(cfg);
+    let _left = prompt.render_left();
+    let _right = prompt.render_right();
+}
+
+#[test]
+fn render_classic_does_not_panic() {
+    let cfg = SegmentPromptConfig::from_preset(SegmentPreset::Classic, "\u{276f}");
+    let prompt = SegmentPrompt::new(cfg);
+    let _left = prompt.render_left();
+    let _right = prompt.render_right();
+}
+
+fn default_cfg() -> SegmentPromptConfig {
+    SegmentPromptConfig {
+        left_elements: vec![SegmentId::Dir, SegmentId::PromptChar],
+        right_elements: vec![SegmentId::Time],
+        separator: " ".to_string(),
+        prompt_symbol: "\u{276f}".to_string(),
+        preset: Some(SegmentPreset::Lean),
+    }
+}
+
+struct EnvGuard {
+    name: &'static str,
+    previous: Option<std::ffi::OsString>,
+}
+
+impl EnvGuard {
+    fn set(name: &'static str, value: &str) -> Self {
+        let previous = std::env::var_os(name);
+        std::env::set_var(name, value);
+        Self { name, previous }
+    }
+}
+
+impl Drop for EnvGuard {
+    fn drop(&mut self) {
+        if let Some(previous) = &self.previous {
+            std::env::set_var(self.name, previous);
+        } else {
+            std::env::remove_var(self.name);
+        }
+    }
+}
+
+fn unique_temp_dir(prefix: &str) -> std::path::PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    std::env::temp_dir().join(format!("{}-{}-{}", prefix, std::process::id(), nanos))
+}
+
+// ---- niubash#592 (S2): per-pass Vcs stamp ----
+//
+// The stamp machinery is platform-independent (only the computation
+// behind it is Windows-only), so the tri-state contract is pinned
+// here on every platform; the spawn-count gates live with the
+// Windows prompt tests in shell.rs.
+
+fn vcs_only_prompt() -> SegmentPrompt {
+    SegmentPrompt::new(SegmentPromptConfig {
+        left_elements: vec![SegmentId::Vcs],
+        right_elements: Vec::new(),
+        separator: " ".to_string(),
+        prompt_symbol: "$".to_string(),
+        preset: None,
+    })
+}
+
+#[test]
+fn issue592_config_has_vcs_checks_both_sides() {
+    assert!(vcs_only_prompt().config_has_vcs());
+    let mut right_only = vcs_only_prompt();
+    right_only.config.left_elements.clear();
+    right_only.config.right_elements.push(SegmentId::Vcs);
+    assert!(right_only.config_has_vcs());
+    let no_vcs = SegmentPrompt::new(SegmentPromptConfig {
+        left_elements: vec![SegmentId::Dir],
+        right_elements: Vec::new(),
+        separator: " ".to_string(),
+        prompt_symbol: "$".to_string(),
+        preset: None,
+    });
+    assert!(!no_vcs.config_has_vcs());
+}
+
+#[test]
+fn issue592_stamped_prompt_renders_its_pass_value() {
+    let mut prompt = vcs_only_prompt();
+    assert!(prompt.vcs_stamp().is_none(), "fresh prompt is unstamped");
+    prompt.stamp_vcs(7, Some("hooked*".to_string()), None);
+    let stamp = prompt.vcs_stamp().expect("stamped");
+    assert_eq!(stamp.seq, 7);
+    assert_eq!(stamp.value.as_deref(), Some("hooked*"));
+    let left = prompt.render_left();
+    assert!(left.contains("hooked"), "{left:?}");
+}
+
+#[test]
+fn issue592_stamped_none_renders_no_segment() {
+    // A stamped `None` is a computed result ("no segment this
+    // pass"), not a missing value: the render must re-read it and
+    // stay empty rather than falling back to a fresh computation.
+    let mut prompt = vcs_only_prompt();
+    prompt.stamp_vcs(1, None, None);
+    assert_eq!(prompt.render_left(), "");
+    assert_eq!(prompt.render_right(), "");
+}
+
+#[test]
+fn issue787_landing_restamps_the_pass_clone_in_place() {
+    // niubash#787: a pass stamped cold (no segment yet) renders
+    // the landed value after the landing re-stamps its live
+    // cell — the same write the idle-repaint registry performs —
+    // without a new stamp and without touching the cache.
+    let mut prompt = vcs_only_prompt();
+    let worktree = PathBuf::from("/tmp/issue787-segments-repo");
+    prompt.stamp_vcs(3, None, Some(worktree));
+    assert_eq!(prompt.render_left(), "");
+    let cell = prompt
+        .live_vcs_cell()
+        .expect("a stamped pass inside a worktree carries a live cell");
+    assert!(cell.set_if_changed(&Some("main".to_string())));
+    let left = prompt.render_left();
+    assert!(left.contains("main"), "{left:?}");
+    // The pass snapshot keeps its stamp-time identity: the live
+    // cell is a re-stamp channel, not a second stamp.
+    let stamp = prompt.vcs_stamp().expect("stamped");
+    assert_eq!(stamp.seq, 3);
+    assert_eq!(stamp.value, None);
+}
+
+/// Off-Windows the unstamped fallback is the empty segment (the Vcs
+/// surface is Windows-only), so an unstamped prompt renders nothing.
+#[cfg(not(windows))]
+#[test]
+fn issue592_unstamped_prompt_renders_empty_off_windows() {
+    assert_eq!(vcs_only_prompt().render_left(), "");
+}
+
+// ---- SegmentId::Vcs (niubash#331) ----
+//
+// The Vcs segment reads the user's git and the prompt surface it belongs
+// to is Windows-only, so these tests are windows-gated like git_prompt.
+
+/// A CwdGuard for the `current_dir`-driven Vcs segment; serialised with
+/// the PROCESS_STATE_LOCK like every other process-state mutation
+/// (Windows env/cwd races — wt61).
+#[cfg(windows)]
+struct CwdGuard {
+    previous: std::path::PathBuf,
+}
+
+#[cfg(windows)]
+impl CwdGuard {
+    fn enter(path: &Path) -> Self {
+        let previous = std::env::current_dir().unwrap();
+        std::env::set_current_dir(path).unwrap();
+        Self { previous }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for CwdGuard {
+    fn drop(&mut self) {
+        let _ = std::env::set_current_dir(&self.previous);
+    }
+}
+
+/// Minimal one-commit repository on branch `main` (clean index) — the
+/// shared fixture for the Vcs render matrix. Real git: the segment reads
+/// the user's git now, so the fixture drives the same path.
+#[cfg(windows)]
+fn init_clean_repo(dir: &Path) -> bool {
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false)
+    };
+    git(&["init", "--quiet", "--initial-branch=main", "."])
+        && git(&["commit", "--quiet", "--allow-empty", "-m", "init"])
+}
+
+#[cfg(windows)]
+fn git_stdout(dir: &Path, args: &[&str]) -> String {
+    match std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+    {
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        }
+        _ => String::new(),
+    }
+}
+
+#[cfg(windows)]
+fn vcs_content_in(dir: &Path) -> Option<String> {
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _cwd = CwdGuard::enter(dir);
+    // The segment is served from the #685 cross-pass cache: a cold
+    // read returns None and lands its value from a background
+    // refresh. Drive the read to its settled value the way
+    // git_prompt's own probes do — trigger, wait for the landing
+    // (event-driven, never a poll), read again.
+    let _ = vcs_segment_content();
+    let _ = crate::git_prompt::wait_for_segment_cache_idle(std::time::Duration::from_secs(30));
+    vcs_segment_content()
+}
+
+#[cfg(windows)]
+#[test]
+fn vcs_segment_is_empty_outside_a_repository() {
+    let tmp = tempfile::tempdir().unwrap();
+    assert_eq!(vcs_content_in(tmp.path()), None);
+}
+
+#[cfg(windows)]
+#[test]
+fn vcs_segment_shows_branch_clean() {
+    let tmp = tempfile::tempdir().unwrap();
+    if !init_clean_repo(tmp.path()) {
+        return;
+    }
+    let content = vcs_content_in(tmp.path()).unwrap();
+    assert_eq!(content, "main", "clean repo: bare branch, no star");
+    assert!(!content.ends_with('*'), "{content:?}");
+}
+
+#[cfg(windows)]
+#[test]
+fn vcs_segment_marks_dirty_with_the_star() {
+    let tmp = tempfile::tempdir().unwrap();
+    if !init_clean_repo(tmp.path()) {
+        return;
+    }
+    std::fs::write(tmp.path().join("tracked.txt"), b"dirty").unwrap();
+    let content = vcs_content_in(tmp.path()).unwrap();
+    assert_eq!(content, "main*", "dirty repo: branch + star");
+}
+
+#[cfg(windows)]
+#[test]
+fn vcs_segment_shows_short_sha_when_detached() {
+    let tmp = tempfile::tempdir().unwrap();
+    if !init_clean_repo(tmp.path()) {
+        return;
+    }
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(tmp.path())
+        .args(["switch", "--detach", "HEAD"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    if !status.map(|status| status.success()).unwrap_or(false) {
+        return;
+    }
+    let head = git_stdout(tmp.path(), &["rev-parse", "HEAD"]);
+    if head.len() < 7 {
+        return;
+    }
+    let content = vcs_content_in(tmp.path()).unwrap();
+    assert_eq!(content, &head[..7], "detached: short SHA");
+}
+
+#[test]
+fn vcs_colour_follows_the_oh_my_niu_theme_contract() {
+    // [git_clean] cyan / [git_dirty] yellow — the dirty star decides.
+    let (clean_fg, clean_bg) = vcs_colour("main");
+    let (dirty_fg, dirty_bg) = vcs_colour("main*");
+    let (detached_fg, _) = vcs_colour("a1b2c3d");
+    assert_eq!(clean_fg, Some(Color::Cyan));
+    assert_eq!(clean_bg, None);
+    assert_eq!(dirty_fg, Some(Color::Yellow));
+    assert_eq!(dirty_bg, None);
+    assert_eq!(detached_fg, Some(Color::Cyan), "detached renders clean");
+}
+
+#[cfg(windows)]
+#[test]
+fn vcs_segment_paints_cyan_clean_and_yellow_dirty() {
+    let cases: [(bool, Color); 2] = [(false, Color::Cyan), (true, Color::Yellow)];
+    for (dirty, expected) in cases {
+        let tmp = tempfile::tempdir().unwrap();
+        if !init_clean_repo(tmp.path()) {
+            return;
+        }
+        if dirty {
+            std::fs::write(tmp.path().join("tracked.txt"), b"dirty").unwrap();
+        }
+        let cfg = SegmentPromptConfig {
+            left_elements: vec![SegmentId::Vcs],
+            right_elements: vec![],
+            separator: " ".to_string(),
+            prompt_symbol: "\u{276f}".to_string(),
+            preset: Some(SegmentPreset::Lean),
+        };
+        let prompt = SegmentPrompt::new(cfg);
+        let left = {
+            let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let _cwd = CwdGuard::enter(tmp.path());
+            // Warm the #685 segment cache to its settled value
+            // first: render_left reads the cache and never waits,
+            // so a cold render would show no Vcs segment at all.
+            let _ = crate::git_prompt::branch_segment(tmp.path());
+            let _ =
+                crate::git_prompt::wait_for_segment_cache_idle(std::time::Duration::from_secs(30));
+            prompt.render_left()
+        };
+        let ansi = if expected == Color::Cyan {
+            "\u{1b}[36m"
+        } else {
+            "\u{1b}[33m"
+        };
+        assert!(
+            left.contains(ansi),
+            "dirty={dirty} must paint {expected:?}: {left:?}"
+        );
+        assert!(left.contains("main"), "dirty={dirty}: {left:?}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn probe_spawn_baseline() {
+    let tmp = tempfile::tempdir().unwrap();
+    if !init_clean_repo(tmp.path()) {
+        return;
+    }
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _cwd = CwdGuard::enter(tmp.path());
+    let mut samples = Vec::new();
+    for _ in 0..10 {
+        let start = std::time::Instant::now();
+        let _ = std::process::Command::new("git")
+            .arg("-C")
+            .arg(tmp.path())
+            .args([
+                "-c",
+                "core.fsmonitor=false",
+                "--no-optional-locks",
+                "status",
+                "--porcelain=v2",
+                "--branch",
+            ])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output();
+        samples.push(start.elapsed());
+    }
+    samples.sort();
+    eprintln!(
+        "BASELINE direct spawn p50={:?} max={:?}",
+        samples[5], samples[9]
+    );
+}
+
+/// The relative budget: the segment may cost at most this multiple of the
+/// bare `git status` spawn it wraps, both measured in this process. The
+/// segment is the spawn plus a worktree walk and a capped scratch read,
+/// so a healthy ratio sits near 1.0-1.2; 1.5x still catches a second
+/// spawn sneaking in (~2x), a drain thread (a scheduler quantum, ~15 ms —
+/// the reason read_status uses a scratch file), or a hidden-console flag
+/// (measured +28 ms) while leaving the ratio room to breathe on a loaded
+/// runner.
+#[cfg(windows)]
+const VCS_BUDGET_RELATIVE_MULT: f64 = 1.5;
+/// The old flat budget, demoted to a soft warn (#337's spirit): printed
+/// for the forensics, never fatal — on the 2-core shared CI runner it
+/// false-armed twice (#423: runs ce5f225e p50 47.7 ms and 76f148b1
+/// p50 49.4 ms against max 73.2 ms, with the bare spawn alone costing
+/// that much there).
+#[cfg(windows)]
+const VCS_BUDGET_SOFT_WARN_MS: u128 = 45;
+/// The absolute hard cap (#337's hard gate): 3x the old flat budget. A
+/// hang, an unbounded status sweep, or a wedged child must fail even on a
+/// runner slow enough to drag the baseline up with it. The worst sample
+/// ever observed on the shared runner was 73.2 ms — under half of this.
+#[cfg(windows)]
+const VCS_BUDGET_HARD_CAP_MS: u128 = 135;
+
+/// One bare `git status`, shaped exactly like `git_prompt::read_status`'s
+/// spawn (same flags, same cwd, null stdin, scratch-file stdout, discarded
+/// stderr, same env): the in-process baseline the relative budget is keyed
+/// to. Anything the segment does beyond this spawn is what the ratio gate
+/// measures.
+#[cfg(windows)]
+fn bare_status_spawn(worktree: &Path) -> std::time::Duration {
+    let scratch =
+        std::env::temp_dir().join(format!("niu-budget-baseline-{}.out", std::process::id()));
+    let start = std::time::Instant::now();
+    if let Ok(sink) = std::fs::File::create(&scratch) {
+        if let Ok(mut child) = std::process::Command::new("git")
+            .arg("-c")
+            .arg("core.fsmonitor=false")
+            .arg("--no-optional-locks")
+            .args(["status", "--porcelain=v2", "--branch"])
+            .current_dir(worktree)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::from(sink))
+            .stderr(std::process::Stdio::null())
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .spawn()
+        {
+            let _ = child.wait();
+        }
+    }
+    let elapsed = start.elapsed();
+    let _ = std::fs::remove_file(&scratch);
+    elapsed
+}
+
+#[cfg(windows)]
+#[test]
+fn vcs_segment_per_pass_computation_p50_within_the_budget() {
+    // Issue #331 scope 4 originally held p50 <= 10ms around the in-process
+    // git2 read. The segment runs the user's own git by design (see
+    // git_prompt.rs: fidelity is the point): one bounded
+    // `status --porcelain=v2 --branch` per command cycle per
+    // repository, in the background since #685 — the same call as
+    // the bare git baseline, so the refresh adds no overhead of its
+    // own (the earlier CREATE_NO_WINDOW flag alone cost 28 ms by
+    // forcing a fresh hidden console for the child). Git Bash's
+    // `__git_ps1` forks three to five times for the same answer
+    // (100-300 ms).
+    //
+    // The flat 45 ms budget was calibrated on a fast desktop (p50 26 ms)
+    // and false-armed twice on the 2-core shared CI runner (#423): a
+    // unit-level absolute p50 has no verdict on shared hardware. The gate
+    // is therefore a two-door composite:
+    //
+    //   1. Primary, #604's ratio shape: segment p50 <= 1.5x the p50 of the
+    //      bare spawn it wraps (VCS_BUDGET_RELATIVE_MULT), interleaved
+    //      sample-for-sample so runner-wide load lands on both
+    //      distributions alike. A uniform slowdown moves both numbers and
+    //      the ratio holds; a real regression does not — a second spawn
+    //      doubles the ratio, a fixed quantum shows up as ratio on any
+    //      machine.
+    //   2. Backstop: p50 over VCS_BUDGET_HARD_CAP_MS fails regardless of
+    //      the ratio, so a hang or an unbounded sweep cannot hide behind
+    //      an inflated baseline. VCS_BUDGET_SOFT_WARN_MS keeps the old
+    //      budget visible as a warn only.
+    //
+    // niubash#592 (S2) premise change, stated openly: this gate used to
+    // sample `vcs_segment_content()` — the per-RENDER computation, back
+    // when every repaint re-ran it. Under S2 a render no longer
+    // computes at all: `Shell::prompt_for_display` computes the value
+    // once per prompt pass via `git_prompt::branch_segment` and the
+    // pass's repaints re-read the stamp. The gate's subject therefore
+    // moves to that per-pass computation, sampled here by calling
+    // `branch_segment` directly (the same call the stamp performs).
+    // The assertions are unchanged in form and value — segment p50
+    // <= 1.5x the bare-spawn baseline p50 (VCS_BUDGET_RELATIVE_MULT),
+    // the 45 ms soft warn, the 135 ms hard cap, and the
+    // `bare_status_spawn` baseline are all exactly as before; only
+    // the sampled entry point changed, from the render shim to the
+    // per-pass computation. (The gate's previous name,
+    // `vcs_segment_render_p50_within_the_render_budget`, changed with
+    // its subject.)
+    //
+    // niubash#685 premise change, stated as openly: the sampled call
+    // no longer computes on the pass at all — it reads the cross-pass
+    // segment cache, so after warm-up the samples are cache hits and
+    // the timing doors guard the READ (a regression that re-blocks
+    // the pass on git would still trip the hard cap on a loaded
+    // runner, but the sharp door is the new count assertion below:
+    // the 21 sampled reads must add ZERO `read_status` calls for
+    // this worktree).
+    let tmp = tempfile::tempdir().unwrap();
+    if !init_clean_repo(tmp.path()) {
+        return;
+    }
+
+    let _guard = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _cwd = CwdGuard::enter(tmp.path());
+    for _ in 0..3 {
+        let _ = crate::git_prompt::branch_segment(tmp.path()); // warm-up
+    }
+    // Settle the warm-up's background refresh so the samples below
+    // are pure cache reads (#685), then snapshot the spawn count.
+    assert!(crate::git_prompt::wait_for_segment_cache_idle(
+        std::time::Duration::from_secs(30)
+    ));
+    let key = crate::git_prompt::worktree_key_for(tmp.path()).unwrap();
+    let spawns_before = crate::git_prompt::read_status_call_count(&key);
+    const SAMPLES: usize = 21;
+    let mut baseline: Vec<std::time::Duration> = Vec::with_capacity(SAMPLES);
+    let mut samples: Vec<std::time::Duration> = Vec::with_capacity(SAMPLES);
+    for _ in 0..SAMPLES {
+        baseline.push(bare_status_spawn(tmp.path()));
+        let start = std::time::Instant::now();
+        let _ = crate::git_prompt::branch_segment(tmp.path());
+        samples.push(start.elapsed());
+    }
+    assert_eq!(
+        crate::git_prompt::read_status_call_count(&key),
+        spawns_before,
+        "sampled segment reads must be cache hits — a pass never spawns"
+    );
+    baseline.sort();
+    samples.sort();
+    let baseline_p50 = baseline[SAMPLES / 2];
+    let p50 = samples[SAMPLES / 2];
+    // Floor guards the degenerate baseline (a spawn rounding to 0 ms)
+    // so the ratio can never collapse the budget to nothing.
+    let relative_budget = baseline_p50
+        .mul_f64(VCS_BUDGET_RELATIVE_MULT)
+        .max(std::time::Duration::from_millis(20));
+    eprintln!(
+        "VCS budget: baseline p50={baseline_p50:?} segment p50={p50:?} \
+         ratio budget={relative_budget:?} ({VCS_BUDGET_RELATIVE_MULT}x) \
+         max={max:?}",
+        max = samples[SAMPLES - 1],
+    );
+    if p50.as_millis() > VCS_BUDGET_SOFT_WARN_MS {
+        eprintln!(
+            "WARN: Vcs segment p50 {p50:?} is over the \
+             {VCS_BUDGET_SOFT_WARN_MS}ms soft budget (baseline \
+             {baseline_p50:?}) — slow runner, reported, not gated"
+        );
+    }
+    assert!(
+        p50 <= relative_budget,
+        "Vcs segment p50 {p50:?} exceeds {VCS_BUDGET_RELATIVE_MULT}x the \
+         in-process bare-spawn baseline {baseline_p50:?} (budget \
+         {relative_budget:?}) — the segment is adding cost of its own"
+    );
+    assert!(
+        p50.as_millis() <= VCS_BUDGET_HARD_CAP_MS,
+        "Vcs segment p50 {p50:?} exceeds the {VCS_BUDGET_HARD_CAP_MS}ms \
+         hard cap (baseline {baseline_p50:?}, max {max:?}) — hang or \
+         unbounded sweep",
+        max = samples[SAMPLES - 1],
+    );
+}
+
+/// Verbatim mirror of oh-my-niu `prompts/segments.toml` (bundle clone,
+/// unixwin/oh-my-niu). Pinned here so contract drift fails this test on
+/// either side: a renamed id or a preset referencing an unknown segment
+/// breaks resolution the day the bundle ships.
+const OH_MY_NIU_SEGMENTS_TOML: &str = r#"
+[segments.cwd]
+id = "dir"
+description = "Current working directory, shortened for prompt display."
+
+[segments.git]
+id = "vcs"
+description = "Git branch and compact repository status."
+
+[segments.status]
+id = "status"
+description = "Last command exit status when non-zero."
+
+[segments.time]
+id = "time"
+description = "Current local time."
+
+[segments.user_host]
+id = "context"
+description = "User and host context."
+
+[segments.prompt_char]
+id = "prompt_char"
+description = "Mode-neutral prompt symbol."
+
+[segments.newline]
+id = "newline"
+description = "Prompt line break."
+
+[segments.command_execution_time]
+id = "command_execution_time"
+description = "Previous command duration."
+
+[presets.lean]
+left = ["cwd", "git", "newline", "prompt_char"]
+right = []
+separator = " "
+
+[presets.classic]
+left = ["cwd", "git", "newline"]
+right = ["status", "time"]
+separator = "\uE0B0"
+git_prompt_format = "git:({git_branch})"
+
+[presets.rainbow]
+left = ["cwd", "git", "newline"]
+right = ["status", "time"]
+separator = "\uE0B0"
+git_prompt_format = "git:({git_branch})"
+
+[presets.pure]
+left = ["user_host", "cwd", "git", "command_execution_time", "newline", "prompt_char"]
+right = []
+separator = " "
+
+[presets.robbyrussell]
+left = ["user_host", "cwd", "git", "newline", "prompt_char"]
+right = []
+separator = " "
+"#;
+
+#[test]
+fn oh_my_niu_segments_toml_ids_resolve() {
+    let value: toml::Value = toml::from_str(OH_MY_NIU_SEGMENTS_TOML).unwrap();
+    let segments = value["segments"].as_table().unwrap();
+    let mut name_to_id = std::collections::BTreeMap::new();
+    for (name, spec) in segments {
+        let id = spec["id"].as_str().unwrap();
+        let resolved = SegmentId::from_name(id);
+        assert!(
+            resolved.is_some(),
+            "bundle id {id:?} (segment {name:?}) has no native SegmentId"
+        );
+        name_to_id.insert(name.as_str(), id);
+    }
+    // Every shipped preset element must resolve — directly by native
+    // name, or through the bundle's name -> id mapping.
+    for (preset, spec) in value["presets"].as_table().unwrap() {
+        for side in ["left", "right"] {
+            let Some(list) = spec.get(side).and_then(|l| l.as_array()) else {
+                continue;
+            };
+            for element in list {
+                let name = element.as_str().unwrap();
+                let resolves = SegmentId::from_name(name).is_some()
+                    || name_to_id
+                        .get(name)
+                        .is_some_and(|id| SegmentId::from_name(id).is_some());
+                assert!(
+                    resolves,
+                    "preset {preset:?} references unresolvable segment {name:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn oh_my_niu_git_segment_resolves_under_name_and_id() {
+    // The issue's headline socket: `[segments.git] id = "vcs"`. Both the
+    // bundle name ("git") and the native id ("vcs") land on SegmentId::Vcs.
+    assert_eq!(SegmentId::from_name("git"), Some(SegmentId::Vcs));
+    assert_eq!(SegmentId::from_name("vcs"), Some(SegmentId::Vcs));
+    // Preset integration: the shipped `lean` preset lists `git`; through
+    // the bundle mapping it must resolve to the native Vcs segment.
+    let value: toml::Value = toml::from_str(OH_MY_NIU_SEGMENTS_TOML).unwrap();
+    let lean_left: Vec<String> = value["presets"]["lean"]["left"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap().to_string())
+        .collect();
+    let git_name = "git";
+    assert!(lean_left.contains(&git_name.to_string()));
+    let bundle_id = value["segments"][git_name]["id"].as_str().unwrap();
+    assert_eq!(SegmentId::from_name(bundle_id), Some(SegmentId::Vcs));
+}
+
+#[test]
+fn short_dir_does_not_abbreviate_sibling_sharing_home_prefix() {
+    let _process_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let base = std::env::temp_dir().join(format!(
+        "niubash-short-dir-sibling-{}-{nanos}",
+        std::process::id()
+    ));
+    let home = base.join("me");
+    let sibling = base.join("melon").join("repo");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&sibling).unwrap();
+
+    let prev_home = std::env::var_os("HOME");
+    let prev_profile = std::env::var_os("USERPROFILE");
+    std::env::set_var("HOME", &home);
+    std::env::set_var("USERPROFILE", &home);
+
+    let resolved_home = shell_home_dir().unwrap();
+    let resolved_sibling = resolved_home.parent().unwrap().join("melon").join("repo");
+    let resolved_child = resolved_home.join("work");
+    let sibling_short = short_dir(&resolved_sibling);
+    let child_short = short_dir(&resolved_child);
+
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    match prev_profile {
+        Some(v) => std::env::set_var("USERPROFILE", v),
+        None => std::env::remove_var("USERPROFILE"),
+    }
+    let _ = std::fs::remove_dir_all(&base);
+
+    assert_eq!(sibling_short, resolved_sibling.to_string_lossy());
+    assert_eq!(child_short, format!("~{}work", std::path::MAIN_SEPARATOR));
+}
