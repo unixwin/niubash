@@ -100,6 +100,36 @@ mod skill;
 // FUNCNEST=0 recursion to f=201 with headroom — mirrors rubash's main.rs.
 const NIU_MAIN_STACK_SIZE: usize = 512 * 1024 * 1024;
 
+// Rubash moves long-lived internal files (including the cwd anchor) to
+// high descriptors, normally 255 downwards (fd/unix.rs, rubash#3640).
+// Linux fs/file.c:expand_fdtable can wait for a full RCU grace period
+// when the first expansion comes AFTER the worker shares the table.
+// Grow it once while it is private. No descriptor survives this call.
+#[cfg(target_os = "linux")]
+fn prepare_worker_fd_table() {
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+
+    // SAFETY: sysconf takes a constant and no pointers. Leave small limits
+    // and failed queries alone. Capacity is only a hint, never a requirement.
+    let limit = unsafe { libc::sysconf(libc::_SC_OPEN_MAX) };
+    if limit <= 64 {
+        return;
+    }
+    let slot = limit.min(256) as libc::c_int - 1;
+    // Use a private pipe. Closing a duplicate of an inherited file could
+    // release the process's record locks on that file.
+    let Ok((reader, _writer)) = std::io::pipe() else {
+        return;
+    };
+    // SAFETY: reader is live. F_DUPFD_CLOEXEC only allocates a vacant
+    // descriptor, even if the caller has already supplied fd 255.
+    let fd = unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_DUPFD_CLOEXEC, slot) };
+    if fd >= 0 {
+        // SAFETY: a successful fcntl above returned a new owned descriptor.
+        drop(unsafe { OwnedFd::from_raw_fd(fd) });
+    }
+}
+
 fn main() -> ExitCode {
     // niubash#352: start the NIU_TRACE_STARTUP clock here, not at
     // `Shell::new`, so the trace attributes the whole wrapper prologue
@@ -126,6 +156,8 @@ fn main() -> ExitCode {
     // plugin binding apart from a host default (niubash#775).
     niubash_runtime::readline_live::capture_baseline();
     niubash_runtime::startup_trace::tick("main: readline ABI ready");
+    #[cfg(target_os = "linux")]
+    prepare_worker_fd_table();
     let code = std::thread::Builder::new()
         .name("niu-main".to_string())
         .stack_size(NIU_MAIN_STACK_SIZE)
@@ -233,12 +265,10 @@ fn run_main() -> ExitCode {
         niubash_runtime::console_guard::release_orphan_console();
     }
 
-    // niubash#755: an interactive launch seeds the completion state
-    // during Shell construction and would pay the one-time
-    // embedded-definition parse inline; start that parse now so it
-    // overlaps the remaining startup work instead of serializing
-    // into it.
-    if interactive_launch_wanted(&args) {
+    // niubash#755: keep the early overlap for the bare terminal REPL.
+    // For option-bearing invocations, wait for ShellInvocation to distinguish
+    // an editor from commands and scripts with interactive startup files.
+    if args.len() < 2 && niubash_runtime::terminal::stdio_is_interactive() {
         niubash_runtime::completion::external::warm_embedded_definitions();
     }
 
@@ -469,7 +499,7 @@ fn run(args: &[String]) -> anyhow::Result<()> {
     }
     // Treat as a script file to execute
     {
-        let mut shell = niubash_runtime::Shell::new()?;
+        let mut shell = niubash_runtime::Shell::new_for_command()?;
         let content = read_script_operand(&shell, first)?;
         shell.set_script_name(first);
         shell.session_mut().inherit_process_stdin();
@@ -929,8 +959,8 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
     // Single-command non-interactive invocation (unless -i forces the
     // interactive startup files): skip REPL-only initialization — the prompt
     // backend, the completion directory scan, and the completion snapshot.
-    // Script files keep the full constructor: their rc semantics are the
-    // plain ones and their startup is amortized. Piped stdin takes the fast
+    // Scripts and interactive commands keep regular startup and hooks but
+    // never open an editor. Piped stdin takes the fast
     // constructor only when the invocation is provably non-interactive
     // (niubash#562): no -i and a non-terminal stdio set are exactly the
     // complement of the interactive routes below (the engine's interactive
@@ -942,11 +972,16 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
         if !invocation.interactive && !niubash_runtime::terminal::stdio_is_interactive() {
             niubash_runtime::Shell::new_for_stdin_script_fast()?
         } else {
+            niubash_runtime::completion::external::warm_embedded_definitions();
             niubash_runtime::Shell::new_for_stdin_script()?
         }
     } else if invocation.command.is_some() && !invocation.interactive {
         niubash_runtime::Shell::new_one_shot()?
+    } else if invocation.command.is_some() || invocation.script.is_some() {
+        niubash_runtime::Shell::new_for_command()?
     } else {
+        // Options alone can still lead to a real REPL.
+        niubash_runtime::completion::external::warm_embedded_definitions();
         niubash_runtime::Shell::new()?
     };
     niubash_runtime::startup_trace::tick("invocation: Shell::new");
@@ -1389,7 +1424,7 @@ fn run_repl_command(flag: &str, leading_options: &[String], rest: &[String]) -> 
             std::process::exit(handoff.exit_code);
         }
     }
-    let mut shell = niubash_runtime::Shell::new()?;
+    let mut shell = niubash_runtime::Shell::new_for_command()?;
     niubash_runtime::startup_trace::tick("-C: Shell::new");
     if !leading_options.is_empty() {
         // Same option words, same GNU error surface as the engine route
