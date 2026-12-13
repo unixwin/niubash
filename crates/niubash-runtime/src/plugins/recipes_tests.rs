@@ -282,7 +282,7 @@ mod tests {
     /// journey's `distro apply full` performs for real against GitHub.
     #[test]
     fn curated_entries_pass_the_loader_dry_run_on_a_skeleton() {
-        use super::super::super::super::sources;
+        use super::super::super::sources;
         let _guard = crate::test_support::PROCESS_STATE_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
