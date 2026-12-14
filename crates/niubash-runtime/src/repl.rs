@@ -330,6 +330,13 @@ pub fn self_update_command_args(line: &str) -> Option<Vec<String>> {
 /// exit when it actually launched an installer (niubash#1013).
 pub const SELF_UPDATE_HANDOFF_ENV: &str = "NIU_SELF_UPDATE_HANDOFF";
 
+/// Environment variable carrying the parent session's process id on
+/// `--self-update` hand-off children. The child's busy-install pre-flight
+/// exempts this session: it exits the moment the hand-off exit code lands,
+/// before the installer touches any file, so its niu.exe image lock is not
+/// a blocker the way an unrelated session's is.
+pub const SELF_UPDATE_PARENT_PID_ENV: &str = "NIU_SELF_UPDATE_PARENT_PID";
+
 /// Exit code returned by a `--self-update` child under
 /// [`SELF_UPDATE_HANDOFF_ENV`] when it actually launched the installer and
 /// the parent REPL must exit so `niu.exe` can be replaced. Any other exit
@@ -359,7 +366,8 @@ pub fn spawn_self_update(args: &[String]) -> Option<SelfUpdateHandoff> {
     command
         .arg("--self-update")
         .args(args)
-        .env(SELF_UPDATE_HANDOFF_ENV, "1");
+        .env(SELF_UPDATE_HANDOFF_ENV, "1")
+        .env(SELF_UPDATE_PARENT_PID_ENV, std::process::id().to_string());
     let mut child = command.spawn().ok()?;
     crate::console_guard::adopt_orphan_console(child.id());
     let status = child.wait().ok()?;
