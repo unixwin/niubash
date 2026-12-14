@@ -506,3 +506,36 @@ fn issue1109_host_gcm_candidates_include_ucrt64_locations() {
         r"C:\Program Files\Git\ucrt64\bin\git-credential-manager-core.exe"
     )));
 }
+
+/// led by the *user* layer's block, so a git living in the user
+/// layer is the session's first git even though it is not the
+/// bundled (machine) git. The gate must judge the session blocks
+/// against the machine bundled set: the user-layer git vetoes the
+/// seed; with no user-layer git, the bundled git leads and the
+/// seed is allowed.
+#[test]
+fn issue1144_seed_gate_judges_the_dual_layer_session_path() {
+    use crate::dual_layer::{session_path_blocks, ScopePriority};
+    let stage = promotion_stage("winuxcmd-1144-seed-gate");
+    let bundled = injected_dirs(&stage);
+    // A user layer whose usr/local/bin holds the user's own git.
+    let user_root = unique_temp_dir("winuxcmd-1144-user-layer");
+    let user_bin = user_root.join("usr").join("local").join("bin");
+    std::fs::create_dir_all(&user_bin).unwrap();
+    std::fs::write(user_bin.join(git_file_name()), b"user").unwrap();
+    let app_root = stage.root.parent().unwrap().to_path_buf();
+    let session_dirs = session_path_blocks(&user_root, &stage.root, &app_root, ScopePriority::User);
+    let inherited = stage.other_dir.display().to_string();
+    assert!(
+        !credential_seed_allowed_on_session_path(&inherited, &session_dirs, &bundled, false),
+        "the user-layer git leads the dual-layer session PATH and must veto the seed"
+    );
+    // Control: no git in the user layer — the bundled git is the
+    // session's first git and the seed is allowed.
+    std::fs::remove_file(user_bin.join(git_file_name())).unwrap();
+    assert!(
+        credential_seed_allowed_on_session_path(&inherited, &session_dirs, &bundled, false),
+        "with no user-layer git, the bundled git leads the session and allows the seed"
+    );
+    let _ = std::fs::remove_dir_all(&user_root);
+}

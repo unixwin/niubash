@@ -294,6 +294,12 @@ fn finish_repl_session(shell: &mut Shell, status: i32) -> i32 {
     // the write itself (bashhist.c maybe_save_shell_history).
     shell.refresh_history_settings();
     shell.flush_session_history();
+    // niubash#1214, exit face: replay the console baseline one last
+    // time so a console a foreground child left dirty (a killed TUI,
+    // a final `stty raw`) does not outlive niu — after the exit no
+    // further prompt would repair the face (GNU exit_shell's tty
+    // restore). No-op when the session never captured a baseline.
+    crate::console_guard::restore_at_exit();
     code
 }
 
@@ -330,6 +336,13 @@ pub fn self_update_command_args(line: &str) -> Option<Vec<String>> {
 /// exit when it actually launched an installer (niubash#1013).
 pub const SELF_UPDATE_HANDOFF_ENV: &str = "NIU_SELF_UPDATE_HANDOFF";
 
+/// Environment variable carrying the parent session's process id on
+/// `--self-update` hand-off children. The child's busy-install pre-flight
+/// exempts this session: it exits the moment the hand-off exit code lands,
+/// before the installer touches any file, so its niu.exe image lock is not
+/// a blocker the way an unrelated session's is.
+pub const SELF_UPDATE_PARENT_PID_ENV: &str = "NIU_SELF_UPDATE_PARENT_PID";
+
 /// Exit code returned by a `--self-update` child under
 /// [`SELF_UPDATE_HANDOFF_ENV`] when it actually launched the installer and
 /// the parent REPL must exit so `niu.exe` can be replaced. Any other exit
@@ -359,7 +372,8 @@ pub fn spawn_self_update(args: &[String]) -> Option<SelfUpdateHandoff> {
     command
         .arg("--self-update")
         .args(args)
-        .env(SELF_UPDATE_HANDOFF_ENV, "1");
+        .env(SELF_UPDATE_HANDOFF_ENV, "1")
+        .env(SELF_UPDATE_PARENT_PID_ENV, std::process::id().to_string());
     let mut child = command.spawn().ok()?;
     crate::console_guard::adopt_orphan_console(child.id());
     let status = child.wait().ok()?;
@@ -404,6 +418,9 @@ fn end_repl_session_on_hangup(shell: &mut Shell, status: i32) -> ! {
     shell.refresh_history_settings();
     shell.flush_session_history();
     let code = shell.finish_session_on_hangup(status);
+    // niubash#1214: same exit-face console replay as the plain finish
+    // (a no-op on Unix, kept for funnel parity).
+    crate::console_guard::restore_at_exit();
     flush_repl_output();
     if die_by_hup {
         // rubash#4211 leaves process-level signal death to the host when
@@ -7717,6 +7734,9 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
     println!("{}", welcome);
     if first_run && crate::terminal::stdio_is_interactive() {
         print_first_run_hint();
+        // niubash#1144 §8.5: defensive first-run association offer
+        // (per-machine installs with no association in either scope).
+        crate::dual_layer::maybe_offer_user_association();
     }
 
     // Typeahead guard (niubash#167): from here until the first (and every)

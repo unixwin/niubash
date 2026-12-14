@@ -4,6 +4,11 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`niu --self-update` now waits for the installer and reports its verdict honestly**: the silent Inno Setup installer actually fails and rolls back (installer exit code 5, `DeleteFile` against a `niu.exe` image a running session still maps) while niu printed "Niubash will finish updating after open Niubash sessions close" and exited 0 without ever seeing the rollback. The update now parks its own image and the hardlinked bash/sh faces aside as `.old-<pid>` names (which the installer's sweeps already clean), runs the installer as a real child, and waits: exit 0 reports "Update finished: Niubash <tag> is installed", a non-zero exit reports the code with the advice to close other Niubash sessions and re-run, and the run exits with a distinct status 7 (a REPL session that handed off stays open, since nothing was replaced). An unelevated all-users install — which can neither park its image inside the administrator-owned tree nor wait — now refuses the launch up front when other sessions hold the installation, instead of prompting for an update doomed to roll back.
+- **The console discipline niu leaves behind is the one it captured (#1214)**: interactive exit now replays the startup console baseline one last time (GNU `exit_shell`'s tty restore), closing the last boundary in the canonical-mode restore chain — a foreground child that flipped the console raw (a killed TUI, an aborted agent CLI, a final `stty raw` line) no longer leaves the terminal in that face after niu quits. A ConPTY regression suite pins the face every foreground command and child process sees: canonical (`ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT`, no VT input), including after a script sets `stty raw` at an earlier prompt. The `stty -a` dump's `isig`/`icanon` tokens and trailing `sane -icanon` summary are the engine builtin's hardcoded applet-shape rendering and remain upstream in rubash (`src/builtins/stty.rs`).
+
 ## [1.5.7] - 2026-12-12
 
 ### Performance

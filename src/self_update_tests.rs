@@ -545,6 +545,16 @@ fn handoff_exit_status_only_signals_when_installer_launched_under_handoff() {
         handoff_exit_status(SelfUpdateOutcome::NoInstall, false),
         None
     );
+    // A failed installer leaves the handing-off session alive on purpose:
+    // nothing was replaced, so there is nothing to hand off.
+    assert_eq!(
+        handoff_exit_status(SelfUpdateOutcome::InstallerFailed, true),
+        None
+    );
+    assert_eq!(
+        handoff_exit_status(SelfUpdateOutcome::InstallerFailed, false),
+        None
+    );
 }
 
 #[test]
@@ -574,6 +584,7 @@ fn already_current_newer_local_and_check_return_no_install() {
         check: false,
         dry_run: false,
         force: false,
+        no_elevate: false,
     };
     let current = GitHubRelease {
         tag_name: format!("v{}", env!("CARGO_PKG_VERSION")),
@@ -660,4 +671,270 @@ fn temp_installer_path(name: &str) -> PathBuf {
         "niubash-{name}-installer-{}-{nanos}.exe",
         std::process::id()
     ))
+}
+
+/// The verdict lines are the whole honesty contract of the fix: a waited
+/// failure names the installer's exit code, says the installation is
+/// unchanged, and gives the exact recovery — never the old promise that
+/// the update "will finish after open Niubash sessions close".
+#[test]
+fn installer_failed_message_names_the_code_the_state_and_the_recovery() {
+    let message = installer_failed_message(5);
+    assert!(message.contains("exited with code 5"), "{message}");
+    assert!(message.contains("unchanged"), "{message}");
+    assert!(
+        message.contains("Close other Niubash sessions"),
+        "{message}"
+    );
+    assert!(message.contains("niu --self-update"), "{message}");
+    assert!(!message.contains("will finish updating"), "{message}");
+}
+
+/// A waited exit of 0 means the install has already landed, so the success
+/// line reports completion and what open sessions will see — the old line
+/// would promise a future event that never happens.
+#[test]
+fn update_finished_message_reports_completion_and_session_behavior() {
+    let message = update_finished_message("v9.9.9");
+    assert!(message.contains("v9.9.9"), "{message}");
+    assert!(message.contains("installed"), "{message}");
+    assert!(message.contains("previous version"), "{message}");
+    assert!(!message.contains("will finish updating"), "{message}");
+}
+
+/// The busy refusal is printed before any installer runs, so it must not
+/// claim an installer exit code — only the unchanged tree and the way out.
+#[test]
+fn busy_sessions_message_names_the_tree_without_installer_blame() {
+    let message = busy_sessions_message(2, Path::new(r"C:\Program Files\Niubash"));
+    assert!(message.contains("2 other Niubash session(s)"), "{message}");
+    assert!(message.contains(r"C:\Program Files\Niubash"), "{message}");
+    assert!(message.contains("unchanged"), "{message}");
+    assert!(message.contains("niu --self-update"), "{message}");
+    assert!(!message.contains("installer exited"), "{message}");
+}
+
+/// Process ids out of the hand-off parent-pid environment variable: plain
+/// decimals only.
+#[test]
+fn parse_pid_accepts_decimal_ids_only() {
+    assert_eq!(parse_pid(Some("4242")), Some(4242));
+    assert_eq!(parse_pid(Some(" 4242 ")), Some(4242));
+    assert_eq!(parse_pid(Some("")), None);
+    assert_eq!(parse_pid(Some("   ")), None);
+    assert_eq!(parse_pid(Some("not-a-pid")), None);
+    assert_eq!(parse_pid(Some("-1")), None);
+    assert_eq!(parse_pid(Some("4294967296")), None);
+    assert_eq!(parse_pid(None), None);
+}
+
+/// The park set is exactly the payload-replaced executable names: the shell
+/// plus the four staged face names, with the running face deduped in.
+#[test]
+#[cfg(windows)]
+fn park_targets_cover_the_payload_names_and_dedupe() {
+    let root = Path::new(r"C:\Program Files\Niubash");
+    let from_shell = park_targets(root, &root.join("niu.exe"));
+    assert_eq!(from_shell.len(), 5, "{from_shell:?}");
+    assert!(from_shell.contains(&root.join("niu.exe")));
+    assert!(from_shell.contains(&root.join(r"winuxcmd\bin\bash.exe")));
+    assert!(from_shell.contains(&root.join(r"winuxcmd\bin\sh.exe")));
+    assert!(from_shell.contains(&root.join(r"winuxcmd\usr\bin\bash.exe")));
+    assert!(from_shell.contains(&root.join(r"winuxcmd\usr\bin\sh.exe")));
+
+    // Running under a face resolves to the same set: the face is already
+    // one of the payload names, so the running name dedupes away.
+    let from_face = park_targets(root, &root.join(r"winuxcmd\bin\bash.exe"));
+    assert_eq!(from_face, from_shell);
+
+    // A face outside the payload layout still joins the set: its name must
+    // be freed just as much.
+    let from_unstaged_face = park_targets(root, &root.join(r"bin\bash.exe"));
+    assert_eq!(from_unstaged_face.len(), 6, "{from_unstaged_face:?}");
+}
+
+/// Parking frees every original name (as fresh copies the installer can
+/// replace) while keeping the previous image alive under the `.old-<pid>`
+/// names the installer's sweeps already clean. Names that do not exist are
+/// skipped, and a failure restores the tree exactly.
+#[test]
+#[cfg(windows)]
+fn park_install_executables_round_trips_the_tree() {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let root = std::env::temp_dir().join(format!(
+        "niubash-self-update-park-{}-{nanos}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    for directory in ["winuxcmd\\bin", "winuxcmd\\usr\\bin"] {
+        std::fs::create_dir_all(root.join(directory)).unwrap();
+    }
+    let payloads: [(&str, &[u8]); 4] = [
+        ("niu.exe", b"MZ-niu-image"),
+        (r"winuxcmd\bin\bash.exe", b"MZ-bash-bin"),
+        (r"winuxcmd\bin\sh.exe", b"MZ-sh-bin"),
+        (r"winuxcmd\usr\bin\bash.exe", b"MZ-bash-usr"),
+    ];
+    for (name, bytes) in payloads {
+        std::fs::write(root.join(name), bytes).unwrap();
+    }
+    // A name outside the park set must not be touched at all.
+    std::fs::write(root.join(r"winuxcmd\usr\bin\winuxcmd.exe"), b"MZ-winuxcmd").unwrap();
+
+    park_install_executables(&root, &root.join("niu.exe")).unwrap();
+
+    let parked_suffix = format!(".old-{}", std::process::id());
+    for (name, bytes) in payloads {
+        let original = root.join(name);
+        // The name is back with the exact previous bytes.
+        assert_eq!(std::fs::read(&original).unwrap(), bytes, "{name}");
+        // And the previous image lives on under the parked name.
+        let parked = original.with_file_name(format!(
+            "{}{parked_suffix}",
+            original.file_name().unwrap().to_string_lossy()
+        ));
+        assert_eq!(
+            std::fs::read(&parked).unwrap(),
+            bytes,
+            "{}",
+            parked.display()
+        );
+    }
+    // The absent name was never created, parked or copied.
+    assert!(!root.join(r"winuxcmd\usr\bin\sh.exe").exists());
+    // The bystander kept its exact bytes and grew no parked twin.
+    assert_eq!(
+        std::fs::read(root.join(r"winuxcmd\usr\bin\winuxcmd.exe")).unwrap(),
+        b"MZ-winuxcmd"
+    );
+    assert!(!root
+        .join(format!(
+            r"winuxcmd\usr\bin\winuxcmd.exe.old-{}",
+            std::process::id()
+        ))
+        .exists());
+
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// A fresh installation tree that no process runs from reports zero
+/// holders — the pre-flight is a plain count, not a vibe.
+#[test]
+#[cfg(windows)]
+fn sessions_holding_install_images_counts_zero_on_an_unused_tree() {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let root = std::env::temp_dir().join(format!(
+        "niubash-self-update-holders-{}-{nanos}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join(r"winuxcmd\bin")).unwrap();
+    std::fs::write(root.join("niu.exe"), b"MZ").unwrap();
+
+    assert_eq!(
+        sessions_holding_install_images(&root, &[std::process::id()]),
+        Some(0)
+    );
+
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// The wait path is the exit-code contract under test: spawn a real
+/// process, block on it, and get its exact exit code back — including the
+/// non-zero verdicts that used to vanish behind fire-and-forget.
+#[test]
+#[cfg(windows)]
+fn run_installer_and_wait_captures_exit_codes() {
+    let cmd =
+        std::env::var("COMSPEC").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".to_string());
+    assert!(Path::new(&cmd).is_file(), "{cmd} should exist for the test");
+
+    assert_eq!(
+        run_installer_and_wait(Path::new(&cmd), "/c exit 0").unwrap(),
+        0
+    );
+    assert_eq!(
+        run_installer_and_wait(Path::new(&cmd), "/c exit 5").unwrap(),
+        5
+    );
+    assert_eq!(
+        run_installer_and_wait(Path::new(&cmd), "/c exit 200").unwrap(),
+        200
+    );
+
+    let missing = temp_installer_path("wait-missing");
+    let _ = std::fs::remove_file(&missing);
+    let error = run_installer_and_wait(&missing, "/x")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("start installer"), "{error}");
+}
+
+/// non-elevated all-users update; an interactive desktop session,
+/// an already-elevated shell, and non-machine scopes never block.
+#[test]
+fn elevation_blocked_matches_the_no_prompt_matrix() {
+    let machine = InstallScope::AllUsers;
+    // Interactive desktop baseline: UAC path stays available.
+    assert!(!elevation_blocked(machine, false, false, None, false, true));
+    // Each condition alone blocks (acceptance A3's four rows).
+    assert!(elevation_blocked(machine, false, true, None, false, true));
+    assert!(elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("true"),
+        false,
+        true
+    ));
+    assert!(elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("YES"),
+        false,
+        true
+    ));
+    assert!(elevation_blocked(machine, false, false, None, true, true));
+    assert!(elevation_blocked(machine, false, false, None, false, false));
+    // CI=0 / false is not truthy.
+    assert!(!elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("0"),
+        false,
+        true
+    ));
+    assert!(!elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("false"),
+        false,
+        true
+    ));
+    // Elevated shells and other scopes are never blocked.
+    assert!(!elevation_blocked(
+        machine,
+        true,
+        true,
+        Some("1"),
+        true,
+        false
+    ));
+    assert!(!elevation_blocked(
+        InstallScope::CurrentUser,
+        false,
+        true,
+        Some("1"),
+        true,
+        false
+    ));
 }
