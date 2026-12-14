@@ -226,4 +226,92 @@ mod tests {
         assert!(register_in_store(&mut store, exe, true).is_err());
         assert_eq!(store.read_default(".sh"), None);
     }
+
+    #[test]
+    fn remove_recovers_an_orphaned_applications_entry() {
+        // State left by a removal that deleted the ProgID tree and then
+        // failed deleting the Applications entry: only the entry
+        // remains. A retry must finish the removal instead of reporting
+        // NotRegistered and orphaning the entry forever.
+        // (Forward-slash exe paths: `Path::parent`/`file_name` must
+        // decompose the path on any host running this test, not only on
+        // Windows.)
+        let mut store = InMemoryAssociationStore::new();
+        let exe = Path::new("C:/Users/alice/AppData/Local/Programs/Niubash/niu.exe");
+        store
+            .write_default(
+                r"Applications\niu.exe\shell\open\command",
+                r#""C:/Users/alice/AppData/Local/Programs/Niubash/niu.exe" "%1""#,
+            )
+            .unwrap();
+        let outcome = remove_in_store(&mut store, exe).unwrap();
+        assert_eq!(
+            outcome,
+            AssociationRemoveOutcome::Removed {
+                install_root: "C:/Users/alice/AppData/Local/Programs/Niubash".to_string()
+            }
+        );
+        assert_eq!(
+            store.read_default(r"Applications\niu.exe\shell\open\command"),
+            None
+        );
+
+        // An Applications entry pointing at a DIFFERENT exe is not this
+        // install's leftover: it stays untouched and unregistered.
+        let mut store2 = InMemoryAssociationStore::new();
+        store2
+            .write_default(
+                r"Applications\niu.exe\shell\open\command",
+                r#""C:/Tools/Other/niu.exe" "%1""#,
+            )
+            .unwrap();
+        let outcome2 = remove_in_store(&mut store2, exe).unwrap();
+        assert_eq!(outcome2, AssociationRemoveOutcome::NotRegistered);
+        assert!(store2
+            .read_default(r"Applications\niu.exe\shell\open\command")
+            .is_some());
+    }
+
+    /// messages; user scope is never guarded.
+    #[test]
+    fn machine_scope_guards_match_the_contract() {
+        use crate::install_scope::InstallScope;
+        let err = validate_scope_use(AssociationScope::Machine, InstallScope::CurrentUser, true)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "associate --scope machine requires a per-machine installation"
+        );
+        let err = validate_scope_use(AssociationScope::Machine, InstallScope::Unregistered, true)
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "associate --scope machine requires a per-machine installation"
+        );
+        let err = validate_scope_use(AssociationScope::Machine, InstallScope::AllUsers, false)
+            .unwrap_err();
+        assert_eq!(err.to_string(), "this scope requires an elevated shell");
+        assert!(
+            validate_scope_use(AssociationScope::Machine, InstallScope::AllUsers, true).is_ok()
+        );
+        assert!(
+            validate_scope_use(AssociationScope::User, InstallScope::Unregistered, false).is_ok()
+        );
+    }
+
+    /// The two scopes are independent stores: a machine registration does
+    /// not make the user scope "registered", and removing one scope
+    /// leaves the other intact (§8.3 per-scope ownership).
+    #[test]
+    fn scopes_register_and_remove_independently() {
+        let exe = Path::new("C:/Program Files/Niubash/niu.exe");
+        let user_store = InMemoryAssociationStore::new();
+        let mut machine_store = InMemoryAssociationStore::new();
+        register_in_store(&mut machine_store, exe, false).unwrap();
+        assert!(status_in_store(&machine_store, exe).this_install_registered);
+        assert!(!status_in_store(&user_store, exe).this_install_registered);
+        let outcome = remove_in_store(&mut machine_store, exe).unwrap();
+        assert!(matches!(outcome, AssociationRemoveOutcome::Removed { .. }));
+        assert!(!status_in_store(&machine_store, exe).this_install_registered);
+    }
 }

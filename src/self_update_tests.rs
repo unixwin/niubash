@@ -584,6 +584,7 @@ fn already_current_newer_local_and_check_return_no_install() {
         check: false,
         dry_run: false,
         force: false,
+        no_elevate: false,
     };
     let current = GitHubRelease {
         tag_name: format!("v{}", env!("CARGO_PKG_VERSION")),
@@ -873,4 +874,67 @@ fn run_installer_and_wait_captures_exit_codes() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("start installer"), "{error}");
+}
+
+/// non-elevated all-users update; an interactive desktop session,
+/// an already-elevated shell, and non-machine scopes never block.
+#[test]
+fn elevation_blocked_matches_the_no_prompt_matrix() {
+    let machine = InstallScope::AllUsers;
+    // Interactive desktop baseline: UAC path stays available.
+    assert!(!elevation_blocked(machine, false, false, None, false, true));
+    // Each condition alone blocks (acceptance A3's four rows).
+    assert!(elevation_blocked(machine, false, true, None, false, true));
+    assert!(elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("true"),
+        false,
+        true
+    ));
+    assert!(elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("YES"),
+        false,
+        true
+    ));
+    assert!(elevation_blocked(machine, false, false, None, true, true));
+    assert!(elevation_blocked(machine, false, false, None, false, false));
+    // CI=0 / false is not truthy.
+    assert!(!elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("0"),
+        false,
+        true
+    ));
+    assert!(!elevation_blocked(
+        machine,
+        false,
+        false,
+        Some("false"),
+        false,
+        true
+    ));
+    // Elevated shells and other scopes are never blocked.
+    assert!(!elevation_blocked(
+        machine,
+        true,
+        true,
+        Some("1"),
+        true,
+        false
+    ));
+    assert!(!elevation_blocked(
+        InstallScope::CurrentUser,
+        false,
+        true,
+        Some("1"),
+        true,
+        false
+    ));
 }
