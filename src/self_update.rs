@@ -313,7 +313,10 @@ fn run_resolved_update(
 /// running session: Inno's DeleteFile exits 5, /SUPPRESSMSGBOXES defaults
 /// the retry prompt to Abort) was invisible to the user behind the
 /// "will finish updating after open Niubash sessions close" promise.
+/// Off Windows the launch stub bails before any verdict exists, so no
+/// variant is ever constructed there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
 enum InstallerRun {
     /// This process spawned the installer and waited for it; the payload
     /// is the installer's exit code (0 = the install landed).
@@ -357,6 +360,8 @@ fn installer_failed_message(code: i32) -> String {
 /// the installation's executables. Starting the installer anyway would roll
 /// back with exit code 5 (DeleteFile against a mapped image), silently in
 /// the old fire-and-forget shape — the refusal spends one line instead.
+/// Only the Windows launch path (which can be refused) reaches this.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn busy_sessions_message(holders: usize, install_dir: &Path) -> String {
     format!(
         "Update failed: {holders} other Niubash session(s) are running from {}. Your installation \
@@ -1001,7 +1006,10 @@ fn handoff_parent_pid() -> Option<u32> {
 }
 
 /// A decimal process id out of an environment variable's spelling; other
-/// shapes (empty, whitespace-only, non-numeric) are absent.
+/// shapes (empty, whitespace-only, non-numeric) are absent. Only the
+/// Windows pre-flight (whose exemption list holds the hand-off parent)
+/// consumes it in production.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn parse_pid(raw: Option<&str>) -> Option<u32> {
     raw.map(str::trim)
         .filter(|value| !value.is_empty())
