@@ -33,6 +33,10 @@ fn capture_and_restore_is_safe_and_idempotent() {
     enable_vt_output();
     restore(&baseline);
     restore(&baseline);
+    // niubash#1214: the session-end replay shares restore's skips and is
+    // idempotent with it.
+    super::super::restore_at_exit();
+    super::super::restore_at_exit();
 }
 
 /// niubash#1129: the bit `prompt_input_mode` strips is the SDK's
