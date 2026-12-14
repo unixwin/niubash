@@ -62,10 +62,19 @@ pub struct ConsoleBaseline {
     stderr_mode: Option<u32>,
 }
 
+/// The baseline [`capture`] took most recently — the interactive session's
+/// snapshot (both REPL loops capture once at startup). The session-end
+/// funnel replays it through [`restore_at_exit`].
+static SESSION_BASELINE: std::sync::Mutex<Option<ConsoleBaseline>> = std::sync::Mutex::new(None);
+
 /// Capture the console baseline for the current process. Captured once at
 /// REPL startup; call [`restore`] before every prompt redraw.
 pub fn capture() -> ConsoleBaseline {
-    platform::capture()
+    let baseline = platform::capture();
+    if let Ok(mut slot) = SESSION_BASELINE.lock() {
+        *slot = Some(baseline);
+    }
+    baseline
 }
 
 /// Prefer UTF-8 for Windows console I/O so native child tools render Unicode
@@ -88,6 +97,23 @@ pub fn enable_vt_output() {
 /// when handles are redirected (non-console handles are skipped).
 pub fn restore(baseline: &ConsoleBaseline) {
     platform::restore(baseline);
+}
+
+/// niubash#1214, session-end face (`exit_shell`'s tty restore): replay the
+/// captured baseline one last time when the interactive session ends, so a
+/// console a foreground child left dirty (a killed TUI, an aborted agent
+/// CLI, a final `stty raw` line) does not outlive niu. The per-command
+/// restore chain (`restore` / `prepare_prompt_read` /
+/// `prepare_foreground_command`) already re-asserts the discipline at every
+/// prompt and command boundary; this closes the one boundary left — the
+/// exit, after which no further prompt would repair the face. A no-op when
+/// nothing was captured (non-interactive routes) and off Windows.
+pub fn restore_at_exit() {
+    if let Ok(slot) = SESSION_BASELINE.lock() {
+        if let Some(baseline) = slot.as_ref() {
+            restore(baseline);
+        }
+    }
 }
 
 /// niubash#1129: re-assert the baseline stdin console mode at the read
@@ -604,6 +630,10 @@ mod tests {
         restore(&baseline);
         prepare_prompt_read(&baseline);
         prepare_foreground_command(&baseline);
+        // niubash#1214: the session-end replay shares restore's skips and
+        // is idempotent with it.
+        restore_at_exit();
+        restore_at_exit();
     }
 }
 

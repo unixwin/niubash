@@ -294,6 +294,12 @@ fn finish_repl_session(shell: &mut Shell, status: i32) -> i32 {
     // the write itself (bashhist.c maybe_save_shell_history).
     shell.refresh_history_settings();
     shell.flush_session_history();
+    // niubash#1214, exit face: replay the console baseline one last
+    // time so a console a foreground child left dirty (a killed TUI,
+    // a final `stty raw`) does not outlive niu — after the exit no
+    // further prompt would repair the face (GNU exit_shell's tty
+    // restore). No-op when the session never captured a baseline.
+    crate::console_guard::restore_at_exit();
     code
 }
 
@@ -412,6 +418,9 @@ fn end_repl_session_on_hangup(shell: &mut Shell, status: i32) -> ! {
     shell.refresh_history_settings();
     shell.flush_session_history();
     let code = shell.finish_session_on_hangup(status);
+    // niubash#1214: same exit-face console replay as the plain finish
+    // (a no-op on Unix, kept for funnel parity).
+    crate::console_guard::restore_at_exit();
     flush_repl_output();
     if die_by_hup {
         // rubash#4211 leaves process-level signal death to the host when
