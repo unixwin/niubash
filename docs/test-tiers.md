@@ -19,9 +19,9 @@ The census is fail-loud — a stem missing from the run errors the job — so ev
 - **ELSEWHERE stems** — `cli_tests`, `regression`, `marker_leak_golden`: already run in dedicated lanes of `rubash`'s own CI (the `cli-tests` job, the windows-latest `regression` job, and the marker-leak lane of the `rust` job), so the census excludes them rather than running them twice.
 - **Fixture-gated stems on the Windows leg:** the weekly Windows leg prepares no bashdb fixture, so bashdb-gated stems skip there; they keep real coverage on the nightly Ubuntu leg, which builds the fixture inside `../rubash` exactly as upstream's census job does.
 
-Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 163 integration test files (153 top-level `tests/*.rs` + 10 in `crates/niubash-runtime/tests/`) plus the two crates' unit tests, organized into the three tiers below.
+Within `niubash`, the workspace (`niubash` + `niubash-runtime`) has 168 integration test files (157 top-level `tests/*.rs` + 11 in `crates/niubash-runtime/tests/`) plus the two crates' unit tests, organized into the three tiers below. Census as of 2026-12-16, from `cargo test --workspace --locked -- --list` on a Windows host: 2,227 tests — 1,265 in the two libs' unit suites and 962 across the 168 integration targets (largest: `interactive` 108, `host_contract` 52, `completion_probe` 31, `startup_files` 29; 20 targets carry a single test). Recount the same way instead of hand-maintaining these numbers.
 
-Every workspace run of the test suite goes through the nextest `ci` profile (`.config/nextest.toml`): a test that runs past 30s is reported as slow and is killed at 90s, so a hang fails **by name** instead of stalling the job until its timeout. The profile also writes `target/nextest/ci/junit.xml`, which the nightly sweeps upload as their census record.
+Every workspace run of the test suite goes through the nextest `ci` profile (`.config/nextest.toml`): a test that runs past 30s is reported as slow and is killed at 90s, so a hang fails **by name** instead of stalling the job until its timeout. The profile also writes `target/nextest/ci/junit.xml`, which the nightly sweeps upload as their census record — and which every job that runs the workspace command now renders into its GitHub job summary ("Nextest census — ...": aggregate totals, the ten slowest tests, and a per-suite table), so the executed-coverage count is visible on the run page without downloading the artifact.
 
 ---
 
@@ -29,7 +29,7 @@ Every workspace run of the test suite goes through the nextest `ci` profile (`.c
 
 | Job | Platform | Timeout | What runs | Notes |
 | --- | --- | --- | --- | --- |
-| `build-and-test` | `windows-latest` | 60m | `cargo fmt --check --all`, `cargo clippy -p niubash-runtime --all-targets --locked -- -D warnings`, `cargo build --locked`, `cargo nextest run --workspace --locked --no-fail-fast --profile ci` (minus the staging-gated pins), `cargo test --workspace --doc --locked`, the winuxcmd-staged pins, the winuxcmd-linked suites, `scripts/harvest` unit tests, `scripts/test-skill-bundle.py` | Runs every non-ignored unit and integration test. Hosted-CI ConPTY interactive tests skip via `require_pty_or_skip()` unless `NIU_INTERACTIVE_TESTS=1`. |
+| `build-and-test` | `windows-latest` | 60m | `cargo fmt --check --all`, `cargo clippy -p niubash-runtime --all-targets --locked -- -D warnings`, `cargo build --locked`, `cargo nextest run --workspace --locked --no-fail-fast --profile ci` (minus the staging-gated pins), `cargo test --workspace --doc --locked`, the winuxcmd-staged pins, the winuxcmd-linked suites, `scripts/harvest` unit tests, `scripts/test-skill-bundle.py` | Runs every non-ignored unit and integration test. Hosted-CI ConPTY interactive tests skip via `require_pty_or_skip()` unless `NIU_INTERACTIVE_TESTS=1`. Renders the junit census into the job summary. |
 | `cross-check` | `ubuntu-latest`, `macos-latest` | 45m | `cargo check --workspace --locked`, `cargo test --workspace --locked --no-run`, `cargo test --test issue827_pty_gate --locked`, `cargo test --test issue731_k3_pty --locked` (with `NIU_INTERACTIVE_TESTS=1`) | `--no-run` makes "every test target compiles on unix" a hard gate. Also runs `cargo test --workspace --lib --locked` and `cargo test -p niubash-runtime --tests --locked --no-fail-fast` with `continue-on-error: true` (informational until wave-2 Unix runtime lands). |
 | `cross-target-check` | `ubuntu-latest` | 30m | `cargo check --workspace --locked --target <triple>` | Covers `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-ohos`, `aarch64-linux-android`, `armv7-linux-androideabi`. |
 | `cross-target-smoke` | `ubuntu-22.04` | 30m | Release build + 4 static-binary smoke checks | `x86_64-unknown-linux-musl`. |
@@ -55,9 +55,17 @@ Triggered on `schedule` (`cron: "23 3 * * *"`) or `workflow_dispatch`:
 
 | Job | Platform | Timeout | What runs | Notes |
 | --- | --- | --- | --- | --- |
-| `integration-sweep-windows` | `windows-latest` | 60m | The same workspace nextest run as `build-and-test`, plus the staged pins and the winuxcmd-linked suites | The daily run against the latest `rubash` master when no PR moves, so upstream engine drift shows up within a day. Uploads `nextest-junit-windows`. |
-| `integration-sweep-unix` | `ubuntu-latest`, `macos-latest` | 60m | `cargo nextest run --workspace --locked --no-fail-fast --profile ci` with `NIU_INTERACTIVE_TESTS=1` | The unix census: every workspace target — both lib suites, `niubash-runtime`'s integration tests, the cross-platform host targets that no unix leg ran before, the `#![cfg(unix)]` targets, and the PTY targets. `continue-on-error: true` while wave-2 Unix runtime work is in progress. Uploads `nextest-junit-<os>`. |
+| `integration-sweep-windows` | `windows-latest` | 60m | The same workspace nextest run as `build-and-test`, plus the staged pins and the winuxcmd-linked suites | The daily run against the latest `rubash` master when no PR moves, so upstream engine drift shows up within a day. Uploads `nextest-junit-windows` and renders the census into the job summary. |
+| `integration-sweep-unix` | `ubuntu-latest`, `macos-latest` | 60m | `cargo nextest run --workspace --locked --no-fail-fast --profile ci` with `NIU_INTERACTIVE_TESTS=1` | The unix census: every workspace target — both lib suites, `niubash-runtime`'s integration tests, the cross-platform host targets that no unix leg ran before, the `#![cfg(unix)]` targets, and the PTY targets. `continue-on-error: true` while wave-2 Unix runtime work is in progress. Uploads `nextest-junit-<os>` and renders the census into the job summary. |
 | `perfbudget-trend` | `windows-2025` | 75m | `scripts/perf/asset-timing.py` over pinned `oh-my-bash` and `bash-it` | Scheduled nightly trend gate. |
+
+### Measured runtimes (why the budgets hold)
+
+Host samples, 2026-12-15/16, Windows 11 desktop (12-way parallel nextest), niubash `b5d821c2` + rubash `c241bdf3f`:
+
+- **Tier 1 slice, local:** the full workspace census — 158 suites / 2,187 tests (the 2,228-test census minus the twelve staging-gated pins and the unix-only targets that compile empty on Windows) — ran in **234s wall**, 2,271s summed test time. Largest suites by summed time: the `niubash-runtime` unit suite 1,195 tests / 668s, `interactive` 107 / 319s, `repl_pty_suite` 12 / 92s, `console_window_gate` 19 / 88s. Slowest single test: `issue1122_piped_stdout_finish::slow_reader_still_receives_complete_foreground_output` at 65s under desktop load — still under the 90s kill.
+- **CI, windows-latest (`build-and-test`, run 49375150683):** 8m12s wall for fmt + clippy + build + the bounded workspace run + doctests + staged pins + linked suites + harvest + skill bundle, against a 60m job budget.
+- **CI sweeps (same run):** windows 5m51s, ubuntu 3m52s, macos 4m27s wall, against 60m budgets — the schedule crons sit 5–30x inside their timeouts, so a nightly sweep never eats the backstop.
 
 ---
 
@@ -66,8 +74,8 @@ Triggered on `schedule` (`cron: "23 3 * * *"`) or `workflow_dispatch`:
 These tests compile in CI but do not execute in hosted CI by design:
 
 1. **Windows ConPTY Interactive Suites (`NIU_INTERACTIVE_TESTS=1`)**
-   - Targets: `tests/interactive.rs`, `tests/repl_pty_suite.rs`, `tests/issue373.rs`, `tests/issue535_stty_conpty.rs`, `tests/issue631_completion_interaction.rs`, `tests/issue731_k3_pty.rs`, `tests/issue742_completion_zsh.rs`, `tests/issue821_menu_enter_accepts.rs`, `tests/issue827_pty_gate.rs`.
-   - Reason: Hosted GitHub Windows runners expose a ConPTY session model whose timing and console behavior are not representative of desktop terminals (`tests/interactive/driver.rs` `require_pty_or_skip()`). The cross-platform targets in this list (all but the `#![cfg(windows)]` `interactive.rs` and `issue535_stty_conpty.rs`) do run on unix ptys: `issue827_pty_gate` and `issue731_k3_pty` as hard `cross-check` gates, and every one of them in the nightly unix census.
+   - Targets: every integration target whose tests call the `tests/interactive/driver.rs` helper `require_pty_or_skip()`. That helper call — not a hand-maintained list — is the source of truth; the class has grown with the editor work and stood at 35 files (34 top-level targets plus `smoke_1_3_0`, which gates only 2 of its 11 tests) on 2026-12-15. The historical core: `interactive` (108 tests), `repl_pty_suite`, `issue373`, `issue535_stty_conpty`, `issue631_completion_interaction`, `issue731_k3_pty`, `issue742_completion_zsh`, `issue821_menu_enter_accepts`, `issue827_pty_gate`. Enumerate the current set with `grep -l require_pty_or_skip tests/ crates/niubash-runtime/tests/`.
+   - Reason: Hosted GitHub Windows runners expose a ConPTY session model whose timing and console behavior are not representative of desktop terminals (`require_pty_or_skip()` skips unless `NIU_INTERACTIVE_TESTS=1`). The cross-platform targets in this class do run on unix ptys: `issue827_pty_gate` and `issue731_k3_pty` as hard `cross-check` gates on every PR, and every one of them in the nightly unix census.
    - Local run: `NIU_INTERACTIVE_TESTS=1 cargo test --test interactive --locked -- --nocapture`
 
 2. **Known-Red Pins & Forensic Probes (`#[ignore]`)**
