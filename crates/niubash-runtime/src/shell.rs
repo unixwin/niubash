@@ -3,11 +3,11 @@
 //! Wraps a `rubash::api::Session` (the 1.5.0 Session contract) and
 //! provides the interactive shell machinery (prompt, history,
 //! completion). All shell language semantics are delegated to
-//! rubash; this layer only adds the Windows-facing UX. Faces the
-//! contract does not cover yet go through `crate::engine_seam`, the
-//! one module that holds the recorded tier-C executor seam and the
-//! engine's other non-contract faces (niubash#1121), so the retained
-//! direct set stays enumerable in its census.
+//! rubash; this layer only adds the Windows-facing UX. Every engine
+//! reach is a `rubash::api` contract face: the tier-C executor seam
+//! this layer used to hold behind `crate::engine_seam` (niubash#1121)
+//! retired onto the rubash#4249 Phase-1 contract faces, and the
+//! `tests/api_seam_ratchet.rs` structure ratchet keeps it retired.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -17,7 +17,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use rubash::api::{
-    BindEntryView, BindKindView, FinishDuties, PreparedLine, RunOptions, Session,
+    AstRunOutcome, BindEntryView, BindKindView, FinishDuties, PreparedLine, RunOptions, Session,
     SessionHistoryWrite,
 };
 use rubash::{decode_to_visible_text, lexer::tokenize, parser::parse, Ast, Token, TokenKind};
@@ -30,7 +30,6 @@ use crate::config::{
     load as load_config, AutosuggestConfig, CommandNotFoundHint, EditorMode, HookConfig,
     MenuConfig, NativeWidgetBinding, NativeWidgetConfig, SyntaxHighlightConfig,
 };
-use crate::engine_seam::{self, AstOutcome};
 use crate::path_utils::{shell_home_dir, shell_path_to_host_path, split_shell_path_list};
 use crate::prompt::{
     strip_readline_ignore_markers, BashPrompt, FloorDecoration, NiubashPrompt, PromptBackend,
@@ -680,28 +679,30 @@ impl Shell {
     }
 
     /// Whether the engine recorded an untrapped hangup death during the last
-    /// submission (niubash#985 / #988). An engine-seam face (niubash#1121):
-    /// the contract has no form of this read yet.
+    /// submission (niubash#985 / #988). The contract face
+    /// (`Session::hangup_death_pending`, rubash#4249 Phase 1) retired the
+    /// niubash#1121 seam row behind it.
     pub fn hangup_death_pending(&self) -> bool {
-        engine_seam::hangup_death_pending(self.session())
+        self.session().hangup_death_pending()
     }
 
     /// GNU shell.c:1587-1601 (open_shell_script): the `$PATH` search for
     /// a script operand that is not found as given and carries no path
-    /// separator, over this session's PATH. An engine-seam face
-    /// (niubash#1121): the contract has no form of this search yet.
+    /// separator, over this session's PATH. The contract face
+    /// (`Session::find_script_on_path`, rubash#4249 Phase 1) retired the
+    /// niubash#1121 seam row behind it.
     pub fn find_script_on_path(&self, name: &str) -> Option<PathBuf> {
-        engine_seam::find_script_on_path(self.session(), name)
+        self.session().find_script_on_path(name)
     }
 
     /// The next command-source line when the script's fd 0 has been
     /// retargeted (a permanent `exec 0<file`, GNU input.c bash_input):
     /// `None` while fd 0 is still the process's real stdin, `Some(n)`
     /// for a line of `n` bytes appended to `output`, `Some(0)` at end of
-    /// input. An engine-seam face (niubash#1121): the contract has no
-    /// form of this read yet.
+    /// input. The contract face (`Session::script_fd0_line`, rubash#4249
+    /// Phase 1) retired the niubash#1121 seam row behind it.
     pub fn script_fd0_line(&mut self, output: &mut String) -> Option<usize> {
-        engine_seam::script_fd0_line(self.session_mut(), output)
+        self.session_mut().script_fd0_line(output)
     }
 
     /// Construct a fresh shell: load config, install Ctrl+C handler, inject
@@ -1930,20 +1931,21 @@ impl Shell {
 
     /// The boundary poll the three prompt dispatches share: the
     /// engine's command-boundary signal poll over an empty program
-    /// (`engine_seam::poll_pending_traps`, niubash#1121 — the contract
-    /// has no poll face yet), with the unwind classified the way a real
-    /// submission's is. An `ExitCode` unwind (a trap action that itself
-    /// exits, or an untrapped termsig death) settles `$?` and goes
-    /// through `note_exit_code_unwind`, which drops a signal DISCARD and
-    /// arms the session jump otherwise; a SIGINT discard settles `$?` at
-    /// 130. Every other outcome leaves the status the caller seeded.
+    /// (`Session::poll_pending_traps`, the rubash#4249 Phase-1 face the
+    /// niubash#1121 seam row retired behind), with the unwind classified
+    /// the way a real submission's is. An `ExitCode` unwind (a trap
+    /// action that itself exits, or an untrapped termsig death) settles
+    /// `$?` and goes through `note_exit_code_unwind`, which drops a
+    /// signal DISCARD and arms the session jump otherwise; a SIGINT
+    /// discard settles `$?` at 130. Every other outcome leaves the
+    /// status the caller seeded.
     fn run_boundary_trap_poll(&mut self) {
-        match engine_seam::poll_pending_traps(self.session_mut()) {
-            AstOutcome::ExitCode(code) => {
+        match self.session_mut().poll_pending_traps() {
+            AstRunOutcome::ExitCode(code) => {
                 self.session_mut().set_last_status(code);
                 self.note_exit_code_unwind(code);
             }
-            AstOutcome::SigintUnwind => {
+            AstRunOutcome::SigintUnwind => {
                 self.session_mut().set_last_status(130);
             }
             _ => {}
@@ -2032,23 +2034,25 @@ impl Shell {
             // one-command scope, so `X=$(exit 5); cd /tmp; false; echo $?`
             // printed 5. Every line now runs through the engine's own list
             // walker; the tail syncs below keep the host cwd/PATH current.
-            // The rewritten parse runs through the engine seam
-            // (niubash#1121): the contract's run face takes source text,
-            // so a host-rewritten parse has no contract route.
-            match engine_seam::execute_host_ast(self.session_mut(), &ast) {
-                AstOutcome::Completed => self.session().last_status(),
-                AstOutcome::ExitCode(code) => {
+            // The rewritten parse runs through the contract's AST face
+            // (`Session::execute_ast`, rubash#4249 Phase 1): the recorded
+            // form of the API ledger §3.2 gap, retired from the engine
+            // seam (niubash#1121).
+            match self.session_mut().execute_ast(&ast) {
+                AstRunOutcome::Completed => self.session().last_status(),
+                AstRunOutcome::ExitCode(code) => {
                     self.session_mut().set_last_status(code);
                     self.note_exit_code_unwind(code);
                     code
                 }
-                AstOutcome::Return(code) => code,
-                AstOutcome::ExpansionFailure(code) => code,
-                AstOutcome::FatalFunctionError(code) => {
+                AstRunOutcome::Cancelled => self.session().last_status(),
+                AstRunOutcome::Return(code) => code,
+                AstRunOutcome::ExpansionFailure(code) => code,
+                AstRunOutcome::FatalFunctionError(code) => {
                     self.note_session_exit_jump(code);
                     code
                 }
-                AstOutcome::SigintUnwind => {
+                AstRunOutcome::SigintUnwind => {
                     // rubash#1639 DISCARD verdict (the engine's grouped
                     // driver maps it identically): the foreground job
                     // died of SIGINT, the line is discarded, the reader
@@ -2057,13 +2061,13 @@ impl Shell {
                     self.session_mut().set_last_status(130);
                     130
                 }
-                AstOutcome::CommandNotFound(cmd) => {
+                AstRunOutcome::CommandNotFound(cmd) => {
                     eprintln!("niubash: {}: command not found", cmd);
                     self.print_command_not_found_hints(&cmd);
                     printed_command_not_found_hints = true;
                     127
                 }
-                AstOutcome::Failed {
+                AstRunOutcome::Failed {
                     message,
                     broken_pipe,
                 } => {
@@ -2072,6 +2076,11 @@ impl Shell {
                     }
                     1
                 }
+                // The classification is #[non_exhaustive]: a future
+                // contract variant the host does not route yet ends the
+                // walk the way the engine's drivers leave it — the
+                // status is the engine's own, nothing printed.
+                _ => self.session().last_status(),
             }
         };
 
@@ -3965,15 +3974,12 @@ impl Shell {
             safe_cursor -= 1;
         }
         let old_point = buffer[..safe_cursor].chars().count();
-        // The READLINE_* protocol runs through the engine seam
-        // (niubash#1121): the contract has no `bind -x` face yet.
-        let outcome = engine_seam::run_bind_x_command(
-            self.session_mut(),
-            &command,
-            buffer,
-            old_point,
-            old_point,
-        );
+        // The READLINE_* protocol runs through the contract
+        // (`Session::run_bind_x_command`, the rubash#4249 Phase-1 face the
+        // niubash#1121 seam row retired behind).
+        let outcome = self
+            .session_mut()
+            .run_bind_x_command(&command, buffer, old_point, old_point);
 
         // niubash#977: the engine's untrapped-SIGINT verdict travels
         // with the outcome even when the widget left no line behind
@@ -5016,13 +5022,13 @@ impl Shell {
             .variables()
             .resolved_value("HISTIGNORE")
             .unwrap_or_default();
-        let histsize = engine_seam::history_size_limit(
+        let histsize = rubash::api::history_size_limit(
             self.session_mut()
                 .variables()
                 .resolved_value("HISTSIZE")
                 .as_deref(),
         );
-        let histfilesize = engine_seam::history_size_limit(
+        let histfilesize = rubash::api::history_size_limit(
             self.session_mut()
                 .variables()
                 .resolved_value("HISTFILESIZE")
@@ -5218,10 +5224,11 @@ impl Shell {
         // unconditionally; the generic unclosed arm excludes `<<`-bearing
         // text (heredoc bodies are literal data, and a closed delimiter
         // after `<< "q` … is judged by arm 1 only). Both predicates are
-        // owned by the engine (script_driver / lexer, read through
-        // `engine_seam` until the contract publishes them, niubash#1121),
-        // so this adds no second scanner — a false positive merely runs
-        // the engine's normal driver. Interactive input keeps the REPL
+        // owned by the engine, published through the contract's syntax
+        // module (`rubash::api::syntax`, rubash#4249 Phase 1 — the
+        // niubash#1121 seam row retired behind), so this adds no second
+        // scanner — a false positive merely runs the engine's normal
+        // driver. Interactive input keeps the REPL
         // continuation route — GNU interactive shells prompt PS2 instead
         // of failing the read (the engine gate mirrors this with
         // `!interactive`).
@@ -5233,8 +5240,8 @@ impl Shell {
             == Some("1");
         if allow_grouped_readers
             && !self.interactive
-            && (engine_seam::heredoc_delimiter_unclosed(&script)
-                || (engine_seam::has_unclosed_input_syntax(&script, parse_posix)
+            && (rubash::api::syntax::heredoc_delimiter_unclosed(&script)
+                || (rubash::api::syntax::has_unclosed_input_syntax(&script, parse_posix)
                     && !script.contains("<<")))
         {
             // niubash#653: pass the batch's real line_offset through —
@@ -5277,8 +5284,8 @@ impl Shell {
         }
         if allow_grouped_readers
             && !self.interactive
-            && (engine_seam::script_uses_history(&script)
-                || engine_seam::script_uses_aliases(
+            && (rubash::api::syntax::script_uses_history(&script)
+                || rubash::api::syntax::script_uses_aliases(
                     &script,
                     // rubash#414: parse-time alias state established before
                     // the reader starts (CLI -O expand_aliases / posix mode)
@@ -5480,11 +5487,12 @@ impl Shell {
             // field (rubash G-02), so nothing host-side observes the
             // process cwd mid-sequence. Route every sequence through the
             // engine's walker; no host-level command fast path remains.
-            // The rewritten parse runs through the engine seam
-            // (niubash#1121), as on the line route.
-            match engine_seam::execute_host_ast(self.session_mut(), &ast) {
-                AstOutcome::Completed => self.session().last_status(),
-                AstOutcome::ExitCode(code) => {
+            // The rewritten parse runs through the contract's AST face
+            // (`Session::execute_ast`, rubash#4249 Phase 1), as on the
+            // line route.
+            match self.session_mut().execute_ast(&ast) {
+                AstRunOutcome::Completed => self.session().last_status(),
+                AstRunOutcome::ExitCode(code) => {
                     let classification = self.session_mut().take_classification();
                     if !classification.signal_discard {
                         // niubash#402: the script unwound with a top-level
@@ -5505,23 +5513,24 @@ impl Shell {
                     }
                     code
                 }
-                AstOutcome::Return(code) => code,
-                AstOutcome::ExpansionFailure(code) => code,
-                AstOutcome::FatalFunctionError(code) => {
+                AstRunOutcome::Cancelled => self.session().last_status(),
+                AstRunOutcome::Return(code) => code,
+                AstRunOutcome::ExpansionFailure(code) => code,
+                AstRunOutcome::FatalFunctionError(code) => {
                     self.note_session_exit_jump(code);
                     code
                 }
-                AstOutcome::SigintUnwind => {
+                AstRunOutcome::SigintUnwind => {
                     // rubash#1639 DISCARD verdict, same split as the line
                     // route (niubash#610): no diagnostic, no jump ledgers.
                     self.session_mut().set_last_status(130);
                     130
                 }
-                AstOutcome::CommandNotFound(cmd) => {
+                AstRunOutcome::CommandNotFound(cmd) => {
                     eprintln!("niubash: {}: command not found", cmd);
                     127
                 }
-                AstOutcome::Failed {
+                AstRunOutcome::Failed {
                     message,
                     broken_pipe,
                 } => {
@@ -5530,6 +5539,11 @@ impl Shell {
                     }
                     1
                 }
+                // The classification is #[non_exhaustive]: a future
+                // contract variant the host does not route yet ends the
+                // walk the way the engine's drivers leave it — the
+                // status is the engine's own, nothing printed.
+                _ => self.session().last_status(),
             }
         };
 
@@ -13125,7 +13139,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            crate::engine_seam::inject_console_ctrl_c();
+            rubash::api::ConsoleSignalHandle::new().console_interrupt();
         });
         let started = Instant::now();
         let code = shell.execute_interactive_line("sleep 10").unwrap();
@@ -13161,7 +13175,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            crate::engine_seam::inject_console_ctrl_c();
+            rubash::api::ConsoleSignalHandle::new().console_interrupt();
         });
         let started = Instant::now();
         let code = shell.execute_interactive_line("sleep 2").unwrap();
@@ -13191,7 +13205,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            crate::engine_seam::inject_console_ctrl_c();
+            rubash::api::ConsoleSignalHandle::new().console_interrupt();
         });
         let started = Instant::now();
         let code = shell.execute_script("sleep 10").unwrap();
@@ -13215,7 +13229,7 @@ complete -F _envtooldyn_hook envtooldyn
     /// terminal delivers SIGQUIT to the foreground process group and
     /// the interactive shell's own SIGQUIT stays SIG_IGN, sig.c:333).
     /// The delivery here is the genuine Windows face the ForegroundWatch
-    /// dispatches — `engine_seam::inject_console_ctrl_quit`, the engine
+    /// dispatches — `ConsoleSignalHandle::offer_console_quit`, the engine
     /// face of rubash#4607 — injected from a side thread exactly like
     /// the issue698 Ctrl+C pins above. The `exec 2>` capture is the
     /// rubash issue4607 regression's own mechanism: the notice is the
@@ -13247,7 +13261,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            crate::engine_seam::inject_console_ctrl_quit()
+            rubash::api::ConsoleSignalHandle::new().offer_console_quit()
         });
         let started = Instant::now();
         let code = shell.execute_interactive_line("sleep 10").unwrap();
@@ -13297,7 +13311,7 @@ complete -F _envtooldyn_hook envtooldyn
         let _sleep_link = issue698_make_sleep_resolvable(&mut shell);
 
         assert!(
-            !crate::engine_seam::inject_console_ctrl_quit(),
+            !rubash::api::ConsoleSignalHandle::new().offer_console_quit(),
             "no quit window: the shell's SIG_IGN drops the Ctrl-\\"
         );
         // After a foreground command settled, its window is closed too:
@@ -13305,7 +13319,7 @@ complete -F _envtooldyn_hook envtooldyn
         assert_eq!(shell.execute_interactive_line("sleep 2").unwrap(), 0);
         std::thread::sleep(Duration::from_millis(100));
         assert!(
-            !crate::engine_seam::inject_console_ctrl_quit(),
+            !rubash::api::ConsoleSignalHandle::new().offer_console_quit(),
             "a closed window must not leak acceptance to the next offer"
         );
         assert_eq!(shell.execute_interactive_line("true").unwrap(), 0);
@@ -13330,7 +13344,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            crate::engine_seam::inject_console_ctrl_quit()
+            rubash::api::ConsoleSignalHandle::new().offer_console_quit()
         });
         let started = Instant::now();
         let code = shell.execute_interactive_line("sleep 2").unwrap();
@@ -13348,7 +13362,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            crate::engine_seam::inject_console_ctrl_quit()
+            rubash::api::ConsoleSignalHandle::new().offer_console_quit()
         });
         let started = Instant::now();
         let code = shell.execute_interactive_line("sleep 10").unwrap();
@@ -13391,7 +13405,7 @@ complete -F _envtooldyn_hook envtooldyn
 
         let injector = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(300));
-            crate::engine_seam::inject_console_ctrl_c();
+            rubash::api::ConsoleSignalHandle::new().console_interrupt();
         });
         let started = Instant::now();
         let _code = shell
