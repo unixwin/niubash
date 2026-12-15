@@ -207,6 +207,9 @@ jobs:
             printf '%s\n' ""
             printf '%s\n' "Top 10 slowest tests (the 90s kill is the hang backstop):"
             printf '%s\n' ""
+            # The limiter is awk 'NR <= 10', not head: head closes the pipe
+            # early and SIGPIPEs sort (exit 141 under pipefail) on real
+            # census sizes; awk reads the whole stream and prints a prefix.
             awk -F'"' '
               /<testcase / {
                 cn = ""; nm = ""; tt = 0
@@ -217,7 +220,7 @@ jobs:
                 }
                 printf "%.3f %s::%s\n", tt, cn, nm
               }
-            ' "$junit" | sort -rn | head -10 | awk '{ printf "%d. %.1fs `%s`\n", NR, $1, substr($0, index($0, " ") + 1) }'
+            ' "$junit" | sort -rn | awk 'NR <= 10' | awk '{ printf "%d. %.1fs `%s`\n", NR, $1, substr($0, index($0, " ") + 1) }'
             printf '%s\n' ""
             printf '<details><summary>Per-suite totals (%s suites)</summary>\n' "$suites"
             printf '%s\n' ""
@@ -1113,6 +1116,9 @@ jobs:
             printf '%s\n' ""
             printf '%s\n' "Top 10 slowest tests (the 90s kill is the hang backstop):"
             printf '%s\n' ""
+            # The limiter is awk 'NR <= 10', not head: head closes the pipe
+            # early and SIGPIPEs sort (exit 141 under pipefail) on real
+            # census sizes; awk reads the whole stream and prints a prefix.
             awk -F'"' '
               /<testcase / {
                 cn = ""; nm = ""; tt = 0
@@ -1123,7 +1129,7 @@ jobs:
                 }
                 printf "%.3f %s::%s\n", tt, cn, nm
               }
-            ' "$junit" | sort -rn | head -10 | awk '{ printf "%d. %.1fs `%s`\n", NR, $1, substr($0, index($0, " ") + 1) }'
+            ' "$junit" | sort -rn | awk 'NR <= 10' | awk '{ printf "%d. %.1fs `%s`\n", NR, $1, substr($0, index($0, " ") + 1) }'
             printf '%s\n' ""
             printf '<details><summary>Per-suite totals (%s suites)</summary>\n' "$suites"
             printf '%s\n' ""
@@ -1241,6 +1247,9 @@ jobs:
             printf '%s\n' ""
             printf '%s\n' "Top 10 slowest tests (the 90s kill is the hang backstop):"
             printf '%s\n' ""
+            # The limiter is awk 'NR <= 10', not head: head closes the pipe
+            # early and SIGPIPEs sort (exit 141 under pipefail) on real
+            # census sizes; awk reads the whole stream and prints a prefix.
             awk -F'"' '
               /<testcase / {
                 cn = ""; nm = ""; tt = 0
@@ -1251,7 +1260,7 @@ jobs:
                 }
                 printf "%.3f %s::%s\n", tt, cn, nm
               }
-            ' "$junit" | sort -rn | head -10 | awk '{ printf "%d. %.1fs `%s`\n", NR, $1, substr($0, index($0, " ") + 1) }'
+            ' "$junit" | sort -rn | awk 'NR <= 10' | awk '{ printf "%d. %.1fs `%s`\n", NR, $1, substr($0, index($0, " ") + 1) }'
             printf '%s\n' ""
             printf '<details><summary>Per-suite totals (%s suites)</summary>\n' "$suites"
             printf '%s\n' ""
