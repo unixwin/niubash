@@ -1733,6 +1733,7 @@ item rubash::run_dap_stdio
 item rubash::run_debug_cli
 item rubash::script_driver::consume_background_wrapper_handshake
 item rubash::script_driver::inject_console_ctrl_c
+item rubash::script_driver::inject_console_ctrl_quit
 item rubash::script_driver::inject_console_ctrl_z
 item rubash::script_driver::stdin_script_errexit_enabled
 item rubash::script_driver::READ_STDIN_MARKER
