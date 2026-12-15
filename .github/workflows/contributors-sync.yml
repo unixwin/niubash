@@ -12,7 +12,7 @@ name: contributors-sync
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - .all-contributorsrc
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: master
+          ref: main
 
       - uses: actions/setup-node@v4
 

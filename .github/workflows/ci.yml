@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - master
+      - main
       - "rewrite/**"
   pull_request:
     branches:
-      - master
+      - main
       - "rewrite/**"
 
 env:
