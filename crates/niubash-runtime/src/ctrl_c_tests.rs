@@ -118,6 +118,88 @@ mod ctrl_c_record_tests {
     }
 
     #[test]
+    fn issue1215_ctrl_quit_record_shapes() {
+        use super::super::{is_ctrl_quit_key_record, is_ctrl_z_key_record};
+        // FS unit: what the console reports for a real Ctrl+\ press.
+        assert!(is_ctrl_quit_key_record(true, true, 0x1c, 0xDC, LEFT_CTRL));
+        assert!(is_ctrl_quit_key_record(true, true, 0x1c, 0, 0));
+        // Injector shapes: the backslash key (VK_OEM_5) + Ctrl, char
+        // unit NUL or the backslash itself.
+        assert!(is_ctrl_quit_key_record(true, true, 0, 0xDC, LEFT_CTRL));
+        assert!(is_ctrl_quit_key_record(true, true, 0, 0xDC, RIGHT_CTRL));
+        assert!(is_ctrl_quit_key_record(true, true, 0x5C, 0xDC, LEFT_CTRL));
+        // Not Ctrl+\: plain/shifted backslash (the layout's `|` is not
+        // this chord), Ctrl+Shift+\, releases, non-key records, and
+        // the Ctrl+C / Ctrl+Z shapes.
+        assert!(!is_ctrl_quit_key_record(true, true, 0x5C, 0xDC, 0));
+        assert!(!is_ctrl_quit_key_record(true, true, 0x7C, 0xDC, 0));
+        assert!(!is_ctrl_quit_key_record(true, true, 0x5C, 0xDC, SHIFT));
+        assert!(!is_ctrl_quit_key_record(
+            true,
+            true,
+            0x5C,
+            0xDC,
+            LEFT_CTRL | SHIFT
+        ));
+        assert!(!is_ctrl_quit_key_record(true, false, 0x1c, 0xDC, LEFT_CTRL));
+        assert!(!is_ctrl_quit_key_record(false, true, 0x1c, 0xDC, LEFT_CTRL));
+        assert!(!is_ctrl_quit_key_record(true, true, 0x03, 0x43, LEFT_CTRL));
+        assert!(!is_ctrl_quit_key_record(true, true, 0x1a, 0x5A, LEFT_CTRL));
+        assert!(!is_ctrl_c_key_record(true, true, 0x1c, 0xDC, LEFT_CTRL));
+        assert!(!is_ctrl_z_key_record(true, true, 0x1c, 0xDC, LEFT_CTRL));
+    }
+
+    #[test]
+    fn issue1215_ctrl_quit_raw_mode_record_is_the_programs_data() {
+        // #724 gate: processed input off -> never offered.
+        use super::super::{CtrlQuitDelivery, CtrlQuitStep};
+        let mut delivery = CtrlQuitDelivery::default();
+        let now = std::time::Instant::now();
+        assert_eq!(delivery.step(true, false, now), CtrlQuitStep::Idle);
+        assert_eq!(delivery.step(false, true, now), CtrlQuitStep::Idle);
+        assert_eq!(delivery.step(true, true, now), CtrlQuitStep::Offer);
+    }
+
+    #[test]
+    fn issue1215_ctrl_quit_refusal_retries_within_grace_then_holds() {
+        // The engine refuses while no quit window is open (the shell
+        // holds the terminal — GNU's interactive SIG_IGN). The spawn
+        // race gets the same grace the ^Z leg uses; past it the
+        // refused press is held for its eventual reader.
+        use super::super::{CtrlQuitDelivery, CtrlQuitStep};
+        let mut delivery = CtrlQuitDelivery::default();
+        let t0 = std::time::Instant::now();
+        assert_eq!(delivery.step(true, true, t0), CtrlQuitStep::Offer);
+        delivery.offered(false, t0);
+        // Inside the grace window (the command's spawn race): re-offer.
+        let t1 = t0 + CtrlQuitDelivery::GRACE / 2;
+        assert_eq!(delivery.step(true, true, t1), CtrlQuitStep::Offer);
+        delivery.offered(false, t1);
+        // Past it, measured from the FIRST refusal: hold, no re-offer.
+        let t2 = t0 + CtrlQuitDelivery::GRACE;
+        assert_eq!(delivery.step(true, true, t2), CtrlQuitStep::Hold);
+        // Once the record left the queue the refusal is forgotten; a
+        // new Ctrl-\ is offered afresh.
+        assert_eq!(delivery.step(false, true, t2), CtrlQuitStep::Idle);
+        assert_eq!(delivery.step(true, true, t2), CtrlQuitStep::Offer);
+    }
+
+    #[test]
+    fn issue1215_ctrl_quit_accepted_delivery_keeps_watching() {
+        // Not one-shot: an accepted Ctrl-\ dies with its window (the
+        // engine's wait that took the request), so the state resets and
+        // a later Ctrl-\ in the same line (the next command's wait) is
+        // offered again.
+        use super::super::{CtrlQuitDelivery, CtrlQuitStep};
+        let mut delivery = CtrlQuitDelivery::default();
+        let t0 = std::time::Instant::now();
+        assert_eq!(delivery.step(true, true, t0), CtrlQuitStep::Offer);
+        delivery.offered(true, t0);
+        let later = t0 + CtrlQuitDelivery::GRACE * 4;
+        assert_eq!(delivery.step(true, true, later), CtrlQuitStep::Offer);
+    }
+
+    #[test]
     fn foreground_watch_arm_is_inert_without_a_console() {
         // Test processes run with redirected stdin: arming must be a
         // silent no-op and dropping must not hang.
