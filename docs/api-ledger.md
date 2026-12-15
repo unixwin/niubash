@@ -1656,16 +1656,19 @@ item rubash::DebugCliPreset
 item rubash::Executor
 item rubash::Token
 item rubash::TokenKind
+item rubash::api::AstRunOutcome
 item rubash::api::BindEntryView
 item rubash::api::BindKindView
 item rubash::api::BindRemovalView
 item rubash::api::BindView
+item rubash::api::BindXRunOutcome
 item rubash::api::CancelToken
 item rubash::api::CandidateKind
 item rubash::api::CompletionAttempt
 item rubash::api::CompletionOutcome
 item rubash::api::CompletionPolicy
 item rubash::api::CompletionView
+item rubash::api::ConsoleSignalHandle
 item rubash::api::Finish
 item rubash::api::FinishDuties
 item rubash::api::FinishOutcome
@@ -1684,6 +1687,25 @@ item rubash::api::TokenKindView
 item rubash::api::TokenRole
 item rubash::api::TokenSpan
 item rubash::api::TokenView
+item rubash::api::bind::BindSpecError
+item rubash::api::bind::BindingSpec
+item rubash::api::bind::DEFAULT_FUNCTION_BINDINGS
+item rubash::api::bind::InputrcEnv
+item rubash::api::bind::READLINE_FUNCTIONS
+item rubash::api::bind::format_invalid_keymap
+item rubash::api::bind::format_macro_plain
+item rubash::api::bind::format_variable_plain
+item rubash::api::bind::parse_inputrc_with_env
+item rubash::api::bind::parse_positional_binding
+item rubash::api::bind::parse_unix_command_spec
+item rubash::api::bind::strip_set_keyword
+item rubash::api::builtin_command_names
+item rubash::api::history_size_limit
+item rubash::api::syntax::builtin_command_names
+item rubash::api::syntax::has_unclosed_input_syntax
+item rubash::api::syntax::heredoc_delimiter_unclosed
+item rubash::api::syntax::script_uses_aliases
+item rubash::api::syntax::script_uses_history
 item rubash::builtins::bind::BindSpecError
 item rubash::builtins::bind::BindingSpec
 item rubash::builtins::bind::DEFAULT_FUNCTION_BINDINGS
@@ -1765,6 +1787,15 @@ variant rubash::TokenKind::Assignment
 variant rubash::TokenKind::BraceExpand
 variant rubash::TokenKind::CommandSubst
 variant rubash::TokenKind::Word
+variant rubash::api::AstRunOutcome::Cancelled
+variant rubash::api::AstRunOutcome::CommandNotFound
+variant rubash::api::AstRunOutcome::Completed
+variant rubash::api::AstRunOutcome::ExitCode
+variant rubash::api::AstRunOutcome::ExpansionFailure
+variant rubash::api::AstRunOutcome::Failed
+variant rubash::api::AstRunOutcome::FatalFunctionError
+variant rubash::api::AstRunOutcome::Return
+variant rubash::api::AstRunOutcome::SigintUnwind
 variant rubash::api::BindKindView::Execute
 variant rubash::api::BindKindView::Function
 variant rubash::api::BindKindView::Macro
@@ -1830,6 +1861,10 @@ method rubash::api::CompletionAttempt::call_function_with_env
 method rubash::api::CompletionAttempt::complete
 method rubash::api::CompletionAttempt::complete_detailed
 method rubash::api::CompletionAttempt::session
+method rubash::api::ConsoleSignalHandle::console_interrupt
+method rubash::api::ConsoleSignalHandle::new
+method rubash::api::ConsoleSignalHandle::offer_console_quit
+method rubash::api::ConsoleSignalHandle::offer_console_stop
 method rubash::api::Finish::final_cwd
 method rubash::api::Finish::finish_all
 method rubash::api::Finish::run_exit_trap
@@ -1854,16 +1889,20 @@ method rubash::api::Session::close_with_report
 method rubash::api::Session::complete
 method rubash::api::Session::complete_detailed
 method rubash::api::Session::completion_view
+method rubash::api::Session::console_signal_handle
 method rubash::api::Session::cwd
+method rubash::api::Session::execute_ast
 method rubash::api::Session::executor
 method rubash::api::Session::executor_mut
 method rubash::api::Session::environment
 method rubash::api::Session::environment_full
 method rubash::api::Session::expand_prompt
 method rubash::api::Session::expand_shell_words
+method rubash::api::Session::find_script_on_path
 method rubash::api::Session::finish_invocation_startup
 method rubash::api::Session::functions
 method rubash::api::Session::glob_filename
+method rubash::api::Session::hangup_death_pending
 method rubash::api::Session::has_compspec
 method rubash::api::Session::has_compspec_at
 method rubash::api::Session::has_special_compspec
@@ -1880,6 +1919,7 @@ method rubash::api::Session::needs_more_input
 method rubash::api::Session::notify_terminal_size
 method rubash::api::Session::options
 method rubash::api::Session::parse
+method rubash::api::Session::poll_pending_traps
 method rubash::api::Session::prepare_line
 method rubash::api::Session::register_binding
 method rubash::api::Session::remove_env
@@ -1887,9 +1927,11 @@ method rubash::api::Session::resolve_shell_path
 method rubash::api::Session::resolve_shell_path_from_env
 method rubash::api::Session::resolve_shell_path_process_entries_from_env
 method rubash::api::Session::run
+method rubash::api::Session::run_bind_x_command
 method rubash::api::Session::run_interactive_stdin
 method rubash::api::Session::run_prompt_command
 method rubash::api::Session::run_stdin
+method rubash::api::Session::script_fd0_line
 method rubash::api::Session::set_history_entries
 method rubash::api::Session::set_history_provider
 method rubash::api::Session::set_last_status
@@ -2027,6 +2069,37 @@ The host half consumes the flag to discard the edit line
 after a widget-window Ctrl+C and syncs the niubash mirror
 of this ledger in the same change; no symbol appears,
 vanishes, or moves tiers.
+Addendum (rubash#4249 Phase-1 contract faces, 2026-12-16, rubash
+PR #4666 + the niubash#1121 host migration): the five Phase-1 gaps
+the niubash census retired behind `engine_seam.rs` publish as
+contract faces. New surface, all recorded in §6:
+`Session::execute_ast` / `Session::poll_pending_traps` over the new
+`AstRunOutcome` classification (the §3.2 parse-transform-execute
+gap and the empty-program command-boundary signal poll),
+`ConsoleSignalHandle` (the `Send + Sync` console-signal injection
+handle: `console_interrupt` over the process-level Ctrl+C mailbox,
+`offer_console_stop` / `offer_console_quit` over the console-stop /
+console-quit accept windows), the `rubash::api::bind` helper
+re-exports (the offline inputrc reader, the spec parsers, the
+plain-form formatters, `READLINE_FUNCTIONS` /
+`DEFAULT_FUNCTION_BINDINGS` — the consumption moves off the
+`rubash::builtins::bind` spelling, whose §6 rows stay recorded for
+the still-pub symbols), the scattered executor faces as Session
+methods (`run_bind_x_command`, with `BindXRunOutcome` now exported
+through the api root, `hangup_death_pending`,
+`find_script_on_path`, `script_fd0_line`), and the
+`rubash::api::syntax` admission predicates plus
+`builtin_command_names` and `rubash::api::history_size_limit`.
+Retired consumer rows: every retained row of the niubash
+`engine_seam` census — the tier-C executor-door rows (the pending
+trap, the host-rewritten AST, `bind -x`, the hangup mark, the
+script-operand PATH search, the fd-0 line reader), the
+`script_driver` console-injection trio, the 16
+`rubash::builtins::bind` penetrations, the history size-limit read,
+and the script-route admission family. The niubash-side
+`api_seam_ratchet.rs` structure ratchet replaces the retired
+engine-seam ratchet with zero exemptions (the scanner file is its
+only exclusion).
 Ledger v1, 2026-10-25. Update rule: any change to the consumed
 surface (a symbol appears, vanishes, or moves tiers) updates this
 file — both copies — in the same change that causes it, with the
