@@ -108,6 +108,18 @@
 //!   `ctrl_c`, on a thread that holds no `Session`. Same retirement as
 //!   the Ctrl+C row (the `Send + Sync` interrupt handle of
 //!   rubash#4249 Phase 1).
+//! - [`inject_console_ctrl_quit`] (Windows only, niubash#1215) wraps
+//!   `script_driver::inject_console_ctrl_quit`, the engine's accept face
+//!   for a console Ctrl+\ (rubash#4607, the SIGQUIT twin of the ^Z face
+//!   above). It returns whether a quit-eligible foreground wait held an
+//!   open quit window and took the quit request — the job dies with
+//!   `$? = 131` and a `Quit` notice, the shell survives — which is again
+//!   exactly the fact the host's input watch cannot compute: the engine
+//!   owns those waits and the terminal-ownership fact behind them, and a
+//!   `false` (shell holds the terminal, or SIGQUIT is ignored) is GNU's
+//!   interactive SIG_IGN — the press is a no-op, never a self-signal.
+//!   Caller: `ForegroundWatch` in `ctrl_c`, on a thread that holds no
+//!   `Session`. Same retirement as the Ctrl+C row.
 //! - [`bind`] re-exports the `bind` builtin's spec parsers and
 //!   plain-form formatters, its default function table and funmap,
 //!   and the offline inputrc reader. Callers: the inputrc reader
@@ -320,6 +332,30 @@ pub(crate) fn inject_console_ctrl_c() {
 #[cfg(windows)]
 pub(crate) fn inject_console_ctrl_z() -> bool {
     rubash::script_driver::inject_console_ctrl_z()
+}
+
+/// Offer a console Ctrl+\ (`0x1c`, the terminal's SIGQUIT) to the engine's
+/// foreground-quit face and report whether it took it (niubash#1215; the
+/// engine half is rubash#4607, the Ctrl+\ twin of the Ctrl+Z face above,
+/// mirroring rubash#3467's console_stop). GNU never lets an interactive
+/// shell die from Ctrl+\ (`sig.c:333` sets SIGQUIT to SIG_IGN for the
+/// shell itself): the terminal delivers SIGQUIT to the foreground job's
+/// process group, so a foreground child dies (`$? = 131`, `Quit` notice)
+/// while the shell survives. The engine owns the quit-eligible foreground
+/// waits (external children, the virtual `sleep`, `fg`'s wait), so only it
+/// can answer "was a job armed to receive this": `true` means an
+/// interactive foreground wait held an open quit window, the request
+/// landed on that wait's job and the caller must consume the key record;
+/// `false` means the shell itself held the terminal (prompt idle) or
+/// SIGQUIT is ignored (`trap '' QUIT`) and the press is a no-op (GNU's
+/// interactive SIG_IGN). The request never enters the shell's self-signal
+/// mailbox, so a QUIT trap never fires for it and a `false` answer is
+/// safe to drop. A host-side gate cannot answer this — in-process waits
+/// are invisible outside the engine. Unix always answers `false`: the
+/// kernel delivers SIGQUIT to the foreground process group itself.
+#[cfg(windows)]
+pub(crate) fn inject_console_ctrl_quit() -> bool {
+    rubash::script_driver::inject_console_ctrl_quit()
 }
 
 /// The engine's heredoc arm of the read-time EOF gate: a heredoc

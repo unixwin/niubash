@@ -13207,6 +13207,164 @@ complete -F _envtooldyn_hook envtooldyn
         );
     }
 
+    /// niubash#1215: a console Ctrl-\ (the terminal's SIGQUIT) offered
+    /// through the host seam while a foreground command runs in an
+    /// interactive session kills that job with SIGQUIT — `$? = 131` and
+    /// the synchronous `Quit` notice — while the shell survives and
+    /// takes the next line (GNU jobs.c:3064 wait_for's shape, where the
+    /// terminal delivers SIGQUIT to the foreground process group and
+    /// the interactive shell's own SIGQUIT stays SIG_IGN, sig.c:333).
+    /// The delivery here is the genuine Windows face the ForegroundWatch
+    /// dispatches — `engine_seam::inject_console_ctrl_quit`, the engine
+    /// face of rubash#4607 — injected from a side thread exactly like
+    /// the issue698 Ctrl+C pins above. The `exec 2>` capture is the
+    /// rubash issue4607 regression's own mechanism: the notice is the
+    /// engine's stderr write. Windows-only: the seam is the Windows
+    /// transport (on unix the kernel delivers SIGQUIT itself).
+    #[cfg(windows)]
+    #[test]
+    fn issue1215_console_ctrl_quit_during_foreground_command_kills_job_with_131() {
+        use std::time::{Duration, Instant};
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+        let _sleep_link = issue698_make_sleep_resolvable(&mut shell);
+        let err_dir = unique_temp_dir("niu-issue1215-quit-err");
+        std::fs::create_dir_all(&err_dir).expect("create quit stderr dir");
+        let err_file = err_dir.join("err.txt");
+        // The Quit notice is the engine's stderr write; point the
+        // session's stderr at a file to capture it (the rubash issue4607
+        // regression's own capture; the forward-slash rewrite keeps the
+        // redirect word off the Windows backslash escapes).
+        let err_target = err_file.display().to_string().replace('\\', "/");
+        assert_eq!(
+            shell
+                .execute_interactive_line(&format!("exec 2>{err_target}"))
+                .unwrap(),
+            0
+        );
+
+        let injector = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(300));
+            crate::engine_seam::inject_console_ctrl_quit()
+        });
+        let started = Instant::now();
+        let code = shell.execute_interactive_line("sleep 10").unwrap();
+        let accepted = injector.join().unwrap();
+        assert!(
+            accepted,
+            "the foreground wait's quit window must take the request"
+        );
+        assert_eq!(
+            code, 131,
+            "the foreground sleep dies by SIGQUIT (128+SIGQUIT)"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the foreground sleep must die on the quit request, not run to completion"
+        );
+        assert_eq!(
+            shell.take_session_exit_jump(),
+            None,
+            "an interactive Ctrl-\\ is the foreground job's death, not a session exit"
+        );
+        // The session survives: the next submission runs normally.
+        assert_eq!(shell.execute_interactive_line("true").unwrap(), 0);
+        assert!(
+            std::fs::read_to_string(&err_file)
+                .unwrap_or_default()
+                .contains("Quit"),
+            "expected the Quit signal notice on the session stderr"
+        );
+        let _ = std::fs::remove_dir_all(&err_dir);
+    }
+
+    /// niubash#1215 refusal arm: with no foreground wait holding a quit
+    /// window (the shell owns the terminal — prompt idle, or between
+    /// commands of the same line) the engine refuses the request and the
+    /// press is a no-op, GNU's interactive SIG_IGN (sig.c:333): no
+    /// delivery, no self-signal, no notice, and the shell answers the
+    /// next line as usual.
+    #[cfg(windows)]
+    #[test]
+    fn issue1215_console_ctrl_quit_with_no_foreground_wait_is_a_no_op() {
+        use std::time::Duration;
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+        let _sleep_link = issue698_make_sleep_resolvable(&mut shell);
+
+        assert!(
+            !crate::engine_seam::inject_console_ctrl_quit(),
+            "no quit window: the shell's SIG_IGN drops the Ctrl-\\"
+        );
+        // After a foreground command settled, its window is closed too:
+        // a late press is refused the same way.
+        assert_eq!(shell.execute_interactive_line("sleep 2").unwrap(), 0);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(
+            !crate::engine_seam::inject_console_ctrl_quit(),
+            "a closed window must not leak acceptance to the next offer"
+        );
+        assert_eq!(shell.execute_interactive_line("true").unwrap(), 0);
+        assert_eq!(shell.take_session_exit_jump(), None);
+    }
+
+    /// niubash#1215 ignored-SIGQUIT arm (the rubash issue4607 regression's
+    /// host-face twin): with `trap '' QUIT` the foreground child inherits
+    /// SIG_IGN across exec, so no quit window arms, the engine refuses
+    /// mid-wait and the command runs to completion — the press is the
+    /// no-op the ignore asked for. `trap - QUIT` restores the window.
+    #[cfg(windows)]
+    #[test]
+    fn issue1215_trap_ignore_makes_console_ctrl_quit_a_no_op_and_trap_minus_restores_it() {
+        use std::time::{Duration, Instant};
+        let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _cwd_guard = CwdGuard::capture();
+        let mut shell = test_shell(HookConfig::default());
+        shell.enter_interactive();
+        let _sleep_link = issue698_make_sleep_resolvable(&mut shell);
+        assert_eq!(shell.execute_interactive_line("trap '' QUIT").unwrap(), 0);
+
+        let injector = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(300));
+            crate::engine_seam::inject_console_ctrl_quit()
+        });
+        let started = Instant::now();
+        let code = shell.execute_interactive_line("sleep 2").unwrap();
+        let accepted = injector.join().unwrap();
+        assert!(
+            !accepted,
+            "trap '' QUIT must suppress the foreground quit window"
+        );
+        assert_eq!(code, 0);
+        assert!(
+            started.elapsed() >= Duration::from_millis(1800),
+            "an ignored SIGQUIT must not cut the command short"
+        );
+        assert_eq!(shell.execute_interactive_line("trap - QUIT").unwrap(), 0);
+
+        let injector = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(300));
+            crate::engine_seam::inject_console_ctrl_quit()
+        });
+        let started = Instant::now();
+        let code = shell.execute_interactive_line("sleep 10").unwrap();
+        let accepted = injector.join().unwrap();
+        assert!(
+            accepted,
+            "trap - QUIT must restore the foreground quit window"
+        );
+        assert_eq!(code, 131);
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the restored quit window must kill the foreground sleep"
+        );
+        assert_eq!(shell.take_session_exit_jump(), None);
+    }
+
     /// niubash#863 (slice 2): the reader-batch route's signal-discard
     /// arm. An untrapped Ctrl+C during a foreground command inside a
     /// `;` batch is a DISCARD (rubash#1662): the batch's group

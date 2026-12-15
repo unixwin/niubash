@@ -60,6 +60,29 @@
 //! later command of the same line can be stopped too. See
 //! [`CtrlZDelivery`].
 //!
+//! niubash#1215: the same watch is the delivery face for a foreground
+//! Ctrl+\ — the terminal's SIGQUIT. A console has no quit event
+//! (`CTRL_BREAK` is the chord Windows reserves, and no `CTRL_QUIT`
+//! exists), so a Ctrl-\ press is only a queued `0x1c` key record, and
+//! while a foreground command runs nobody would act on it. GNU's
+//! terminal turns it into SIGQUIT for the foreground job, which dies
+//! (`$? = 131`, `Quit` notice) while the shell survives and returns to
+//! its prompt; an interactive shell itself never dies by Ctrl-\ (`sig.c`
+//! sets SIGQUIT to SIG_IGN), so with no foreground job the press is a
+//! no-op. The watch offers a queued `0x1c` record to the engine's
+//! foreground-quit face through
+//! [`crate::engine_seam::inject_console_ctrl_quit`] (the driver hook of
+//! rubash#4607) under the same #724 processed-input gate (a raw-mode
+//! program owns `0x1c` as data), and consumes the record only when the
+//! engine accepted it — the request then lands on the innermost open
+//! quit window, whose wait terminates the job with SIGQUIT. A refusal
+//! (the shell holds the terminal, or `trap '' QUIT`) is GNU's
+//! interactive SIG_IGN: no delivery, no self-signal, and the record is
+//! held for its eventual reader past the same grace window the ^Z leg
+//! uses (the engine's spawn race applies here too). The delivery is not
+//! one-shot — every foreground command's wait holds its own window. See
+//! [`CtrlQuitDelivery`].
+//!
 //! niubash#971: the same handler must also answer console close /
 //! logoff / shutdown events (`CTRL_CLOSE_EVENT` and kin), which the
 //! old code passed through (`return 0`) so the default handler called
@@ -668,6 +691,36 @@ pub(crate) fn is_ctrl_z_key_record(
         && matches!(unicode_char, 0 | 0x5A | 0x7A)
 }
 
+/// niubash#1215: does a console input record carry a Ctrl+\ press?
+/// The [`is_ctrl_z_key_record`] shapes for the backslash chord:
+/// - the FS unit (0x1c) — the byte a terminal delivers for Ctrl-\ (and
+///   what the console itself reports for a real press of the chord);
+/// - the backslash key (VK_OEM_5, 0xDC) with a Ctrl modifier and no
+///   Shift — the `WriteConsoleInputW` injector form (char unit NUL or
+///   the backslash itself; the layout's shifted `|` is not this chord).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn is_ctrl_quit_key_record(
+    is_key_event: bool,
+    key_down: bool,
+    unicode_char: u16,
+    virtual_key: u16,
+    control_state: u32,
+) -> bool {
+    if !is_key_event || !key_down {
+        return false;
+    }
+    if unicode_char == 0x1c {
+        return true;
+    }
+    const VK_OEM_5: u16 = 0xDC;
+    const CTRL_PRESSED: u32 = 0x0008 | 0x0004;
+    const SHIFT_PRESSED: u32 = 0x0010;
+    virtual_key == VK_OEM_5
+        && control_state & CTRL_PRESSED != 0
+        && control_state & SHIFT_PRESSED == 0
+        && matches!(unicode_char, 0 | 0x5C)
+}
+
 /// niubash#877: what the watch does with a queued Ctrl+Z on one wake.
 #[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -726,6 +779,80 @@ impl CtrlZDelivery {
     }
 
     /// Record the engine's answer to an [`CtrlZStep::Offer`].
+    pub(crate) fn offered(&mut self, accepted: bool, now: std::time::Instant) {
+        if accepted {
+            self.refused_since = None;
+        } else if self.refused_since.is_none() {
+            self.refused_since = Some(now);
+        }
+    }
+}
+
+/// niubash#1215: what the watch does with a queued Ctrl+\ on one wake.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CtrlQuitStep {
+    /// Nothing to do this wake.
+    Idle,
+    /// Offer the record to the engine's foreground-quit face.
+    Offer,
+    /// A record is queued but the engine refused it and the grace
+    /// window is over: the press was GNU's interactive SIG_IGN (the
+    /// shell held the terminal, or `trap '' QUIT` ignores SIGQUIT) —
+    /// leave it to whoever reads the input next and back off instead
+    /// of spinning on the signaled input handle.
+    Hold,
+}
+
+/// niubash#1215: the watch's Ctrl+\ decision, kept as a small state
+/// machine so it is testable off Windows (time is passed in). The
+/// [`CtrlZDelivery`] twin over the engine's quit face (rubash#4607):
+///
+/// - No `0x1c` record queued: idle, and any earlier refusal is
+///   forgotten.
+/// - Processed input off (#724): the record is the raw-mode program's
+///   data; idle.
+/// - Otherwise offer it to the engine. The engine accepts only while a
+///   quit-eligible foreground wait holds an open quit window
+///   (rubash#4607) — the spawn of a command takes a moment, so a Ctrl-\
+///   pressed right as the line starts is re-offered for
+///   [`CtrlQuitDelivery::GRACE`] after the first refusal. Past the
+///   grace window the record is stale for this purpose (GNU's
+///   interactive SIG_IGN drops a Ctrl-\ that lands while the shell
+///   itself holds the terminal) and is held for its eventual reader,
+///   never re-offered while it stays queued. Acceptance is not
+///   one-shot: the accepting wait dies with its window and the next
+///   command's wait holds its own.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Default)]
+pub(crate) struct CtrlQuitDelivery {
+    refused_since: Option<std::time::Instant>,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl CtrlQuitDelivery {
+    pub(crate) const GRACE: std::time::Duration = std::time::Duration::from_millis(250);
+
+    pub(crate) fn step(
+        &mut self,
+        record_is_ctrl_quit: bool,
+        processed_input_enabled: bool,
+        now: std::time::Instant,
+    ) -> CtrlQuitStep {
+        if !record_is_ctrl_quit {
+            self.refused_since = None;
+            return CtrlQuitStep::Idle;
+        }
+        if !processed_input_enabled {
+            return CtrlQuitStep::Idle;
+        }
+        match self.refused_since {
+            Some(since) if now.duration_since(since) >= Self::GRACE => CtrlQuitStep::Hold,
+            _ => CtrlQuitStep::Offer,
+        }
+    }
+
+    /// Record the engine's answer to an [`CtrlQuitStep::Offer`].
     pub(crate) fn offered(&mut self, accepted: bool, now: std::time::Instant) {
         if accepted {
             self.refused_since = None;
@@ -797,6 +924,14 @@ fn take_self_forwarded_ctrl_c() -> bool {
 /// see console stdin); the only consumption is the single Ctrl+C record
 /// at the moment the command is being aborted anyway. One-shot per arm:
 /// after a delivery the watch thread exits.
+///
+/// The same peek serves the two further console chords that are never
+/// server events, only queued key records, offered to the engine under
+/// the same gate: Ctrl+Z (niubash#877, [`CtrlZDelivery`], the engine
+/// stop face) and Ctrl-\ (niubash#1215, [`CtrlQuitDelivery`], the
+/// engine foreground-quit face of rubash#4607). Unlike the Ctrl+C arm
+/// those deliveries are not one-shot — the record is consumed only when
+/// the engine accepted the offer, and the watch keeps watching.
 pub struct ForegroundWatch {
     // Held only for its Drop (disarming stops the watcher thread);
     // the value itself is never read.
@@ -835,8 +970,8 @@ mod watch_imp {
     use windows_sys::Win32::System::Threading::{Sleep, WaitForSingleObject};
 
     use super::{
-        is_ctrl_c_key_record, is_ctrl_z_key_record, mark_self_forwarded_ctrl_c, CtrlZDelivery,
-        CtrlZStep,
+        is_ctrl_c_key_record, is_ctrl_quit_key_record, is_ctrl_z_key_record,
+        mark_self_forwarded_ctrl_c, CtrlQuitDelivery, CtrlQuitStep, CtrlZDelivery, CtrlZStep,
     };
     use crate::typeahead_guard::stdin_console_handle;
 
@@ -900,6 +1035,7 @@ mod watch_imp {
 
     fn run(conin: HANDLE, stop: Arc<AtomicBool>) {
         let mut ctrl_z = CtrlZDelivery::default();
+        let mut ctrl_quit = CtrlQuitDelivery::default();
         loop {
             if stop.load(Ordering::SeqCst) {
                 return;
@@ -938,6 +1074,27 @@ mod watch_imp {
                     }
                 }
                 CtrlZStep::Hold => {}
+            }
+            // niubash#1215: the Ctrl+\ leg (see CtrlQuitDelivery). Same
+            // shape as the ^Z leg: the engine's answer is the accept
+            // handshake over its foreground-quit face — it takes the
+            // request only while a quit-eligible foreground wait holds
+            // an open quit window (rubash#4607), so a Ctrl-\ that lands
+            // while the shell itself holds the terminal (or under
+            // `trap '' QUIT`) is refused and the press is a no-op (GNU's
+            // interactive SIG_IGN), the record staying queued for the
+            // re-offer (`Hold`) exactly as the ^Z leg holds a refused
+            // record.
+            match ctrl_quit.step(queued.ctrl_quit, processed, std::time::Instant::now()) {
+                CtrlQuitStep::Idle => {}
+                CtrlQuitStep::Offer => {
+                    let accepted = crate::engine_seam::inject_console_ctrl_quit();
+                    ctrl_quit.offered(accepted, std::time::Instant::now());
+                    if accepted {
+                        consume_first_record(conin, record_is_ctrl_quit);
+                    }
+                }
+                CtrlQuitStep::Hold => {}
             }
             // niubash#1094, now the ONE cadence yield for both legs:
             // the input handle is level-triggered — a non-empty queue
@@ -991,10 +1148,28 @@ mod watch_imp {
         )
     }
 
+    /// niubash#1215: the Ctrl+\ twin of [`record_is_ctrl_c`].
+    fn record_is_ctrl_quit(record: &INPUT_RECORD) -> bool {
+        if record.EventType != KEY_EVENT as u16 {
+            return false;
+        }
+        // SAFETY: EventType is KEY_EVENT, so the KeyEvent arm is active.
+        let key = unsafe { &record.Event.KeyEvent };
+        is_ctrl_quit_key_record(
+            true,
+            key.bKeyDown != 0,
+            // SAFETY: union read of the active KeyEvent arm.
+            unsafe { key.uChar.UnicodeChar },
+            key.wVirtualKeyCode,
+            key.dwControlKeyState,
+        )
+    }
+
     /// What one peek of the first [`PEEK_DEPTH`] records holds.
     struct Queued {
         ctrl_c: bool,
         ctrl_z: bool,
+        ctrl_quit: bool,
     }
 
     fn peek_queued(conin: HANDLE) -> Queued {
@@ -1006,12 +1181,14 @@ mod watch_imp {
             return Queued {
                 ctrl_c: false,
                 ctrl_z: false,
+                ctrl_quit: false,
             };
         }
         buffer.truncate(read as usize);
         Queued {
             ctrl_c: buffer.iter().any(record_is_ctrl_c),
             ctrl_z: buffer.iter().any(record_is_ctrl_z),
+            ctrl_quit: buffer.iter().any(record_is_ctrl_quit),
         }
     }
 
