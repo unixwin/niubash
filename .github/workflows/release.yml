@@ -2020,7 +2020,7 @@ jobs:
           # must not leak stale files master has deleted; git pathspec
           # checkout overlays, it never deletes.
           if (Test-Path scripts/journey) { Remove-Item -Recurse -Force scripts/journey }
-          git checkout origin/master -- scripts/journey
+          git checkout origin/main -- scripts/journey
 
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
@@ -2060,7 +2060,7 @@ jobs:
       # re-assert keeps the self-check self-contained against reordering.
       - name: Verdict-exit contract self-check
         run: |
-          git checkout origin/master -- scripts/journey
+          git checkout origin/main -- scripts/journey
           python scripts/journey/test_verdict_exit.py
 
       - name: Run the golden user journey
@@ -2069,7 +2069,7 @@ jobs:
           # Same delivery as the self-check above: scripts/journey straight
           # from origin/master's git object store (no temp dirs, no
           # Copy-Item semantics — runs 2-8, 38481728706).
-          git checkout origin/master -- scripts/journey
+          git checkout origin/main -- scripts/journey
           python scripts/journey/golden-journey.py `
             (Resolve-Path target/release/niu.exe) `
             --artifacts journey-artifacts
@@ -2275,7 +2275,7 @@ jobs:
       - name: Run the per-asset timing budget gate
         shell: pwsh
         run: |
-          git checkout origin/master -- scripts/perf
+          git checkout origin/main -- scripts/perf
           $ombArg = if (Test-Path ..\oh-my-bash\.git) { (Resolve-Path ..\oh-my-bash).Path } else { "" }
           $bashitArg = if (Test-Path ..\bash-it\.git) { (Resolve-Path ..\bash-it).Path } else { "" }
           python scripts/perf/asset-timing.py `
