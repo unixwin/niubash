@@ -16,10 +16,10 @@ use crate::config::{
     CompletionInteraction, CompletionStyle, EditorMode, MenuConfig, NativeWidgetBinding,
     NativeWidgetConfig,
 };
-use crate::engine_seam::bind;
 use crate::history::LiveFileBackedHistory;
 use crate::shell::Shell;
 use crate::syntax_highlighting::NiubashSyntaxHighlighter;
+use rubash::api::bind;
 use rubash::api::{Session, SessionHistoryWrite};
 use ruline::{
     default_emacs_keybindings, default_vi_insert_keybindings, default_vi_normal_keybindings,
@@ -9614,7 +9614,7 @@ mod tests {
 
     /// niubash#630 gap list: the **whole GNU default bind table** must
     /// mirror. rust line: the engine's `DEFAULT_FUNCTION_BINDINGS` (read
-    /// through `engine_seam::bind`) is the table `bind -p` prints for a
+    /// through `rubash::api::bind`) is the table `bind -p` prints for a
     /// fresh bash 5.3, so feeding it through the bridge is the
     /// compatibility gate for "GNU habits as the default".
     ///
@@ -9625,19 +9625,18 @@ mod tests {
     /// grouped residue; any *new* unmapped key is a regression.
     #[test]
     fn gnu_default_bind_table_mirrors_except_known_gaps() {
-        let entries: Vec<rubash::api::BindEntryView> =
-            crate::engine_seam::bind::DEFAULT_FUNCTION_BINDINGS
-                .iter()
-                .map(|(keyseq, name)| rubash::api::BindEntryView {
-                    keyseq: (*keyseq).to_string(),
-                    bytes: decode_keyseq_bytes(keyseq).unwrap_or_default(),
-                    kind: rubash::api::BindKindView::Function {
-                        name: (*name).to_string(),
-                    },
-                    keymap: "emacs-standard".to_string(),
-                    dump: String::new(),
-                })
-                .collect();
+        let entries: Vec<rubash::api::BindEntryView> = rubash::api::bind::DEFAULT_FUNCTION_BINDINGS
+            .iter()
+            .map(|(keyseq, name)| rubash::api::BindEntryView {
+                keyseq: (*keyseq).to_string(),
+                bytes: decode_keyseq_bytes(keyseq).unwrap_or_default(),
+                kind: rubash::api::BindKindView::Function {
+                    name: (*name).to_string(),
+                },
+                keymap: "emacs-standard".to_string(),
+                dump: String::new(),
+            })
+            .collect();
 
         // niubash#768: table-identity gate (see the pin above). Runs
         // before the mirror so an engine-table drift window reports

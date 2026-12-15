@@ -320,9 +320,12 @@ mod simulated_namespace_tests {
         // the promotion landed via rubash#2015.
         assert!(got.contains("/dev/zero"));
         assert!(got.contains("/dev/full"));
-        // Spellings the registry does not simulate stay unlisted:
-        // /dev/tty is deliberately unclassified (Filesystem) today.
-        assert!(!got.iter().any(|value| value.contains("tty")));
+        // The listing is re-derived from the registry itself
+        // (niubash#688): rubash#4470 promoted /dev/tty into the served
+        // family (its open faces answer every spelling - ENXIO without
+        // a controlling terminal, the console device with one), so
+        // hiding the name would hide a served family.
+        assert!(got.contains("/dev/tty"));
     }
 
     #[test]

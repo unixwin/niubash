@@ -50,8 +50,10 @@
 //! job, which stops (the shell sees the stop through its WUNTRACED
 //! wait; `jobs` lists it, `fg`/`bg` resume it). The watch offers a
 //! queued ^Z record to the engine's stop face through
-//! [`crate::engine_seam::inject_console_ctrl_z`] (the driver hook of
-//! rubash#3467, behind the #1121 seam) under the same #724
+//! `rubash::api::ConsoleSignalHandle::offer_console_stop` (the
+//! `Send + Sync` contract handle of rubash#4249 Phase 1 over the
+//! rubash#3467 driver hook — the #1121 seam row retired behind it)
+//! under the same #724
 //! processed-input gate (a raw-mode program owns `0x1a` as data), and
 //! consumes the record only when the engine accepted it — at any other
 //! moment the shell itself is "in the foreground" and the record stays
@@ -71,8 +73,9 @@
 //! sets SIGQUIT to SIG_IGN), so with no foreground job the press is a
 //! no-op. The watch offers a queued `0x1c` record to the engine's
 //! foreground-quit face through
-//! [`crate::engine_seam::inject_console_ctrl_quit`] (the driver hook of
-//! rubash#4607) under the same #724 processed-input gate (a raw-mode
+//! `rubash::api::ConsoleSignalHandle::offer_console_quit` (the same
+//! contract handle over the rubash#4607 driver hook) under the same
+//! #724 processed-input gate (a raw-mode
 //! program owns `0x1c` as data), and consumes the record only when the
 //! engine accepted it — the request then lands on the innermost open
 //! quit window, whose wait terminates the job with SIGQUIT. A refusal
@@ -205,7 +208,7 @@ unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> i32 {
         // waiting for it to finish. At the reedline prompt the console is
         // in raw mode so this handler rarely fires; the `0x03` keystroke
         // path is Signal::CtrlC + consume_ctrl_c.
-        crate::engine_seam::inject_console_ctrl_c();
+        rubash::api::ConsoleSignalHandle::new().console_interrupt();
         return 1; // handled — don't terminate the shell
     }
     if classify_console_control_event(ctrl_type) == ConsoleControlAction::RequestSessionEnd {
@@ -388,7 +391,7 @@ fn handle_console_close() {
             // so nothing stays queued for the EXIT trap's first
             // boundary). The foreground child itself receives the
             // close event directly and dies by default.
-            crate::engine_seam::inject_console_ctrl_c();
+            rubash::api::ConsoleSignalHandle::new().console_interrupt();
         }
     }
     if CONSOLE_CLOSE.wait_done(std::time::Duration::from_millis(CLOSE_FLUSH_WAIT_MS)) {
@@ -516,7 +519,7 @@ pub fn queue_prompt_sigint(handler_already_queued: bool) {
     }
     #[cfg(windows)]
     {
-        crate::engine_seam::inject_console_ctrl_c();
+        rubash::api::ConsoleSignalHandle::new().console_interrupt();
     }
     #[cfg(not(windows))]
     {
@@ -1067,7 +1070,7 @@ mod watch_imp {
             match ctrl_z.step(queued.ctrl_z, processed, std::time::Instant::now()) {
                 CtrlZStep::Idle => {}
                 CtrlZStep::Offer => {
-                    let accepted = crate::engine_seam::inject_console_ctrl_z();
+                    let accepted = rubash::api::ConsoleSignalHandle::new().offer_console_stop();
                     ctrl_z.offered(accepted, std::time::Instant::now());
                     if accepted {
                         consume_first_record(conin, record_is_ctrl_z);
@@ -1088,7 +1091,7 @@ mod watch_imp {
             match ctrl_quit.step(queued.ctrl_quit, processed, std::time::Instant::now()) {
                 CtrlQuitStep::Idle => {}
                 CtrlQuitStep::Offer => {
-                    let accepted = crate::engine_seam::inject_console_ctrl_quit();
+                    let accepted = rubash::api::ConsoleSignalHandle::new().offer_console_quit();
                     ctrl_quit.offered(accepted, std::time::Instant::now());
                     if accepted {
                         consume_first_record(conin, record_is_ctrl_quit);
@@ -1215,7 +1218,7 @@ mod watch_imp {
         // process, and its handler must not queue a second note or set
         // the prompt flag for an event the watch already accounted.
         mark_self_forwarded_ctrl_c();
-        crate::engine_seam::inject_console_ctrl_c();
+        rubash::api::ConsoleSignalHandle::new().console_interrupt();
         if unsafe { GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0) } == 0 {
             let _ = super::take_self_forwarded_ctrl_c();
         }

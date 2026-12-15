@@ -84,13 +84,13 @@ impl CommandCompleter {
 
     /// Get shell builtins owned by rubash.
     ///
-    /// Reads the canonical builtin list straight from rubash
-    /// (`Executor::builtin_command_names`, through the engine seam until
-    /// the contract exports it, niubash#1121) instead of keeping a
-    /// hardcoded copy here, so the two never drift when builtins are
-    /// added or removed upstream.
+    /// Reads the canonical builtin list straight from the contract
+    /// (`rubash::api::builtin_command_names`, the rubash#4249 Phase-1
+    /// export the niubash#1121 seam row retired behind) instead of
+    /// keeping a hardcoded copy here, so the two never drift when
+    /// builtins are added or removed upstream.
     pub fn get_builtin_commands() -> Vec<String> {
-        crate::engine_seam::builtin_command_names()
+        rubash::api::builtin_command_names()
             .iter()
             .map(|s| s.to_string())
             .collect()
