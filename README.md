@@ -55,7 +55,7 @@ sudo apt update && sudo apt install niubash
 **Scoop** installs the portable zip and shims `niu` onto `PATH`. The Extras-bucket submission ([ScoopInstaller/Extras#19334](https://github.com/ScoopInstaller/Extras/pull/19334)) is still in review; once it merges, use `scoop bucket add extras` and `scoop install niubash`. Until then:
 
 ```powershell
-scoop install https://raw.githubusercontent.com/unixwin/niubash/master/installer/scoop/niubash.json
+scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json
 ```
 
 **Which Windows archive?** Prefer `.tar.gz` (`tar -xf niubash-v*-win-x64.tar.gz`, built into Windows 10+): it restores the bundled git/awk payload's hardlinks, so the extracted tree stays small. `.7z` is the smallest download but expands the duplicated payload content. `.zip` is for tooling that only speaks zip; it cannot represent the hardlinks and is much larger. The full packaging contract is in [installer.md](docs/src/installer.md).
