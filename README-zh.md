@@ -55,7 +55,7 @@ sudo apt update && sudo apt install niubash
 **Scoop** 安装便携 zip 并将 `niu` shim 挂上 `PATH`。Extras 仓库的提交（[ScoopInstaller/Extras#19334](https://github.com/ScoopInstaller/Extras/pull/19334)）仍在审核中；合并后即可 `scoop bucket add extras` 再 `scoop install niubash`。在此之前可直接通过仓内参考 manifest 安装：
 
 ```powershell
-scoop install https://raw.githubusercontent.com/unixwin/niubash/master/installer/scoop/niubash.json
+scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json
 ```
 
 **选哪个 Windows 归档？** 优先选择 `.tar.gz`（`tar -xf niubash-v*-win-x64.tar.gz`，Windows 10+ 自带）：解包时会还原随包 git/awk 载荷的硬链接，解压目录体积更小。`.7z` 下载体积最小，但会展开重复载荷内容。`.zip` 仅用于只认 zip 的工具链；它无法表示硬链接，体积要大得多。完整打包契约见 [installer.md](docs/src/installer.md)。
