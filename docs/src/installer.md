@@ -38,10 +38,10 @@ scoop update niubash
 ```
 
 Until then, install straight from the in-repo reference manifest
-(`installer/scoop/niubash.json`, the same content as the Extras submission):
+(`installer/scoop/niubash.json` on `main`):
 
 ```pwsh
-scoop install https://raw.githubusercontent.com/unixwin/niubash/master/installer/scoop/niubash.json
+scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json
 ```
 
 The manifest carries `checkver` (GitHub releases) and `autoupdate`
