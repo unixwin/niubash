@@ -248,5 +248,5 @@ fn same_as_current_exe(path: &Path) -> bool {
 }
 
 #[cfg(test)]
-#[path = "bash_tests.rs"]
+#[path = "../bash_shim_tests.rs"]
 mod tests;
