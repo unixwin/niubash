@@ -302,7 +302,13 @@ fn compspec_remote_path_replaces_only_the_path() {
     let shell = std::rc::Rc::new(std::cell::RefCell::new(shell));
     let state = Arc::new(Mutex::new(CompletionState::new(PathBuf::from("."))));
     let mut completer = NiubashCompleter::with_shell(state, shell.clone());
-    for prefix in ["scp h2:", "scp jan@h2:", "scp "] {
+    for prefix in [
+        "scp h2:",
+        "scp jan@h2:",
+        "scp ",
+        r#"scp "h2":"#,
+        r"scp h\2:",
+    ] {
         let mut line = format!("{prefix}/opt/ha/con");
         let suggestions = completer.complete(&line, line.len());
         assert_eq!(suggestions.len(), 1);
@@ -321,14 +327,19 @@ fn compspec_remote_path_replaces_only_the_path() {
         .borrow_mut()
         .execute_script("_remote() { COMPREPLY=(h2:/opt/ha/config/); }")
         .unwrap();
-    let line = "scp h2:/opt/ha/con";
-    let suggestions = completer.complete(line, line.len());
-    assert_eq!(suggestions[0].span.start, "scp ".len());
+    for host in ["h2", r#""h2""#, r"h\2"] {
+        let mut line = format!("scp {host}:/opt/ha/con");
+        let suggestions = completer.complete(&line, line.len());
+        let s = &suggestions[0];
+        line.replace_range(s.span.start..s.span.end, &s.value);
+        assert_eq!(line, "scp h2:/opt/ha/config/");
+    }
 
     shell
         .borrow_mut()
         .execute_script("COMP_WORDBREAKS=' ='; _remote() { COMPREPLY=(/opt/ha/config/); }")
         .unwrap();
+    let line = "scp h2:/opt/ha/con";
     let suggestions = completer.complete(line, line.len());
     assert_eq!(suggestions[0].span.start, "scp ".len());
 }

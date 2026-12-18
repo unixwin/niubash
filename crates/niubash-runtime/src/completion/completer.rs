@@ -861,8 +861,19 @@ impl NiubashCompleter {
                         // The editor's shell-word span also includes the host.
                         let typed = input.get(word_start..cursor_pos).unwrap_or_default();
                         if let Some(prefix) = colon_completion_prefix(typed, &env_vars) {
+                            // A full reply may omit the user's quoting. Compare
+                            // both spellings, but edit at the raw byte offset.
+                            let view = prefix
+                                .contains(['\'', '"', '\\'])
+                                .then(|| run.attempt.session().token_view(prefix));
+                            let plain = view
+                                .as_ref()
+                                .and_then(|v| v.word_at(prefix.len()))
+                                .map(|word| word.value.as_str());
                             for suggestion in &mut suggestions {
-                                if !suggestion.value.starts_with(prefix) {
+                                if !suggestion.value.starts_with(prefix)
+                                    && !plain.is_some_and(|p| suggestion.value.starts_with(p))
+                                {
                                     suggestion.span.start = word_start + prefix.len();
                                 }
                             }
