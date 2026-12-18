@@ -323,16 +323,21 @@ fn compspec_remote_path_replaces_only_the_path() {
         let suggestions = completer.complete(line, line.len());
         assert_eq!(suggestions[0].span.start, "scp ".len(), "{line}");
     }
-    shell
-        .borrow_mut()
-        .execute_script("_remote() { COMPREPLY=(h2:/opt/ha/config/); }")
-        .unwrap();
-    for host in ["h2", r#""h2""#, r"h\2"] {
-        let mut line = format!("scp {host}:/opt/ha/con");
-        let suggestions = completer.complete(&line, line.len());
-        let s = &suggestions[0];
-        line.replace_range(s.span.start..s.span.end, &s.value);
-        assert_eq!(line, "scp h2:/opt/ha/config/");
+    let hosts = ["h2", r#""h2""#, r"h\2"];
+    for reply in hosts {
+        shell
+            .borrow_mut()
+            .execute_script(&format!(
+                "_remote() {{ COMPREPLY=('{reply}:/opt/ha/config/'); }}"
+            ))
+            .unwrap();
+        for host in hosts {
+            let mut line = format!("scp {host}:/opt/ha/con");
+            let suggestions = completer.complete(&line, line.len());
+            let s = &suggestions[0];
+            line.replace_range(s.span.start..s.span.end, &s.value);
+            assert_eq!(line, format!("scp {reply}:/opt/ha/config/"));
+        }
     }
 
     shell
@@ -342,6 +347,15 @@ fn compspec_remote_path_replaces_only_the_path() {
     let line = "scp h2:/opt/ha/con";
     let suggestions = completer.complete(line, line.len());
     assert_eq!(suggestions[0].span.start, "scp ".len());
+
+    // Rubash falls back to default breaks when the variable is empty.
+    shell
+        .borrow_mut()
+        .execute_script(r#"COMP_WORDBREAKS=''; _remote() { COMPREPLY=("$2"); }"#)
+        .unwrap();
+    let suggestions = completer.complete(line, line.len());
+    assert_eq!(suggestions[0].value, "/opt/ha/con");
+    assert_eq!(suggestions[0].span.start, "scp h2:".len());
 }
 
 #[test]
