@@ -287,6 +287,53 @@ fn compspec_candidates_flow_through_rubash_hook() {
 }
 
 #[test]
+fn compspec_remote_path_replaces_only_the_path() {
+    use crate::test_support::PROCESS_STATE_LOCK;
+    let _lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _restore =
+        crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT", "COMP_WORDBREAKS"]);
+    let mut shell = crate::shell::Shell::new().unwrap();
+    // Model ssh.bash's remote listing without making an SSH connection.
+    shell
+        .execute_script(
+            "_remote() { COMPREPLY=(/opt/ha/config/); }; complete -o nospace -F _remote scp",
+        )
+        .unwrap();
+    let shell = std::rc::Rc::new(std::cell::RefCell::new(shell));
+    let state = Arc::new(Mutex::new(CompletionState::new(PathBuf::from("."))));
+    let mut completer = NiubashCompleter::with_shell(state, shell.clone());
+    for prefix in ["scp h2:", "scp jan@h2:", "scp "] {
+        let mut line = format!("{prefix}/opt/ha/con");
+        let suggestions = completer.complete(&line, line.len());
+        assert_eq!(suggestions.len(), 1);
+        let s = &suggestions[0];
+        assert!(!s.append_whitespace);
+        line.replace_range(s.span.start..s.span.end, &s.value);
+        assert_eq!(line, format!("{prefix}/opt/ha/config/"));
+    }
+
+    // Whole-word replies and literal colons still replace the whole argument.
+    for line in [r"scp h2\:/opt/ha/con", "scp 'h2:/opt/ha/con'", "scp C:/con"] {
+        let suggestions = completer.complete(line, line.len());
+        assert_eq!(suggestions[0].span.start, "scp ".len(), "{line}");
+    }
+    shell
+        .borrow_mut()
+        .execute_script("_remote() { COMPREPLY=(h2:/opt/ha/config/); }")
+        .unwrap();
+    let line = "scp h2:/opt/ha/con";
+    let suggestions = completer.complete(line, line.len());
+    assert_eq!(suggestions[0].span.start, "scp ".len());
+
+    shell
+        .borrow_mut()
+        .execute_script("COMP_WORDBREAKS=' ='; _remote() { COMPREPLY=(/opt/ha/config/); }")
+        .unwrap();
+    let suggestions = completer.complete(line, line.len());
+    assert_eq!(suggestions[0].span.start, "scp ".len());
+}
+
+#[test]
 fn issue837_engine_nospace_policy_reaches_suggestions() {
     use crate::test_support::PROCESS_STATE_LOCK;
     let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());

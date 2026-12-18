@@ -855,7 +855,19 @@ impl NiubashCompleter {
                         let mut result = CompletionResult::with_descriptions(texts, descriptions);
                         result.styles = styles;
                         result.suppress_append = outcome.policy.suppress_append;
-                        all_suggestions.extend(self.format_completions_for(result, &context));
+                        let mut suggestions = self.format_completions_for(result, &context);
+                        // A compspec can return just the part after a word break
+                        // (e.g. ssh.bash returns /path for scp user@host:/pa).
+                        // The editor's shell-word span also includes the host.
+                        let typed = input.get(word_start..cursor_pos).unwrap_or_default();
+                        if let Some(prefix) = colon_completion_prefix(typed, &env_vars) {
+                            for suggestion in &mut suggestions {
+                                if !suggestion.value.starts_with(prefix) {
+                                    suggestion.span.start = word_start + prefix.len();
+                                }
+                            }
+                        }
+                        all_suggestions.extend(suggestions);
                     }
                 }
             }
@@ -1121,6 +1133,33 @@ impl NiubashCompleter {
 
         suggestions
     }
+}
+
+/// Keep the raw prefix through the last unquoted colon. Drive words
+/// have `:` scoped out of COMP_WORDBREAKS by Shell::drive_completion.
+fn colon_completion_prefix<'a>(typed: &'a str, env: &HashMap<String, String>) -> Option<&'a str> {
+    if !typed.contains(':')
+        || env
+            .get("COMP_WORDBREAKS")
+            .is_some_and(|breaks| !breaks.is_empty() && !breaks.contains(':'))
+    {
+        return None;
+    }
+    let mut prefix = None;
+    let mut quote = None;
+    let mut chars = typed.char_indices();
+    while let Some((i, ch)) = chars.next() {
+        match ch {
+            '\\' if quote != Some('\'') => {
+                chars.next();
+            }
+            _ if quote == Some(ch) => quote = None,
+            '\'' | '"' if quote.is_none() => quote = Some(ch),
+            ':' if quote.is_none() => prefix = Some(&typed[..=i]),
+            _ => {}
+        }
+    }
+    prefix
 }
 
 fn should_append_completion_whitespace(completion: &str) -> bool {
