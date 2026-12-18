@@ -277,6 +277,13 @@ niu 的语言语义就是 rubash 引擎的语义，门禁靠机械手段、不�
 
 感谢每一位共建 niubash 的贡献者——issue、修复、插件、移植贡献，以及上游引擎的工作 ([emoji key](https://allcontributors.org/docs/en/emoji-key))：
 
+<p align="center">
+  <a href="https://github.com/unixwin/niubash/graphs/contributors"><img src="https://contrib.rocks/image?repo=unixwin/niubash&max=100&columns=16" alt="Contributors" /></a>
+</p>
+
+<details>
+<summary>全部贡献者（含 issue 提报者，按贡献类型）</summary>
+
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
 <!-- markdownlint-disable -->
@@ -379,6 +386,8 @@ niu 的语言语义就是 rubash 引擎的语义，门禁靠机械手段、不�
 <!-- prettier-ignore-end -->
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
+
+</details>
 提交过代码的每位成员（不含机器人）的提交数，由 readme-stats 工作流每周刷新：
 
 <!-- AUTO:CONTRIBUTORS:START -->
