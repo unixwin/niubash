@@ -198,6 +198,19 @@ check 'runtime crate is named niubash-runtime' grep -q '^name = "niubash-runtime
 check "Cargo.lock pins niubash $root_version" lock_pins niubash "$root_version"
 check "Cargo.lock pins niubash-runtime $runtime_version" lock_pins niubash-runtime "$runtime_version"
 
+# --- version-surface extensions (2026-12-18 hardening) ---
+#
+# The SKILL.md bundle stamp is generated from the root version by
+# scripts/generate-skill.py. The 1.5.8 bump forgot to re-run the
+# generator and only an install test noticed, late. The stamp is part
+# of the version surface, so it is checked here, beside the other
+# version faces: it must equal the root package version.
+skill_stamp() {
+    stamp=$(awk -F'niubash ' '/Bundle version/ {print $2; exit}' skills/niubash/SKILL.md | awk '{print $1}')
+    printf '%s' "${stamp%"$cr"}"
+}
+check "SKILL.md bundle stamp matches root $root_version" test "$(skill_stamp)" = "$root_version"
+
 # lock_version <package>: the version Cargo.lock records for <package>
 # (the `version = "..."` line immediately below its `name = "..."` line),
 # CR-free; empty when the package is absent from the lock.
@@ -225,6 +238,39 @@ case $rubash_version in
         exit 1
         ;;
 esac
+
+# The rubash pin trio must agree on the pinned engine's VERSION (the
+# rev itself is audited at release time by verify-rubash-pin.py):
+# rubash-pin.json's declared rubash_version, the rubash floors in both
+# manifests, and the version Cargo.lock records for rubash. Release
+# practice moves all three together (floors and pin follow the rubash
+# tag); this gate adds PR-time coverage so a pin or floor edit cannot
+# drift away from the lock unnoticed. Values only -- never an
+# enumerated list of known versions (see the rot note above).
+pin_field() {
+    value=$(awk -F'\042' -v want="$2" '$2 == want {print $4; exit}' "$1")
+    printf '%s' "${value%"$cr"}"
+}
+floor_of() {
+    value=$(awk -F'\042' '/^rubash = [{]/ {print $2; exit}' "$1")
+    printf '%s' "${value%"$cr"}"
+}
+pin_rubash_version=$(pin_field scripts/release/rubash-pin.json rubash_version)
+check "rubash-pin.json declares the locked rubash version" test "$pin_rubash_version" = "$rubash_version"
+check "root rubash floor matches the locked rubash version" test "$(floor_of Cargo.toml)" = "$rubash_version"
+check "runtime rubash floor matches the locked rubash version" test "$(floor_of crates/niubash-runtime/Cargo.toml)" = "$rubash_version"
+
+# winuxcmd-pin.json names ANOTHER product's release, so only the
+# shape of its tag is checked (a v-prefixed X.Y.Z), never its value;
+# the digests beside it are enforced fail-closed by the release
+# workflow against the published assets.
+winuxcmd_tag_shape() {
+    case $(pin_field scripts/release/winuxcmd-pin.json winuxcmd_tag) in
+        v[0-9]*.[0-9]*.[0-9]*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+check "winuxcmd-pin.json tag is a vX.Y.Z tag" winuxcmd_tag_shape
 
 echo "cargo metadata OK (niubash $root_version, rubash $rubash_version)"
 
