@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "winuxcmd_tag": "v1.2.8",
+  "winuxcmd_tag": "v1.2.9",
   "description": "WinuxCmd release pin for niubash releases (niubash#312). Tag-push releases bundle exactly this WinuxCmd tag: the workflow downloads the matching WinuxCmd-*-win-<arch>.zip asset and fails unless its SHA-256 equals the value recorded here. workflow_dispatch releases must instead pass the same information explicitly via the winuxcmd_tag and winuxcmd_sha256 inputs; this file is then only the reference for what the last pinned release used.",
   "sha256": {
-    "windows-x64": "2f68b834305532fff399093fe2ec5ed9c795aab37838816d201ca7e3b6fa707d",
+    "windows-x64": "68da5000b3df6b84c78326ac7ccdc3fd15209750a284dae3137368686d3e94a8",
     "windows-arm64": "50de248c8af656f91d2348c4954ca6db0bc6be0731dbc59b71649a99bc10a6f9"
   },
   "notes": [
