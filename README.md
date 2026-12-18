@@ -22,7 +22,7 @@
 <p align="center">
   <img src="assets/niubash-icon-64.png" alt="niubash" width="64" height="64" /><br />
   <strong>niubash</strong> — Real Bash, native on Windows, Linux, and macOS.<br />
-  <a href="https://apps.microsoft.com/detail/xpddrqg5vcvn51"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20dark.svg"><img src="https://get.microsoft.com/images/en-us%20light.svg" alt="Get it from Microsoft"></picture></a>
+  <a href="https://apps.microsoft.com/detail/xpddrqg5vcvn51"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20dark.svg"><img src="https://get.microsoft.com/images/en-us%20light.svg" width="200" alt="Get it from Microsoft"></picture></a>
 </p>
 
 **[Quick start](#quick-start) · [What ships](#what-niu-ships) · [Git & credentials](#git-and-credentials) · [Why niu](#why-niu) · [AI agents](#built-for-ai-agents) · [Platforms](#platforms) · [Limitations](#known-limitations-stated-plainly)**
