@@ -29,7 +29,11 @@
   per-DLL mapping. Because the shipped binaries are built from those
   unmodified upstream sources, those archives are the Corresponding Source
   for the shipped bytes; the SHA-256 pin above is the byte-level guarantee
-  this repo makes.
+  this repo makes. The build recipe used to produce the shipped bytes,
+  `build-gawk-ucrt.sh` (which also generates the merged manifest source
+  inline), is published as an additional asset of the same wpm-artifacts
+  release:
+  `https://github.com/unixwin/wpm-artifacts/releases/tag/gawk-5.4.2-unixwin1`.
 - Note (niubash#467): the payload keeps its shipped text-mode-build bytes;
   the LF behavior contract lives in the bundled WinuxCmd forwarder
   (`-v BINMODE=3` argv splice), not in this payload.

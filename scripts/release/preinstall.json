@@ -7,7 +7,7 @@
       "name": "gawk",
       "version": "5.4.2-unixwin1",
       "license": "GPL-3.0-or-later",
-      "source": "https://www.gnu.org/software/gawk/ (GNU gawk 5.4.2, self-built by unixwin with WinLibs MinGW-w64/UCRT - recipe and provenance in the wpm-artifacts release gawk-5.4.2-unixwin1; the payload's DLL closure libreadline8/libncursesw6/libmpfr-6/libgmp-10/libwinpthread-1 is GPL-covered and ships under the same license)",
+      "source": "https://www.gnu.org/software/gawk/ (GNU gawk 5.4.2, self-built by unixwin with WinLibs MinGW-w64/UCRT - recipe and provenance in the wpm-artifacts release gawk-5.4.2-unixwin1; gawk itself is GPL-3.0-or-later, while the payload's DLL closure libreadline8/libncursesw6/libmpfr-6/libgmp-10/libwinpthread-1 carries mixed licenses (GPL/LGPL/MIT-style) -- per-DLL terms in licenses/dll-closure/PROVENANCE.md)",
       "commands": [
         "gawk"
       ],
