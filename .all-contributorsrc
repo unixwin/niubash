@@ -8,9 +8,9 @@
     "README-zh.md"
   ],
   "badgeTemplate": "[![All Contributors](https://img.shields.io/badge/all_contributors-<%= contributors.length %>-orange.svg?style=flat-square)](#contributors)",
-  "imageSize": 100,
+  "imageSize": 40,
   "commit": false,
-  "contributorsPerLine": 7,
+  "contributorsPerLine": 16,
   "skipCi": true,
   "contributors": [
     {
@@ -645,5 +645,6 @@
         "bug"
       ]
     }
-  ]
+  ],
+  "contributorTemplate": "<a href=\"<%= contributor.profile %>\"><img src=\"https://wsrv.nl/?url=<%= encodeURIComponent(contributor.avatar_url.split('?')[0]) %>&w=80&h=80&fit=cover&mask=circle\" width=\"40\" height=\"40\" alt=\"<%= contributor.login %>\" title=\"<%= contributor.login %>\" /></a>"
 }
