@@ -16,14 +16,10 @@
 [![Rust](https://img.shields.io/badge/rust-1.95%2B-orange)](https://github.com/unixwin/niubash)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/unixwin/niubash)](https://github.com/unixwin/niubash/stargazers)
+[![winget](https://img.shields.io/winget/v/Unixwin.Niubash)](#快速开始)
+<a href="https://apps.microsoft.com/detail/xpddrqg5vcvn51"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/zh-cn%20dark.svg"><img src="https://get.microsoft.com/images/zh-cn%20light.svg" height="28" align="absmiddle" alt="Microsoft Store"></picture></a>
 
 </div>
-
-<p align="center">
-  <img src="assets/niubash-icon-64.png" alt="niubash" width="64" height="64" /><br />
-  <strong>niubash</strong> — 真·Bash，Windows、Linux、macOS 原生构建。<br />
-  <a href="https://apps.microsoft.com/detail/xpddrqg5vcvn51"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/zh-cn%20dark.svg"><img src="https://get.microsoft.com/images/zh-cn%20light.svg" width="200" alt="从 Microsoft Store 获取"></picture></a>
-</p>
 
 **[快速开始](#快速开始) · [随包内容](#随包内容) · [Git 与凭据](#git-与凭据) · [为什么选 niu](#为什么选-niu) · [AI agent](#为-ai-agent-而建) · [平台支持](#平台支持) · [已知限制](#已知限制明说)**
 
