@@ -4,10 +4,38 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.8] - 2026-12-18
+
+### Highlights
+
+- Ships with rubash 1.5.8 and WinuxCmd 1.2.9 — see each project's own changelog for their changes.
+- Everyday scripts run faster: `declare` integer assignments skip the scratch-environment build (rubash #4699), the shell pid is cached instead of a getpid syscall per command (rubash #4707), and commands without redirects skip redirect planning (rubash #4708).
+- Fixed the escaping of double-quoted elements in array literals — the stray backslash left in `\"` reported in #1312 (rubash #4712).
+- `/etc/hosts`, `/etc/networks`, `/etc/services` and `/etc/protocols` now resolve to the corresponding files under the Windows system directory (rubash #4723).
+- Fixed here-strings and heredocs on fd ≥ 3 being drained early when a background job, process substitution or coproc child starts (rubash #4735).
+- `tr` now streams its input in chunks (WinuxCmd #2193); wpm link-uninstall and global-flag handling fixes (WinuxCmd #2115, #2118).
+
+### Added
+
+- Per-machine dual-layer runtime, WT fragments, HKLM association (#1202)
+- Deliver Ctrl-\ SIGQUIT through the engine quit face (#1293)
+
 ### Fixed
 
 - **`niu --self-update` now waits for the installer and reports its verdict honestly**: the silent Inno Setup installer actually fails and rolls back (installer exit code 5, `DeleteFile` against a `niu.exe` image a running session still maps) while niu printed "Niubash will finish updating after open Niubash sessions close" and exited 0 without ever seeing the rollback. The update now parks its own image and the hardlinked bash/sh faces aside as `.old-<pid>` names (which the installer's sweeps already clean), runs the installer as a real child, and waits: exit 0 reports "Update finished: Niubash <tag> is installed", a non-zero exit reports the code with the advice to close other Niubash sessions and re-run, and the run exits with a distinct status 7 (a REPL session that handed off stays open, since nothing was replaced). An unelevated all-users install — which can neither park its image inside the administrator-owned tree nor wait — now refuses the launch up front when other sessions hold the installation, instead of prompting for an update doomed to roll back.
 - **The console discipline niu leaves behind is the one it captured (#1214)**: interactive exit now replays the startup console baseline one last time (GNU `exit_shell`'s tty restore), closing the last boundary in the canonical-mode restore chain — a foreground child that flipped the console raw (a killed TUI, an aborted agent CLI, a final `stty raw` line) no longer leaves the terminal in that face after niu quits. A ConPTY regression suite pins the face every foreground command and child process sees: canonical (`ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT`, no VT input), including after a script sets `stty raw` at an earlier prompt. The `stty -a` dump's `isig`/`icanon` tokens and trailing `sane -icanon` summary are the engine builtin's hardcoded applet-shape rendering and remain upstream in rubash (`src/builtins/stty.rs`).
+- Point branch references from master to main (#1292)
+- Restore LF line endings in api-ledger.md copy (#1323)
+
+### Changed
+
+- Unit tests split into standalone test files (#894 code governance, 35 PRs): #1230, #1237, #1238, #1240, #1241, #1246, #1247, #1248, #1249, #1250, #1251, #1254, #1255, #1260, #1261, #1262, #1263, #1264, #1265, #1266, #1267, #1268, #1269, #1270, #1271, #1272, #1273, #1274, #1275, #1276, #1277, #1278, #1279, #1299, #1303
+- Docs, README and contributor-list refreshes (10 PRs): #1289, #1290, #1315, #1316, #1317, #1318, #1319, #1320, #1321, #1322
+- Extract plugins/assets unit tests into assets_tests.rs (#1236)
+- Record script_driver::inject_console_ctrl_quit (mirror of rubash#4647) (#1294)
+- Tiered integration sweep — tier-1 in PR CI, bounded nightly sweep (#1296)
+- Close the tier-C executor seams onto the rubash#4249 Phase-1 faces (#1302)
+- Extract inline unit tests to src/bin/bash_tests.rs (#1311)
 
 ## [1.5.7] - 2026-12-12
 
