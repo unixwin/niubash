@@ -277,6 +277,13 @@ Everyone who has landed code is listed under [Contributors](#contributors).
 
 Thanks to everyone building niubash — issues, fixes, plugins, adapted work, and engine work upstream ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 
+<p align="center">
+  <a href="https://github.com/unixwin/niubash/graphs/contributors"><img src="https://contrib.rocks/image?repo=unixwin/niubash&max=100&columns=16" alt="Contributors" /></a>
+</p>
+
+<details>
+<summary>Full list with contribution types (incl. issue reporters)</summary>
+
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
 <!-- markdownlint-disable -->
@@ -379,6 +386,8 @@ Thanks to everyone building niubash — issues, fixes, plugins, adapted work, an
 <!-- prettier-ignore-end -->
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
+
+</details>
 Commit counts for everyone who has landed code (bots excluded), refreshed weekly by the readme-stats workflow:
 
 <!-- AUTO:CONTRIBUTORS:START -->
