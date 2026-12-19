@@ -1,3 +1,9 @@
+/// Remove `cleared` lines from raw (still-encoded) file lines as a
+/// subsequence starting at `start`: for each cleared line in order, drop
+/// its first occurrence at or after the previous drop. Lines before
+/// `start` predate the session and are never its own; a cleared line with
+/// no occurrence left is simply gone already. Multiplicity is honored:
+/// clearing the same line twice removes two occurrences.
 /// niubash#733: one entry of the raw history file as the session-end
 /// reconcile sees it: the entry's raw line plus the `#<epoch>` stamp
 /// lines preceding it. The reader consumes a stamp line as the

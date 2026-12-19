@@ -2524,12 +2524,6 @@ fn count_file_lines(path: &Path) -> usize {
     counted
 }
 
-/// Remove `cleared` lines from raw (still-encoded) file lines as a
-/// subsequence starting at `start`: for each cleared line in order, drop
-/// its first occurrence at or after the previous drop. Lines before
-/// `start` predate the session and are never its own; a cleared line with
-/// no occurrence left is simply gone already. Multiplicity is honored:
-/// clearing the same line twice removes two occurrences.
 include!("history_ledger.rs");
 
 fn history_lock_error() -> io::Error {
