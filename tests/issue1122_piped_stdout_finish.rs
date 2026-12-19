@@ -167,7 +167,17 @@ fn background_job_output_to_file_lets_shell_exit_promptly() {
         "foreground output must be delivered: {:?}",
         out.stdout
     );
-    let bg = fs::read_to_string(&bg_log).unwrap_or_default();
+    // The shell exits promptly before `ping.exe` is guaranteed to flush its
+    // first line under Windows CI load; poll briefly for the redirected output.
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut bg = String::new();
+    while Instant::now() < deadline {
+        bg = fs::read_to_string(&bg_log).unwrap_or_default();
+        if bg.contains("Pinging") || bg.contains("ping") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
     assert!(
         bg.contains("Pinging") || bg.contains("ping"),
         "background job must have started writing its file: {bg:?}"
