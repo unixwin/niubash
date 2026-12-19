@@ -323,7 +323,10 @@ fn compspec_remote_path_replaces_only_the_path() {
         let suggestions = completer.complete(line, line.len());
         assert_eq!(suggestions[0].span.start, "scp ".len(), "{line}");
     }
-    let hosts = ["h2", r#""h2""#, r"h\2"];
+    // Use a non-path-segment escape (`\-`) for backslash-quoted host equivalence:
+    // under rubash#2919 / rubash#4771, `\` before `[a-zA-Z0-9._]` stays literal
+    // on all platforms (so `h\2` does not dequote to `h2`).
+    let hosts = ["h-2", r#""h-2""#, r"h\-2"];
     for reply in hosts {
         shell
             .borrow_mut()
@@ -339,6 +342,18 @@ fn compspec_remote_path_replaces_only_the_path() {
             assert_eq!(line, format!("scp {reply}:/opt/ha/config/"));
         }
     }
+    // Pin rubash#2919: `h\2` keeps its literal backslash, so a reply for `h2:`
+    // does not match the `h\2:` host prefix and replaces only the path portion.
+    shell
+        .borrow_mut()
+        .execute_script("_remote() { COMPREPLY=('h2:/opt/ha/config/'); }")
+        .unwrap();
+    let mut literal_bs_line = r"scp h\2:/opt/ha/con".to_string();
+    let literal_bs_suggestions = completer.complete(&literal_bs_line, literal_bs_line.len());
+    let s = &literal_bs_suggestions[0];
+    assert_eq!(s.span.start, r"scp h\2:".len());
+    literal_bs_line.replace_range(s.span.start..s.span.end, &s.value);
+    assert_eq!(literal_bs_line, r"scp h\2:h2:/opt/ha/config/");
 
     shell
         .borrow_mut()
