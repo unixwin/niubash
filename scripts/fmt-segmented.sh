@@ -9,10 +9,11 @@
 #   - Never runs blind repo-wide `cargo fmt` writes.
 #   - `--check` (default) is strictly read-only and never modifies files on disk.
 #   - By default targets only changed `.rs` files (git diff vs HEAD or `--base <ref>`),
-#     or explicit file paths passed on the command line.
+#     or explicit file paths passed on the command line (resolved from invocation cwd).
+#   - Per-file formatting feeds each file via stdin (`rustfmt --emit stdout < file`)
+#     so stable rustfmt never follows or rewrites unselected out-of-line `mod` children.
 #   - In `--all` mode, tries per-crate `cargo fmt -p <crate>` first and falls back to
-#     per-file `rustfmt --edition 2021` if `cargo fmt` fails (for example when the
-#     sibling `../rubash` checkout is unavailable).
+#     per-file rustfmt if `cargo fmt` fails (for example when `../rubash` is absent).
 
 set -euo pipefail
 
@@ -85,33 +86,36 @@ if ! command -v rustfmt >/dev/null 2>&1; then
     exit 2
 fi
 
+CALLER_PWD="$(pwd)"
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+REPO_ROOT_REAL="$(cd "$REPO_ROOT" && pwd -P)"
 
-collect_changed_files() {
-    local -a candidates=()
+collect_changed_files_nul() {
     if [[ -n "$BASE_REF" ]]; then
-        while IFS= read -r f; do
-            [[ -n "$f" ]] && candidates+=("$f")
-        done < <(git -C "$REPO_ROOT" diff --name-only --diff-filter=ACMR "${BASE_REF}...HEAD" -- '*.rs' 2>/dev/null || true)
+        if ! git -C "$REPO_ROOT" rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
+            echo "fmt-segmented: invalid --base ref: $BASE_REF" >&2
+            return 2
+        fi
+        git -C "$REPO_ROOT" diff -z --name-only --diff-filter=ACMR "${BASE_REF}...HEAD" -- '*.rs'
     else
-        while IFS= read -r f; do
-            [[ -n "$f" ]] && candidates+=("$f")
-        done < <(git -C "$REPO_ROOT" diff --name-only --diff-filter=ACMR HEAD -- '*.rs' 2>/dev/null || true)
-        while IFS= read -r f; do
-            [[ -n "$f" ]] && candidates+=("$f")
-        done < <(git -C "$REPO_ROOT" ls-files --others --exclude-standard -- '*.rs' 2>/dev/null || true)
-    fi
-    if [[ ${#candidates[@]} -gt 0 ]]; then
-        printf '%s\n' "${candidates[@]}" | sort -u
+        {
+            git -C "$REPO_ROOT" diff -z --name-only --diff-filter=ACMR HEAD -- '*.rs'
+            git -C "$REPO_ROOT" ls-files -z --others --exclude-standard -- '*.rs'
+        } | sort -zu
     fi
 }
 
-collect_all_segment_files() {
+collect_all_segment_files_nul() {
     local segment="$1"
     if [[ "$segment" == "niubash-runtime" ]]; then
-        git -C "$REPO_ROOT" ls-files -- 'crates/niubash-runtime/*.rs' 'crates/niubash-runtime/**/*.rs'
+        git -C "$REPO_ROOT" ls-files -z -- 'crates/niubash-runtime/*.rs' 'crates/niubash-runtime/**/*.rs'
     else
-        git -C "$REPO_ROOT" ls-files -- '*.rs' | grep -v '^crates/niubash-runtime/' || true
+        local f
+        while IFS= read -r -d '' f; do
+            if [[ "$f" != crates/niubash-runtime/* ]]; then
+                printf '%s\0' "$f"
+            fi
+        done < <(git -C "$REPO_ROOT" ls-files -z -- '*.rs')
     fi
 }
 
@@ -120,8 +124,10 @@ classify_segment() {
     local rel="$path"
     if [[ "$rel" == "$REPO_ROOT/"* ]]; then
         rel="${rel#"$REPO_ROOT/"}"
-    elif [[ "$rel" == "$PWD/"* ]]; then
-        rel="${rel#"$PWD/"}"
+    elif [[ "$rel" == "$REPO_ROOT_REAL/"* ]]; then
+        rel="${rel#"$REPO_ROOT_REAL/"}"
+    elif [[ "$rel" == "$CALLER_PWD/"* ]]; then
+        rel="${rel#"$CALLER_PWD/"}"
     fi
     if [[ "$rel" == crates/niubash-runtime/* || "$rel" == */crates/niubash-runtime/* ]]; then
         echo "niubash-runtime"
@@ -134,27 +140,41 @@ run_per_file_rustfmt() {
     local segment="$1"
     shift
     local -a files=("$@")
-    local drift=0
+    local status_rc=0
     local checked=0
+    local tmp_out=""
+    tmp_out="$(mktemp)"
 
-    for f in "${files[@]}"; do
-        local full="$f"
-        if [[ "$full" != /* ]]; then
-            full="$REPO_ROOT/$full"
+    for full in "${files[@]}"; do
+        if [[ ! -f "$full" ]]; then
+            echo "fmt-segmented [$segment]: missing file: $full" >&2
+            rm -f "$tmp_out"
+            return 2
         fi
-        [[ -f "$full" ]] || continue
         checked=$((checked + 1))
-        if [[ "$MODE" == "check" ]]; then
-            if ! rustfmt --edition "$EDITION" --check "$full"; then
-                drift=1
+
+        # Feed via stdin so stable rustfmt formats only this single file and
+        # never follows or modifies unselected out-of-line `mod` child files.
+        if ! rustfmt --edition "$EDITION" --emit stdout < "$full" > "$tmp_out"; then
+            echo "fmt-segmented [$segment]: rustfmt failed on $full" >&2
+            status_rc=1
+            continue
+        fi
+
+        if ! cmp -s "$full" "$tmp_out"; then
+            if [[ "$MODE" == "check" ]]; then
+                echo "Diff in $full:"
+                diff -u "$full" "$tmp_out" || true
+                status_rc=1
+            else
+                cat "$tmp_out" > "$full"
             fi
-        else
-            rustfmt --edition "$EDITION" "$full"
         fi
     done
 
-    echo "fmt-segmented [$segment]: mode=$MODE method=rustfmt-per-file files=$checked status=$([[ $drift -eq 0 ]] && echo ok || echo drift)"
-    return "$drift"
+    rm -f "$tmp_out"
+    echo "fmt-segmented [$segment]: mode=$MODE method=rustfmt-per-file files=$checked status=$([[ $status_rc -eq 0 ]] && echo ok || echo drift)"
+    return "$status_rc"
 }
 
 run_segment_all() {
@@ -172,21 +192,20 @@ run_segment_all() {
             return 0
         else
             rc=$?
-            # If cargo fmt ran rustfmt and reported formatting diffs, honor that result.
             if grep -q '^Diff in ' <<<"$out"; then
                 printf '%s\n' "$out"
                 echo "fmt-segmented [$segment]: mode=$MODE method=cargo-fmt status=drift"
                 return 1
             fi
-            # Otherwise cargo metadata / workspace resolution failed -> fall back per-file.
             echo "fmt-segmented [$segment]: cargo fmt unavailable (exit $rc), falling back to per-file rustfmt" >&2
         fi
     fi
 
     local -a files=()
-    while IFS= read -r f; do
-        [[ -n "$f" ]] && files+=("$f")
-    done < <(collect_all_segment_files "$segment")
+    local f
+    while IFS= read -r -d '' f; do
+        [[ -n "$f" ]] && files+=("$REPO_ROOT/$f")
+    done < <(collect_all_segment_files_nul "$segment")
 
     if [[ ${#files[@]} -eq 0 ]]; then
         echo "fmt-segmented [$segment]: mode=$MODE method=rustfmt-per-file files=0 status=ok"
@@ -209,12 +228,27 @@ fi
 TARGET_FILES=()
 if [[ ${#EXPLICIT_FILES[@]} -gt 0 ]]; then
     for f in "${EXPLICIT_FILES[@]}"; do
-        [[ "$f" == *.rs ]] && TARGET_FILES+=("$f")
+        resolved="$f"
+        if [[ "$resolved" != /* ]]; then
+            resolved="$CALLER_PWD/$resolved"
+        fi
+        if [[ ! -f "$resolved" ]]; then
+            echo "fmt-segmented: target file not found: $f" >&2
+            exit 2
+        fi
+        if [[ "$resolved" == *.rs ]]; then
+            TARGET_FILES+=("$resolved")
+        fi
     done
 else
-    while IFS= read -r f; do
-        [[ -n "$f" ]] && TARGET_FILES+=("$f")
-    done < <(collect_changed_files)
+    TMP_LIST="$(mktemp)"
+    trap 'rm -f "$TMP_LIST"' EXIT
+    if ! collect_changed_files_nul > "$TMP_LIST"; then
+        exit 2
+    fi
+    while IFS= read -r -d '' f; do
+        [[ -n "$f" ]] && TARGET_FILES+=("$REPO_ROOT/$f")
+    done < "$TMP_LIST"
 fi
 
 if [[ ${#TARGET_FILES[@]} -eq 0 ]]; then

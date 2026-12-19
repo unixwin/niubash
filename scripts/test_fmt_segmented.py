@@ -11,10 +11,10 @@ SCRIPT = REPO_ROOT / "scripts" / "fmt-segmented.sh"
 
 
 class TestFmtSegmented(unittest.TestCase):
-    def _run(self, *args: str) -> subprocess.CompletedProcess[str]:
+    def _run(self, *args: str, cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["bash", str(SCRIPT), *args],
-            cwd=REPO_ROOT,
+            cwd=cwd,
             capture_output=True,
             text=True,
             check=False,
@@ -28,6 +28,16 @@ class TestFmtSegmented(unittest.TestCase):
 
         res_bad = self._run("--nonexistent-flag")
         self.assertEqual(res_bad.returncode, 2)
+
+    def test_invalid_base_ref_fails_nonzero(self) -> None:
+        res = self._run("--check", "--base", "refs/nonexistent/invalid-ref-999999")
+        self.assertEqual(res.returncode, 2, msg=res.stdout + res.stderr)
+        self.assertIn("invalid --base ref", res.stderr)
+
+    def test_missing_explicit_file_fails_nonzero(self) -> None:
+        res = self._run("--check", "does_not_exist_12345.rs")
+        self.assertEqual(res.returncode, 2, msg=res.stdout + res.stderr)
+        self.assertIn("target file not found", res.stderr)
 
     def test_check_clean_file_exits_zero(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -52,26 +62,38 @@ class TestFmtSegmented(unittest.TestCase):
             # Contract: --check must never modify the file on disk.
             self.assertEqual(f.read_text(encoding="utf-8"), dirty)
 
-    def test_write_formats_only_targeted_file(self) -> None:
+    def test_write_formats_only_targeted_file_and_skips_child_mods(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            target = Path(td) / "target.rs"
+            parent = Path(td) / "parent.rs"
+            child = Path(td) / "child.rs"
             untouched = Path(td) / "untouched.rs"
-            dirty = "fn main(){println!(\"hi\");}\n"
-            target.write_text(dirty, encoding="utf-8")
-            untouched.write_text(dirty, encoding="utf-8")
+            parent_dirty = "mod child;\nfn main(){child::f();}\n"
+            child_dirty = "pub fn f(){let x=1;let _=x;}\n"
+            parent.write_text(parent_dirty, encoding="utf-8")
+            child.write_text(child_dirty, encoding="utf-8")
+            untouched.write_text(child_dirty, encoding="utf-8")
 
-            res = self._run("--write", str(target))
+            res = self._run("--write", str(parent))
             self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-            self.assertNotEqual(target.read_text(encoding="utf-8"), dirty)
-            self.assertEqual(untouched.read_text(encoding="utf-8"), dirty)
+            self.assertNotEqual(parent.read_text(encoding="utf-8"), parent_dirty)
+            # Stdin mode must not follow or modify out-of-line child module.
+            self.assertEqual(child.read_text(encoding="utf-8"), child_dirty)
+            self.assertEqual(untouched.read_text(encoding="utf-8"), child_dirty)
 
-            # Follow-up --check on the formatted target must pass.
-            verify = self._run("--check", str(target))
+            verify = self._run("--check", str(parent))
             self.assertEqual(verify.returncode, 0, msg=verify.stdout + verify.stderr)
 
-    def test_segment_classification_runtime_vs_root(self) -> None:
-        runtime_file = REPO_ROOT / "crates" / "niubash-runtime" / "src" / "syntax_highlighting.rs"
-        res = self._run("--check", str(runtime_file))
+    def test_write_mode_syntax_error_exits_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            broken = Path(td) / "broken.rs"
+            broken.write_text("fn main( {\n", encoding="utf-8")
+
+            res = self._run("--write", str(broken))
+            self.assertNotEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+
+    def test_relative_path_resolved_from_caller_cwd(self) -> None:
+        runtime_dir = REPO_ROOT / "crates" / "niubash-runtime"
+        res = self._run("--check", "src/syntax_highlighting.rs", cwd=runtime_dir)
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
         self.assertIn("fmt-segmented [niubash-runtime]:", res.stdout)
 
