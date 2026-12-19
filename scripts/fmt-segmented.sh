@@ -228,13 +228,14 @@ fi
 TARGET_FILES=()
 if [[ ${#EXPLICIT_FILES[@]} -gt 0 ]]; then
     for f in "${EXPLICIT_FILES[@]}"; do
-        resolved="$f"
-        if [[ "$resolved" != /* ]]; then
-            resolved="$CALLER_PWD/$resolved"
-        fi
-        if [[ ! -f "$resolved" ]]; then
+        if [[ ! -f "$f" ]]; then
             echo "fmt-segmented: target file not found: $f" >&2
             exit 2
+        fi
+        if [[ "$f" == /* ]]; then
+            resolved="$f"
+        else
+            resolved="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")"
         fi
         if [[ "$resolved" == *.rs ]]; then
             TARGET_FILES+=("$resolved")
