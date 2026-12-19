@@ -9,3 +9,13 @@ slow-timeout = { period = "30s", terminate-after = 3, grace-period = "10s" }
 # target/nextest/ci/junit.xml; the nightly sweeps upload it as the census
 # record (passing counts that mean something, without log scraping).
 path = "junit.xml"
+
+[[profile.ci.overrides]]
+# tests/console_window_gate.rs inspects global Windows console windows and
+# conhost.exe PIDs via EnumWindows/CreateToolhelp32Snapshot. Under parallel
+# nextest execution on Windows runners, sibling tests can cause phantom
+# conhost counts (e.g. PR #1336 saw 4 conhost PIDs in
+# detached_hardlink_faces_bash_and_sh_spawn_zero_windows_and_one_conhost).
+# Isolate this test binary without weakening any assertion.
+filter = 'binary(console_window_gate)'
+threads-required = "num-test-threads"
