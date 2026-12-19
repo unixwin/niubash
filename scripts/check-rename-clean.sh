@@ -265,10 +265,8 @@ check "runtime rubash floor matches the locked rubash version" test "$(floor_of 
 # the digests beside it are enforced fail-closed by the release
 # workflow against the published assets.
 winuxcmd_tag_shape() {
-    case $(pin_field scripts/release/winuxcmd-pin.json winuxcmd_tag) in
-        v[0-9]*.[0-9]*.[0-9]*) return 0 ;;
-        *) return 1 ;;
-    esac
+    tag=$(pin_field scripts/release/winuxcmd-pin.json winuxcmd_tag)
+    printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
 }
 check "winuxcmd-pin.json tag is a vX.Y.Z tag" winuxcmd_tag_shape
 

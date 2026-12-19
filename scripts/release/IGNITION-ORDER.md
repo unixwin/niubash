@@ -30,7 +30,7 @@ python3 scripts/release/bump-version.py A.B.C
   build-info's own version, both Cargo.lock entries) move atomically;
   the script asserts each edit and greps for the old version.
 - Merge the bump PR, tag `vA.B.C` on the merge commit (the pin in
-  step 3 must name the tag's tree), publish the release + crates.
+  step 3 must name the tag's commit SHA), publish the release + crates.
 
 ### 3. niubash — pin/floor follow-up + own bump, one PR
 
@@ -40,7 +40,7 @@ notes as on previous trains):
 - `Cargo.toml` + `crates/niubash-runtime/Cargo.toml`: rubash floors
   rise to A.B.C.
 - `scripts/release/rubash-pin.json`: `rubash_rev` → the rubash
-  `vA.B.C` tag tree from step 2, `rubash_version` → A.B.C; append the
+  `vA.B.C` tag commit SHA from step 2, `rubash_version` → A.B.C; append the
   bump note.
 - `Cargo.lock`: refresh the rubash entry to A.B.C against the new
   pin (the pin-bump practice: `cargo update -p rubash` with the
@@ -73,9 +73,9 @@ the generator.)
 - **rubash before niubash's pin:** the niubash canary builds with
   `--locked`; a lock that disagrees with the bumped rubash version
   fails closed (rubash #4738's canary leg, 1.5.8 train).
-- **Pin names the tag tree:** a pin and its tag must name one tree
+- **Pin names the tag commit:** a pin and its tag must name one commit
   (standing formation since 1.5.1); a pin taken before the tag
-  exists points at a tree the release never shipped.
+  exists points at a commit the release never shipped.
 - **WinuxCmd digests last:** a sha256 pin can only be final once
   the asset it names is published; filling it earlier pins a
   candidate, not the release (1.5.8 train: x64 filled from the gate

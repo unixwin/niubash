@@ -51,11 +51,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 TOP_VERSION_RE = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
 STAMP_RE = re.compile(r"\*\*Bundle version\*\*: niubash ([0-9][0-9.]*)")
 
-WHITELIST_FILES = {"CHANGELOG.md", "docs/repo-stats.md"}
+WHITELIST_FILES = {
+    "CHANGELOG.md",
+    "docs/repo-stats.md",
+    "scripts/check-rename-clean.sh",
+    "scripts/release/IGNITION-ORDER.md",
+}
 STRUCTURAL_FILES = {
     "Cargo.lock",
     "scripts/release/rubash-pin.json",
@@ -116,10 +121,15 @@ def skill_stamp() -> str | None:
     return match.group(1) if match else None
 
 
+def version_token_pattern(version: str) -> re.Pattern[str]:
+    return re.compile(r"(?<![0-9.])" + re.escape(version) + r"(?![0-9.])")
+
+
 def grep_old_version(old: str) -> list[str]:
     self_rel = Path(__file__).resolve().relative_to(ROOT).as_posix()
     floor_line = re.compile(
         r'^\s*rubash\s*=\s*\{.*version\s*=\s*"' + re.escape(old) + r'"')
+    pattern = version_token_pattern(old)
     hits = []
     for path in sorted(ROOT.rglob("*")):
         if not path.is_file():
@@ -134,7 +144,7 @@ def grep_old_version(old: str) -> list[str]:
         except (UnicodeDecodeError, OSError):
             continue
         for line in text.splitlines():
-            if old in line and not floor_line.match(line):
+            if pattern.search(line) and not floor_line.match(line):
                 hits.append(rel)
                 break
     return hits
@@ -160,7 +170,7 @@ def main() -> int:
     args = parser.parse_args()
 
     new = args.new_version
-    if not VERSION_RE.match(new):
+    if not VERSION_RE.fullmatch(new):
         fail(f"invalid version {new!r}: expected bare X.Y.Z")
 
     root_toml = ROOT / "Cargo.toml"
@@ -184,41 +194,62 @@ def main() -> int:
             fail(f"Cargo.lock records {package} {recorded}, root is at {old}: "
                  "the tree is already divergent; fix it by hand first")
 
-    replace_top_version(root_toml, old, new, args.dry_run)
-    print("  1/4 Cargo.toml [package] version")
-    replace_top_version(runtime_toml, old, new, args.dry_run)
-    print("  2/4 crates/niubash-runtime/Cargo.toml [package] version")
-    replace_lock_version(lock, "niubash", old, new, args.dry_run)
-    replace_lock_version(lock, "niubash-runtime", old, new, args.dry_run)
-    print("  3/4 Cargo.lock niubash + niubash-runtime entries")
+    skill_md = ROOT / "skills" / "niubash" / "SKILL.md"
+    originals = {
+        path: path.read_text(encoding="utf-8")
+        for path in (root_toml, runtime_toml, lock, skill_md)
+        if path.exists()
+    }
 
-    if args.dry_run:
-        print("dry-run: all patterns matched; nothing written, generator not run")
-        return 0
+    def restore_originals() -> None:
+        for path, content in originals.items():
+            path.write_text(content, encoding="utf-8")
 
-    generator = ROOT / "scripts" / "generate-skill.py"
-    result = subprocess.run([sys.executable, str(generator)], cwd=ROOT)
-    if result.returncode != 0:
-        fail("scripts/generate-skill.py failed; the SKILL.md stamp was not regenerated")
-    print("  4/4 scripts/generate-skill.py re-run (SKILL.md stamp)")
+    try:
+        replace_top_version(root_toml, old, new, args.dry_run)
+        print("  1/4 Cargo.toml [package] version")
+        replace_top_version(runtime_toml, old, new, args.dry_run)
+        print("  2/4 crates/niubash-runtime/Cargo.toml [package] version")
+        replace_lock_version(lock, "niubash", old, new, args.dry_run)
+        replace_lock_version(lock, "niubash-runtime", old, new, args.dry_run)
+        print("  3/4 Cargo.lock niubash + niubash-runtime entries")
 
-    # Post-checks: every own-version face re-reads as the new version.
-    if top_version(root_toml) != new or top_version(runtime_toml) != new:
-        fail("post-check: a manifest does not read back as the new version")
-    for package in ("niubash", "niubash-runtime"):
-        if lock_version(lock, package) != new:
-            fail(f"post-check: Cargo.lock {package} does not read back as the new version")
-    stamp = skill_stamp()
-    if stamp != new:
-        fail(f"post-check: SKILL.md bundle stamp reads {stamp}, expected {new}")
+        if args.dry_run:
+            print("dry-run: all patterns matched; nothing written, generator not run")
+            return 0
 
-    hits = grep_old_version(old)
-    if hits:
-        print(f"FAIL bump-version: old version {old} still present outside the "
-              "whitelist/structural set:", file=sys.stderr)
-        for hit in hits:
-            print(f"  {hit}", file=sys.stderr)
-        return 1
+        generator = ROOT / "scripts" / "generate-skill.py"
+        result = subprocess.run([sys.executable, str(generator)], cwd=ROOT)
+        if result.returncode != 0:
+            restore_originals()
+            fail("scripts/generate-skill.py failed; restored version files")
+        print("  4/4 scripts/generate-skill.py re-run (SKILL.md stamp)")
+
+        # Post-checks: every own-version face re-reads as the new version.
+        if top_version(root_toml) != new or top_version(runtime_toml) != new:
+            restore_originals()
+            fail("post-check: a manifest does not read back as the new version")
+        for package in ("niubash", "niubash-runtime"):
+            if lock_version(lock, package) != new:
+                restore_originals()
+                fail(f"post-check: Cargo.lock {package} does not read back as the new version")
+        stamp = skill_stamp()
+        if stamp != new:
+            restore_originals()
+            fail(f"post-check: SKILL.md bundle stamp reads {stamp}, expected {new}")
+
+        hits = grep_old_version(old)
+        if hits:
+            restore_originals()
+            print(f"FAIL bump-version: old version {old} still present outside the "
+                  "whitelist/structural set (restored version files):", file=sys.stderr)
+            for hit in hits:
+                print(f"  {hit}", file=sys.stderr)
+            return 1
+    except BaseException:
+        if not args.dry_run:
+            restore_originals()
+        raise
 
     print(f"OK: niubash {old} -> {new}; own-version faces consistent, stamp regenerated, "
           f"no stray {old} in grep scope")
