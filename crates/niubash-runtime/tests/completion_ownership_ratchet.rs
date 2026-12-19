@@ -1,12 +1,13 @@
 //! Structural ratchet for `niubash#894` (completion/ ownership ledger).
 //!
 //! Ensures every non-test `.rs` source file under
-//! `crates/niubash-runtime/src/completion/` is explicitly registered in
-//! `docs/audit/completion-ownership.md`, no deleted file lingers in the
-//! ledger, and the menu/presentation modules stay explicitly marked as
-//! `呈现，非生产`.
+//! `crates/niubash-runtime/src/completion/` (including nested subdirectories)
+//! is explicitly registered in `docs/audit/completion-ownership.md`, no deleted
+//! file lingers in the ledger, and the menu/presentation modules stay
+//! explicitly marked as `呈现，非生产`.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 use std::path::{Path, PathBuf};
 
 fn workspace_root() -> PathBuf {
@@ -16,6 +17,45 @@ fn workspace_root() -> PathBuf {
         .and_then(Path::parent)
         .expect("workspace root")
         .to_path_buf()
+}
+
+fn collect_completion_sources(
+    base: &Path,
+    dir: &Path,
+    out: &mut BTreeSet<String>,
+) -> io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let file_type = entry.file_type()?;
+        if file_type.is_symlink() {
+            continue;
+        }
+        let path = entry.path();
+        if file_type.is_dir() {
+            collect_completion_sources(base, &path, out)?;
+            continue;
+        }
+        if !file_type.is_file() {
+            continue;
+        }
+        if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+            continue;
+        }
+        let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if file_name.ends_with("_tests.rs") {
+            continue;
+        }
+        let rel = path.strip_prefix(base).map_err(io::Error::other)?;
+        let normalized = rel
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+        out.insert(normalized);
+    }
+    Ok(())
 }
 
 fn parse_ledger_rows(markdown: &str) -> BTreeMap<String, String> {
@@ -50,20 +90,9 @@ fn completion_ownership_ledger_matches_source_files_and_presentation_rulings() {
     let completion_dir = root.join("crates/niubash-runtime/src/completion");
     let ledger_path = root.join("docs/audit/completion-ownership.md");
 
-    let actual_files: BTreeSet<String> = std::fs::read_dir(&completion_dir)
-        .expect("read completion dir")
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            if path.extension()?.to_str()? != "rs" {
-                return None;
-            }
-            let name = path.file_name()?.to_str()?.to_string();
-            if name.ends_with("_tests.rs") {
-                return None;
-            }
-            Some(name)
-        })
-        .collect();
+    let mut actual_files = BTreeSet::new();
+    collect_completion_sources(&completion_dir, &completion_dir, &mut actual_files)
+        .expect("walk crates/niubash-runtime/src/completion/");
 
     let ledger_text = std::fs::read_to_string(&ledger_path)
         .expect("docs/audit/completion-ownership.md must exist");

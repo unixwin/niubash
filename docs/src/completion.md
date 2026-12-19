@@ -170,4 +170,4 @@ Ctrl+T (file widget), Ctrl+R (history widget) and Alt+C (cd widget).
 
 ## Module ownership ledger
 
-For the per-file host vs. engine ownership ruling across `crates/niubash-runtime/src/completion/` (including the presentation-only menu modules), see [`docs/audit/completion-ownership.md`](../audit/completion-ownership.md).
+For the per-file host vs. engine ownership ruling across `crates/niubash-runtime/src/completion/` (including the presentation-only menu modules), see [`docs/audit/completion-ownership.md`](https://github.com/unixwin/niubash/blob/main/docs/audit/completion-ownership.md).
