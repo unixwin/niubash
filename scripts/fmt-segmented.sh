@@ -167,7 +167,10 @@ run_per_file_rustfmt() {
                 diff -u "$full" "$tmp_out" || true
                 status_rc=1
             else
-                cat "$tmp_out" > "$full"
+                if ! cat "$tmp_out" > "$full"; then
+                    echo "fmt-segmented [$segment]: failed to write $full" >&2
+                    status_rc=1
+                fi
             fi
         fi
     done
@@ -235,7 +238,7 @@ if [[ ${#EXPLICIT_FILES[@]} -gt 0 ]]; then
         if [[ "$f" == /* ]]; then
             resolved="$f"
         else
-            resolved="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")"
+            resolved="$(CDPATH= cd -- "$(dirname -- "$f")" && pwd -P)/$(basename -- "$f")"
         fi
         if [[ "$resolved" == *.rs ]]; then
             TARGET_FILES+=("$resolved")
