@@ -846,3 +846,59 @@ fn process_probe_scans_wide_path_once_for_many_names() {
 
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// Create a file symlink, failing loudly when the platform refuses:
+/// the #1331 pin must never silently pass without a link on disk.
+fn create_file_symlink(target: &std::path::Path, link: &std::path::Path) {
+    #[cfg(windows)]
+    let result = std::os::windows::fs::symlink_file(target, link);
+    #[cfg(unix)]
+    let result = std::os::unix::fs::symlink(target, link);
+    result.unwrap_or_else(|e| {
+        panic!(
+            "create file symlink {} -> {} failed: {e}",
+            link.display(),
+            target.display()
+        )
+    });
+}
+
+/// niubash#1331: a PATH entry exposed through a symlink to a regular
+/// file (gsudo's `sudo.exe` is the field case) must land in the PATH
+/// image under the link's name. `DirEntry::metadata` does not follow
+/// symlinks, so the index used to skip every link entry and the
+/// highlighter painted the command UnknownToken even though `which`
+/// and execution resolve it. A dangling link must stay out.
+#[test]
+fn path_index_includes_symlinks_to_regular_files() {
+    let temp = unique_temp_dir("niubash-1331-symlink");
+    std::fs::create_dir_all(&temp).unwrap();
+
+    let real_name = probe_command_file_name("zzreal1331");
+    let real = temp.join(&real_name);
+    write_probe_command(&real);
+
+    let link_name = probe_command_file_name("zzsym1331");
+    let link = temp.join(&link_name);
+    create_file_symlink(&real, &link);
+
+    let dangling_name = probe_command_file_name("zzdangle1331");
+    let dangling = temp.join(&dangling_name);
+    create_file_symlink(&temp.join("zzmissing1331-target"), &dangling);
+
+    let names = build_path_index(std::slice::from_ref(&temp));
+    assert!(
+        names.contains(&path_index_name(&real_name)),
+        "regular file {real_name} must be indexed"
+    );
+    assert!(
+        names.contains(&path_index_name(&link_name)),
+        "symlink {link_name} -> regular file must be indexed (niubash#1331)"
+    );
+    assert!(
+        !names.contains(&path_index_name(&dangling_name)),
+        "dangling symlink {dangling_name} must not be indexed"
+    );
+
+    let _ = std::fs::remove_dir_all(temp);
+}

@@ -614,9 +614,13 @@ fn build_path_index(dirs: &[PathBuf]) -> HashSet<String> {
         for entry in entries.flatten() {
             let is_file = match entry.file_type() {
                 Ok(kind) if kind.is_file() => true,
-                Ok(kind) if kind.is_symlink() => {
-                    entry.metadata().map(|meta| meta.is_file()).unwrap_or(false)
-                }
+                // `DirEntry::metadata` does not follow symlinks (it is
+                // `symlink_metadata`); resolve the target through
+                // `fs::metadata` instead. A dangling link errors and
+                // stays out of the index (niubash#1331).
+                Ok(kind) if kind.is_symlink() => std::fs::metadata(entry.path())
+                    .map(|meta| meta.is_file())
+                    .unwrap_or(false),
                 _ => false,
             };
             if is_file {
