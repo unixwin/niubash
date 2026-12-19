@@ -16,15 +16,18 @@ fn niu_binary() -> PathBuf {
 #[test]
 fn issue1291_rm_force_no_operands_exits_zero_silently() {
     let cases = [
-        "rm -f",
-        "rm -fr",
-        "rm -rf",
-        "rm --force",
-        "rm -f --",
-        "command rm -f",
-        "if rm -f && rm -fr && rm -rf; then echo OK; else echo BAD; fi",
+        ("rm -f", ""),
+        ("rm -fr", ""),
+        ("rm -rf", ""),
+        ("rm --force", ""),
+        ("rm -f --", ""),
+        ("command rm -f", ""),
+        (
+            "if rm -f && rm -fr && rm -rf; then echo OK; else echo BAD; fi",
+            "OK",
+        ),
     ];
-    for script in cases {
+    for (script, expected_stdout) in cases {
         let out = Command::new(niu_binary())
             .args(["--norc", "-c", script])
             .output()
@@ -40,9 +43,13 @@ fn issue1291_rm_force_no_operands_exits_zero_silently() {
             "script `{script}` wrote stderr: {:?}",
             String::from_utf8_lossy(&out.stderr)
         );
-        if script.contains("echo OK") {
-            assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "OK");
-        }
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(
+            stdout.trim(),
+            expected_stdout,
+            "script `{script}` wrote unexpected stdout: {:?}",
+            stdout
+        );
     }
 }
 
