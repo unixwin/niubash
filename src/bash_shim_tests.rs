@@ -1,4 +1,5 @@
-use super::forwarded_invocation_name;
+use super::{forwarded_invocation_name, locate_shell_with, SHELL_EXE_NAMES};
+use std::fs;
 
 #[test]
 fn sh_and_ash_names_forward_the_invocation_name() {
@@ -76,4 +77,48 @@ fn bash_and_rbash_faces_forward_the_invocation_name() {
         forwarded_invocation_name(Some("\\usr\\bin\\BASH.EXE".as_ref())),
         Some("BASH".to_string())
     );
+}
+
+#[test]
+fn locate_shell_rejects_cross_installation_niu_shell_and_keeps_same_installation() {
+    let shell_name = SHELL_EXE_NAMES[0];
+    let base = std::env::temp_dir().join(format!(
+        "niubash-bash-shim-locate-test-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+
+    // Installation A
+    let root_a = base.join("install_a");
+    let niu_a = root_a.join(shell_name);
+    let shim_a = root_a.join("winuxcmd").join("bin").join("bash.exe");
+    fs::create_dir_all(shim_a.parent().unwrap()).unwrap();
+    fs::write(&niu_a, b"").unwrap();
+    fs::write(&shim_a, b"").unwrap();
+
+    // Installation B
+    let root_b = base.join("install_b");
+    let niu_b = root_b.join(shell_name);
+    let shim_b = root_b.join("winuxcmd").join("bin").join("bash.exe");
+    fs::create_dir_all(shim_b.parent().unwrap()).unwrap();
+    fs::write(&niu_b, b"").unwrap();
+    fs::write(&shim_b, b"").unwrap();
+
+    // Inherited NIU_SHELL from installation A must not hijack installation B's shim.
+    let resolved = locate_shell_with(Some(&niu_a), Some(&shim_b), None, None);
+    assert_eq!(resolved, Some(niu_b.clone()));
+
+    // Same-installation NIU_SHELL stays honored for nested shells.
+    let resolved_same = locate_shell_with(Some(&niu_b), Some(&shim_b), None, None);
+    assert_eq!(resolved_same, Some(niu_b));
+
+    // Unpackaged dev layout without a sibling winuxcmd/ tree still honors NIU_SHELL.
+    let dev_root = base.join("dev_target");
+    let dev_shim = dev_root.join("bash");
+    fs::create_dir_all(&dev_root).unwrap();
+    fs::write(&dev_shim, b"").unwrap();
+    let resolved_dev = locate_shell_with(Some(&niu_a), Some(&dev_shim), None, None);
+    assert_eq!(resolved_dev, Some(niu_a));
+    let _ = fs::remove_dir_all(&base);
 }
