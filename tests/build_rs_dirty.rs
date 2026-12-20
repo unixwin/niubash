@@ -206,3 +206,204 @@ fn restoring_the_tree_restores_the_bare_head_stamp() {
         "restoring the content must restore the bare HEAD stamp"
     );
 }
+
+struct TempBinDir {
+    dir: PathBuf,
+}
+
+impl TempBinDir {
+    fn new(name: &str) -> Self {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "niu-buildrs-path-{name}-{}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).expect("create temp bin dir");
+        Self { dir }
+    }
+
+    fn touch(&self, filename: &str) -> PathBuf {
+        let path = self.dir.join(filename);
+        fs::write(&path, b"").expect("touch fixture executable");
+        path
+    }
+}
+
+impl Drop for TempBinDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn find_in_path_windows_probes_exe_and_pathext() {
+    let bin = TempBinDir::new("win-exe");
+    let windres = bin.touch("windres.exe");
+    let found = build_rs::find_in_path_in_dirs(
+        "windres",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".COM;.EXE;.BAT;.CMD"),
+    );
+    assert_eq!(found, Some(windres));
+}
+
+#[test]
+fn find_in_path_windows_respects_custom_pathext_and_default_exe_fallback() {
+    let bin = TempBinDir::new("win-pathext");
+    let bat = bin.touch("tool.bat");
+    let exe = bin.touch("windres.exe");
+
+    let found_bat = build_rs::find_in_path_in_dirs(
+        "tool",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".BAT;.EXE"),
+    );
+    assert_eq!(found_bat, Some(bat));
+
+    // Even if PATHEXT is unset or omits .EXE, windres.exe is still resolved.
+    let found_unset =
+        build_rs::find_in_path_in_dirs("windres", std::slice::from_ref(&bin.dir), true, None);
+    assert_eq!(found_unset, Some(exe.clone()));
+
+    let found_no_exe = build_rs::find_in_path_in_dirs(
+        "windres",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".CMD"),
+    );
+    assert_eq!(found_no_exe, Some(exe));
+}
+
+#[test]
+fn find_in_path_windows_does_not_double_append_exe() {
+    let bin = TempBinDir::new("win-no-double");
+    let _bad = bin.touch("rc.exe.exe");
+    let found = build_rs::find_in_path_in_dirs(
+        "rc.exe",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".EXE"),
+    );
+    assert_eq!(found, None);
+
+    let rc = bin.touch("rc.exe");
+    let found_exact = build_rs::find_in_path_in_dirs(
+        "rc.exe",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".EXE"),
+    );
+    assert_eq!(found_exact, Some(rc));
+}
+
+#[test]
+fn find_in_path_unix_does_not_append_exe() {
+    let bin = TempBinDir::new("unix-no-exe");
+    let _win = bin.touch("windres.exe");
+    let found = build_rs::find_in_path_in_dirs(
+        "windres",
+        std::slice::from_ref(&bin.dir),
+        false,
+        Some(".EXE"),
+    );
+    assert_eq!(found, None);
+}
+
+#[test]
+fn resolve_windres_override_supports_path_and_name_lookup() {
+    let bin = TempBinDir::new("windres-override");
+    let bare = bin.touch("windres.exe");
+    let llvm = bin.touch("llvm-windres.exe");
+    let mingw = bin.touch("x86_64-w64-mingw32-windres.exe");
+
+    let (p_bare, a_bare) = build_rs::resolve_windres_override(
+        "windres",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".EXE"),
+        "pe-x86-64",
+        "x86_64",
+    )
+    .expect("resolve bare windres via PATH");
+    assert_eq!(p_bare, bare);
+    assert_eq!(a_bare, vec!["--target=pe-x86-64".to_string()]);
+
+    let (p_llvm, a_llvm) = build_rs::resolve_windres_override(
+        llvm.to_str().unwrap(),
+        &[],
+        true,
+        Some(".EXE"),
+        "pe-x86-64",
+        "x86_64",
+    )
+    .expect("resolve direct llvm-windres path");
+    assert_eq!(p_llvm, llvm);
+    assert_eq!(a_llvm, vec!["--target=x86_64".to_string()]);
+
+    let (p_mingw, a_mingw) = build_rs::resolve_windres_override(
+        "x86_64-w64-mingw32-windres",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".EXE"),
+        "pe-x86-64",
+        "x86_64",
+    )
+    .expect("resolve mingw windres via PATH");
+    assert_eq!(p_mingw, mingw);
+    assert!(a_mingw.is_empty());
+}
+
+#[test]
+fn find_in_path_windows_ignores_non_spawnable_pathext_entries() {
+    let bin = TempBinDir::new("win-non-spawnable");
+    let _ps1 = bin.touch("windres.ps1");
+    let exe = bin.touch("windres.exe");
+
+    let found = build_rs::find_in_path_in_dirs(
+        "windres",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".PS1;.VBS;.EXE"),
+    );
+    assert_eq!(found, Some(exe));
+}
+
+#[test]
+fn resolve_windres_override_probes_suffix_on_explicit_path_without_path_fallback() {
+    let bin = TempBinDir::new("windres-explicit-path");
+    let path_dir = TempBinDir::new("windres-fallback-dir");
+    let _path_exe = path_dir.touch("windres.exe");
+    let direct_exe = bin.touch("llvm-windres.exe");
+
+    // Explicit path without `.exe` probes Windows suffix directly.
+    let no_ext = bin.dir.join("llvm-windres");
+    let (resolved, args) = build_rs::resolve_windres_override(
+        no_ext.to_str().unwrap(),
+        std::slice::from_ref(&path_dir.dir),
+        true,
+        Some(".EXE"),
+        "pe-x86-64",
+        "x86_64",
+    )
+    .expect("probe .exe suffix on explicit path");
+    assert_eq!(resolved, direct_exe);
+    assert!(resolved.is_absolute());
+    assert_eq!(args, vec!["--target=x86_64".to_string()]);
+
+    // Missing explicit path with separator must not fall back to PATH dirs.
+    let missing = bin.dir.join("windres");
+    let none = build_rs::resolve_windres_override(
+        missing.to_str().unwrap(),
+        std::slice::from_ref(&path_dir.dir),
+        true,
+        Some(".EXE"),
+        "pe-x86-64",
+        "x86_64",
+    );
+    assert_eq!(none, None);
+}
