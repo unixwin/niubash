@@ -276,7 +276,9 @@ Interpreting the result:
 
 - **Mechanism:** explicit. `terminal.shell.program` names the shell, and the
   agent uses that terminal.
-- **Set it to niu:** point `terminal.shell.program` at `niu.exe`.
+- **Set it to niu:** point `terminal.shell.program` at
+  `%LOCALAPPDATA%\Programs\Niubash\winuxcmd\bin\bash.exe` (or
+  `%ProgramFiles%\Niubash\winuxcmd\bin\bash.exe` for an all-users install).
 - **Source:** settings in use on this machine.
 
 #### Goose
@@ -321,10 +323,13 @@ var HX = ["C:\\Program Files\\Git\\bin\\bash.exe",
 - **Set it to niu:** the hardcoded candidates stay unclaimed (the #398 ruling
   again), so today the `which("git")` arm is the one that lands on niu's
   `winuxcmd\bin\bash.exe` — fix the entry directory once and the whole family
-  follows. For explicit control, point the automation profile at niu:
-  `terminal.integrated.automationProfile.windows` =
-  `{"path": "<niubash>\\niu.exe", "args": []}`. Agents that shell out through
-  the automation profile inherit it.
+  follows. For explicit control, point `terminal.integrated.profiles.windows`
+  or `terminal.integrated.automationProfile.windows` at the absolute `bash.exe`
+  path (never bare `bash`, which System32's WSL launcher or Git for Windows
+  can preempt):
+  `{"path": "%LOCALAPPDATA%\\Programs\\Niubash\\winuxcmd\\bin\\bash.exe", "args": []}`
+  (or `%ProgramFiles%\\Niubash\\winuxcmd\\bin\\bash.exe` for an all-users
+  install). Agents that shell out through the automation profile inherit it.
 - **Failure mode:** PowerShell, or cmd if neither is configured.
 - **Source:** the probe sequence above was read out of ZCode's `app.asar`
   locally — ZCode is the family's verified member; the rest share the
@@ -436,8 +441,10 @@ beyond the generic guidance: no per-machine run and no read selector yet.
 OpenHands typically executes inside a container/sandbox, and Junie runs
 inside JetBrains IDEs — whether the host terminal's shell configuration
 reaches their command execution is exactly the open question (for Junie, a
-first probe is pointing the IDE's built-in terminal at `niu.exe` and running
-the verify command through it). The four-mechanism table and the verify
+first probe is pointing the IDE's built-in terminal at
+`%LOCALAPPDATA%\Programs\Niubash\winuxcmd\bin\bash.exe` — or
+`%ProgramFiles%\Niubash\winuxcmd\bin\bash.exe` for an all-users install — and
+running the verify command through it). The four-mechanism table and the verify
 command above are the self-serve route; field reports welcome.
 
 ## What niu provides, and what is still open
