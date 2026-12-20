@@ -177,6 +177,27 @@ mod tests {
     }
 
     #[test]
+    fn resolve_launch_commandline_prefers_packaged_bash_exe_and_falls_back_in_dev_layout() {
+        let packaged = tempfile::tempdir().unwrap();
+        let pkg_niu = packaged.path().join("niu.exe");
+        let pkg_bash = packaged.path().join("winuxcmd").join("bin").join("bash.exe");
+        fs::create_dir_all(pkg_bash.parent().unwrap()).unwrap();
+        fs::write(&pkg_niu, b"").unwrap();
+        fs::write(&pkg_bash, b"").unwrap();
+
+        let resolved = resolve_launch_commandline(&pkg_niu);
+        assert_eq!(resolved, pkg_bash);
+        assert!(resolved.is_file());
+
+        // Local dev build without a bundled `winuxcmd/bin/bash.exe` tree falls
+        // back to the existing `niu.exe` instead of pointing WT at a missing file.
+        let dev = tempfile::tempdir().unwrap();
+        let dev_niu = dev.path().join("niu.exe");
+        fs::write(&dev_niu, b"").unwrap();
+        assert_eq!(resolve_launch_commandline(&dev_niu), dev_niu);
+    }
+
+    #[test]
     fn fragment_json_uses_forward_slashes_quoted_commandline_and_ico() {
         let exe = Path::new("C:/Program Files/Niubash/niu.exe");
         let doc = fragment_json(

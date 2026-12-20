@@ -104,12 +104,27 @@ pub fn install_niubash_fragment(
     install_niubash_fragment_with_legacy(commandline, icon, scope, commandline)
 }
 
+/// Resolve the launch target for a real installation, preferring the
+/// packaged `winuxcmd/bin/bash.exe` when present on disk and falling back to
+/// `current_exe` for local development builds without a bundled `winuxcmd`
+/// tree.
+pub fn resolve_launch_commandline(current_exe: &Path) -> PathBuf {
+    let candidate = bash_exe_commandline(current_exe);
+    if candidate.is_file() {
+        return candidate;
+    }
+    if current_exe.is_file() {
+        return current_exe.to_path_buf();
+    }
+    candidate
+}
+
 pub fn install_niubash_fragment_for_exe(
     current_exe: &Path,
     icon: Option<&Path>,
     scope: FragmentScope,
 ) -> Result<PathBuf> {
-    let commandline = bash_exe_commandline(current_exe);
+    let commandline = resolve_launch_commandline(current_exe);
     install_niubash_fragment_with_legacy(&commandline, icon, scope, current_exe)
 }
 
