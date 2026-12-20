@@ -180,7 +180,11 @@ mod tests {
     fn resolve_launch_commandline_prefers_packaged_bash_exe_and_falls_back_in_dev_layout() {
         let packaged = tempfile::tempdir().unwrap();
         let pkg_niu = packaged.path().join("niu.exe");
-        let pkg_bash = packaged.path().join("winuxcmd").join("bin").join("bash.exe");
+        let pkg_bash = packaged
+            .path()
+            .join("winuxcmd")
+            .join("bin")
+            .join("bash.exe");
         fs::create_dir_all(pkg_bash.parent().unwrap()).unwrap();
         fs::write(&pkg_niu, b"").unwrap();
         fs::write(&pkg_bash, b"").unwrap();
