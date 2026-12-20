@@ -357,3 +357,53 @@ fn resolve_windres_override_supports_path_and_name_lookup() {
     assert_eq!(p_mingw, mingw);
     assert!(a_mingw.is_empty());
 }
+
+#[test]
+fn find_in_path_windows_ignores_non_spawnable_pathext_entries() {
+    let bin = TempBinDir::new("win-non-spawnable");
+    let _ps1 = bin.touch("windres.ps1");
+    let exe = bin.touch("windres.exe");
+
+    let found = build_rs::find_in_path_in_dirs(
+        "windres",
+        std::slice::from_ref(&bin.dir),
+        true,
+        Some(".PS1;.VBS;.EXE"),
+    );
+    assert_eq!(found, Some(exe));
+}
+
+#[test]
+fn resolve_windres_override_probes_suffix_on_explicit_path_without_path_fallback() {
+    let bin = TempBinDir::new("windres-explicit-path");
+    let path_dir = TempBinDir::new("windres-fallback-dir");
+    let _path_exe = path_dir.touch("windres.exe");
+    let direct_exe = bin.touch("llvm-windres.exe");
+
+    // Explicit path without `.exe` probes Windows suffix directly.
+    let no_ext = bin.dir.join("llvm-windres");
+    let (resolved, args) = build_rs::resolve_windres_override(
+        no_ext.to_str().unwrap(),
+        std::slice::from_ref(&path_dir.dir),
+        true,
+        Some(".EXE"),
+        "pe-x86-64",
+        "x86_64",
+    )
+    .expect("probe .exe suffix on explicit path");
+    assert_eq!(resolved, direct_exe);
+    assert!(resolved.is_absolute());
+    assert_eq!(args, vec!["--target=x86_64".to_string()]);
+
+    // Missing explicit path with separator must not fall back to PATH dirs.
+    let missing = bin.dir.join("windres");
+    let none = build_rs::resolve_windres_override(
+        missing.to_str().unwrap(),
+        std::slice::from_ref(&path_dir.dir),
+        true,
+        Some(".EXE"),
+        "pe-x86-64",
+        "x86_64",
+    );
+    assert_eq!(none, None);
+}

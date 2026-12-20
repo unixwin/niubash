@@ -697,6 +697,8 @@ fn compile_resource_script(rc_file: &Path, out_stem: &str) -> PathBuf {
     use std::path::PathBuf;
     use std::process::Command;
 
+    println!("cargo:rerun-if-env-changed=PATHEXT");
+
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
 
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
@@ -851,6 +853,44 @@ fn find_resource_compiler() -> Option<PathBuf> {
         .or_else(find_windows_sdk_rc)
 }
 
+fn probe_executable_path(
+    base: &Path,
+    probe_windows_exts: bool,
+    win_exts: &[String],
+) -> Option<PathBuf> {
+    if base.is_file() {
+        return Some(base.to_path_buf());
+    }
+    if !probe_windows_exts {
+        return None;
+    }
+    let name_lower = base
+        .file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if win_exts.iter().any(|ext| name_lower.ends_with(ext)) {
+        return None;
+    }
+    for ext in win_exts {
+        let mut os = base.as_os_str().to_os_string();
+        os.push(ext);
+        let candidate = PathBuf::from(os);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        let upper_ext = ext.to_ascii_uppercase();
+        if upper_ext != *ext {
+            let mut os_upper = base.as_os_str().to_os_string();
+            os_upper.push(&upper_ext);
+            let upper_candidate = PathBuf::from(os_upper);
+            if upper_candidate.is_file() {
+                return Some(upper_candidate);
+            }
+        }
+    }
+    None
+}
+
 pub(crate) fn resolve_windres_override(
     raw: &str,
     dirs: &[PathBuf],
@@ -859,11 +899,26 @@ pub(crate) fn resolve_windres_override(
     bfd_target: &str,
     llvm_arch: &str,
 ) -> Option<(PathBuf, Vec<String>)> {
+    let win_exts = if probe_windows_exts {
+        windows_pathext_candidates(pathext)
+    } else {
+        Vec::new()
+    };
+    let has_path_sep = raw.contains('/') || raw.contains('\\');
     let direct = PathBuf::from(raw);
-    let path = if direct.is_file() {
-        direct
+    let resolved = if has_path_sep || direct.is_absolute() {
+        probe_executable_path(&direct, probe_windows_exts, &win_exts)?
+    } else if let Some(found) = probe_executable_path(&direct, probe_windows_exts, &win_exts) {
+        found
     } else {
         find_in_path_in_dirs(raw, dirs, probe_windows_exts, pathext)?
+    };
+    let path = if resolved.is_absolute() {
+        resolved
+    } else if let Ok(cwd) = std::env::current_dir() {
+        cwd.join(resolved)
+    } else {
+        resolved
     };
     let stem = path
         .file_stem()
@@ -881,6 +936,7 @@ pub(crate) fn resolve_windres_override(
 }
 
 fn windows_pathext_candidates(pathext: Option<&str>) -> Vec<String> {
+    const SPAWNABLE_EXTS: &[&str] = &[".com", ".exe", ".bat", ".cmd"];
     let mut exts: Vec<String> = Vec::new();
     if let Some(raw) = pathext {
         for part in raw.split(';') {
@@ -888,22 +944,25 @@ fn windows_pathext_candidates(pathext: Option<&str>) -> Vec<String> {
             if trimmed.is_empty() {
                 continue;
             }
-            let normalized = if trimmed.starts_with('.') {
-                trimmed.to_string()
+            let lower = trimmed.to_ascii_lowercase();
+            let normalized = if lower.starts_with('.') {
+                lower
             } else {
-                format!(".{trimmed}")
+                format!(".{lower}")
             };
-            if !exts.iter().any(|e| e.eq_ignore_ascii_case(&normalized)) {
+            if SPAWNABLE_EXTS.contains(&normalized.as_str())
+                && !exts.iter().any(|e| e == &normalized)
+            {
                 exts.push(normalized);
             }
         }
     }
     if exts.is_empty() {
-        for default_ext in [".COM", ".EXE", ".BAT", ".CMD"] {
-            exts.push(default_ext.to_string());
+        for default_ext in SPAWNABLE_EXTS {
+            exts.push((*default_ext).to_string());
         }
-    } else if !exts.iter().any(|e| e.eq_ignore_ascii_case(".exe")) {
-        exts.push(".EXE".to_string());
+    } else if !exts.iter().any(|e| e == ".exe") {
+        exts.push(".exe".to_string());
     }
     exts
 }
@@ -919,30 +978,10 @@ pub(crate) fn find_in_path_in_dirs(
     } else {
         Vec::new()
     };
-    let exe_lower = exe.to_ascii_lowercase();
-    let has_known_ext = win_exts
-        .iter()
-        .any(|ext| exe_lower.ends_with(&ext.to_ascii_lowercase()));
 
     for dir in dirs {
-        let exact = dir.join(exe);
-        if exact.is_file() {
-            return Some(exact);
-        }
-        if probe_windows_exts && !has_known_ext {
-            for ext in &win_exts {
-                let candidate = dir.join(format!("{exe}{ext}"));
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-                let lower_ext = ext.to_ascii_lowercase();
-                if lower_ext != *ext {
-                    let lower_candidate = dir.join(format!("{exe}{lower_ext}"));
-                    if lower_candidate.is_file() {
-                        return Some(lower_candidate);
-                    }
-                }
-            }
+        if let Some(found) = probe_executable_path(&dir.join(exe), probe_windows_exts, &win_exts) {
+            return Some(found);
         }
     }
     None
