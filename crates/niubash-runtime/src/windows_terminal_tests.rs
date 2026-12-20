@@ -153,9 +153,28 @@ mod tests {
     }
 
     #[test]
+    fn bash_exe_commandline_is_a_sibling_of_the_source_exe() {
+        let exe = Path::new(if cfg!(windows) {
+            "C:/Users/me/AppData/Local/Programs/Niubash/niu.exe"
+        } else {
+            "/C:/Users/me/AppData/Local/Programs/Niubash/niu.exe"
+        });
+        let commandline = bash_exe_commandline(exe);
+
+        assert!(exe.is_absolute());
+        assert!(commandline.is_absolute());
+        assert_eq!(
+            commandline.file_name().and_then(|name| name.to_str()),
+            Some("bash.exe")
+        );
+        assert_eq!(commandline.parent(), exe.parent());
+    }
+
+    #[test]
     fn fragment_json_uses_forward_slashes_quoted_commandline_and_ico() {
+        let exe = Path::new("C:/Program Files/Niubash/niu.exe");
         let doc = fragment_json(
-            Path::new(r"C:\Program Files\Niubash\niu.exe"),
+            &bash_exe_commandline(exe),
             Some(Path::new(
                 r"C:\Program Files\Niubash\assets\niubash-icon.ico",
             )),
@@ -165,7 +184,7 @@ mod tests {
         assert_eq!(profile["name"], "Niubash");
         assert_eq!(
             profile["commandline"],
-            "\"C:/Program Files/Niubash/niu.exe\""
+            "\"C:/Program Files/Niubash/bash.exe\""
         );
         assert_eq!(
             profile["icon"],

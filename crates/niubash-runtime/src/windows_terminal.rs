@@ -57,6 +57,13 @@ fn forward_slashes(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+pub fn bash_exe_commandline(current_exe: &Path) -> PathBuf {
+    current_exe
+        .parent()
+        .expect("the current executable path has a parent directory")
+        .join("bash.exe")
+}
+
 /// The fragment document (design §7.2): paths in forward-slash form, the
 /// commandline quoted, the `.ico` icon, `%USERPROFILE%` start directory.
 pub fn fragment_json(commandline: &Path, icon: Option<&Path>) -> Value {
@@ -86,6 +93,24 @@ pub fn install_niubash_fragment(
     icon: Option<&Path>,
     scope: FragmentScope,
 ) -> Result<PathBuf> {
+    install_niubash_fragment_with_legacy(commandline, icon, scope, commandline)
+}
+
+pub fn install_niubash_fragment_for_exe(
+    current_exe: &Path,
+    icon: Option<&Path>,
+    scope: FragmentScope,
+) -> Result<PathBuf> {
+    let commandline = bash_exe_commandline(current_exe);
+    install_niubash_fragment_with_legacy(&commandline, icon, scope, current_exe)
+}
+
+fn install_niubash_fragment_with_legacy(
+    commandline: &Path,
+    icon: Option<&Path>,
+    scope: FragmentScope,
+    legacy_commandline: &Path,
+) -> Result<PathBuf> {
     let Some(local_app_data) = dirs::data_local_dir() else {
         anyhow::bail!("no local application-data directory");
     };
@@ -99,9 +124,9 @@ pub fn install_niubash_fragment(
         // selection, not the fragment's `.ico`: reconstruct the
         // comparison profile with that selection, or the exact match
         // in `remove_legacy_inline_profiles` never fires.
-        let legacy_icon = legacy_icon_path(commandline);
+        let legacy_icon = legacy_icon_path(legacy_commandline);
         let _ = remove_legacy_inline_profiles(
-            commandline,
+            legacy_commandline,
             legacy_icon.as_deref(),
             candidate_settings_paths(),
         );
