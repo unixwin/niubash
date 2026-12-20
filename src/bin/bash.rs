@@ -166,18 +166,61 @@ const SHELL_EXE_NAMES: [&str; 1] = ["niu.exe"];
 const SHELL_EXE_NAMES: [&str; 1] = ["niu"];
 
 fn locate_shell() -> Option<PathBuf> {
-    if let Some(path) = env::var_os("NIU_SHELL").map(PathBuf::from) {
-        if is_executable_file(&path) && !same_as_current_exe(&path) {
-            return Some(path);
+    let current = env::current_exe().ok();
+    let niu_shell = env::var_os("NIU_SHELL").map(PathBuf::from);
+    let shell_env = env::var_os("SHELL").map(PathBuf::from);
+    let path_env = env::var_os("PATH");
+    locate_shell_with(
+        niu_shell.as_deref(),
+        current.as_deref(),
+        shell_env.as_deref(),
+        path_env.as_deref(),
+    )
+}
+
+/// Reject an inherited `NIU_SHELL` that points to a *different* packaged
+/// Niubash installation than the one owning this shim (for example, when
+/// Windows Terminal is launched from installation A and opens installation B's
+/// `winuxcmd/bin/bash.exe` profile), while keeping same-installation nested
+/// runs and unpackaged dev layouts working.
+fn inherited_niu_shell_matches_installation(candidate: &Path, current_exe: Option<&Path>) -> bool {
+    let Some(current) = current_exe else {
+        return true;
+    };
+    let current_root = niubash_runtime::shell_links::find_installation_root(current);
+    let current_is_packaged = SHELL_EXE_NAMES
+        .iter()
+        .any(|name| current_root.join(name).is_file())
+        && current_root.join("winuxcmd").is_dir();
+    if !current_is_packaged {
+        return true;
+    }
+    let candidate_root = niubash_runtime::shell_links::find_installation_root(candidate);
+    let norm = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    norm(&candidate_root) == norm(&current_root)
+}
+
+fn locate_shell_with(
+    niu_shell: Option<&Path>,
+    current_exe: Option<&Path>,
+    shell_env: Option<&Path>,
+    path_env: Option<&std::ffi::OsStr>,
+) -> Option<PathBuf> {
+    if let Some(path) = niu_shell {
+        if is_executable_file(path)
+            && !same_as_exe(path, current_exe)
+            && inherited_niu_shell_matches_installation(path, current_exe)
+        {
+            return Some(path.to_path_buf());
         }
     }
 
-    if let Ok(current) = env::current_exe() {
+    if let Some(current) = current_exe {
         let mut directory = current.parent().map(Path::to_path_buf);
         while let Some(path) = directory {
             for name in SHELL_EXE_NAMES {
                 let candidate = path.join(name);
-                if is_executable_file(&candidate) && !same_as_current_exe(&candidate) {
+                if is_executable_file(&candidate) && !same_as_exe(&candidate, current_exe) {
                     return Some(candidate);
                 }
             }
@@ -185,13 +228,15 @@ fn locate_shell() -> Option<PathBuf> {
         }
     }
 
-    if let Some(path) = env::var_os("SHELL").map(PathBuf::from) {
-        if is_executable_file(&path) && !same_as_current_exe(&path) {
-            return Some(path);
+    if let Some(path) = shell_env {
+        if is_executable_file(path) && !same_as_exe(path, current_exe) {
+            return Some(path.to_path_buf());
         }
     }
 
-    SHELL_EXE_NAMES.iter().find_map(|name| find_on_path(name))
+    SHELL_EXE_NAMES
+        .iter()
+        .find_map(|name| find_on_path_in(name, path_env, current_exe))
 }
 
 /// The invocation name worth forwarding to the host shell, if any.
@@ -222,11 +267,15 @@ fn forwarded_invocation_name(argv0: Option<&std::ffi::OsStr>) -> Option<String> 
     }
 }
 
-fn find_on_path(name: &str) -> Option<PathBuf> {
-    env::var_os("PATH").and_then(|path| {
-        env::split_paths(&path)
+fn find_on_path_in(
+    name: &str,
+    path_env: Option<&std::ffi::OsStr>,
+    current_exe: Option<&Path>,
+) -> Option<PathBuf> {
+    path_env.and_then(|path| {
+        env::split_paths(path)
             .map(|directory| directory.join(name))
-            .find(|candidate| is_executable_file(candidate) && !same_as_current_exe(candidate))
+            .find(|candidate| is_executable_file(candidate) && !same_as_exe(candidate, current_exe))
     })
 }
 
@@ -234,8 +283,8 @@ fn is_executable_file(path: &Path) -> bool {
     path.is_file()
 }
 
-fn same_as_current_exe(path: &Path) -> bool {
-    let Ok(current) = env::current_exe() else {
+fn same_as_exe(path: &Path, current_exe: Option<&Path>) -> bool {
+    let Some(current) = current_exe else {
         return false;
     };
     let Ok(candidate) = path.canonicalize() else {
