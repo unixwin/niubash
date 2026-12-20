@@ -153,7 +153,7 @@ mod tests {
     }
 
     #[test]
-    fn bash_exe_commandline_is_a_sibling_of_the_source_exe() {
+    fn bash_exe_commandline_targets_winuxcmd_bin_bash_exe() {
         let exe = Path::new(if cfg!(windows) {
             "C:/Users/me/AppData/Local/Programs/Niubash/niu.exe"
         } else {
@@ -164,10 +164,16 @@ mod tests {
         assert!(exe.is_absolute());
         assert!(commandline.is_absolute());
         assert_eq!(
-            commandline.file_name().and_then(|name| name.to_str()),
-            Some("bash.exe")
+            commandline,
+            exe.parent()
+                .unwrap()
+                .join("winuxcmd")
+                .join("bin")
+                .join("bash.exe")
         );
-        assert_eq!(commandline.parent(), exe.parent());
+
+        // Already invoked via winuxcmd/bin/bash.exe stays idempotent.
+        assert_eq!(bash_exe_commandline(&commandline), commandline);
     }
 
     #[test]
@@ -184,7 +190,7 @@ mod tests {
         assert_eq!(profile["name"], "Niubash");
         assert_eq!(
             profile["commandline"],
-            "\"C:/Program Files/Niubash/bash.exe\""
+            "\"C:/Program Files/Niubash/winuxcmd/bin/bash.exe\""
         );
         assert_eq!(
             profile["icon"],

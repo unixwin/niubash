@@ -57,11 +57,19 @@ fn forward_slashes(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+/// Resolve the installation's `winuxcmd/bin/bash.exe` entry point for the
+/// Windows Terminal fragment (niubash#1333, `scripts/package-release.ps1`,
+/// `shell_links::PATH_DIRECTORIES`).
 pub fn bash_exe_commandline(current_exe: &Path) -> PathBuf {
-    current_exe
-        .parent()
-        .expect("the current executable path has a parent directory")
-        .join("bash.exe")
+    if current_exe
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.eq_ignore_ascii_case("bash.exe"))
+    {
+        return current_exe.to_path_buf();
+    }
+    let root = crate::shell_links::find_installation_root(current_exe);
+    root.join("winuxcmd").join("bin").join("bash.exe")
 }
 
 /// The fragment document (design §7.2): paths in forward-slash form, the
