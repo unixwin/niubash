@@ -210,9 +210,15 @@ Interpreting the result:
   `gitbash` mode is implemented as "use `$SHELL`". No config field; the V2 CLI
   settings and core config have no shell key.
 - **Set it to niu:** launch from niu, or persist `SHELL` to the user
-  environment (`[Environment]::SetEnvironmentVariable('SHELL',
-  "$env:LOCALAPPDATA\Programs\Niubash\niu.exe", 'User')` in PowerShell) to
-  cover every launch path. Nothing else is read.
+  environment in PowerShell to cover every launch path. Nothing else is read.
+
+  ```powershell
+  [Environment]::SetEnvironmentVariable('SHELL',
+      "$env:LOCALAPPDATA\Programs\Niubash\winuxcmd\bin\bash.exe", 'User')
+  ```
+
+  For an all-users install, use
+  `%ProgramFiles%\Niubash\winuxcmd\bin\bash.exe` instead.
 - **Failure mode:** falls to `which("bash")` -> `System32\bash.exe` -> **Linux**.
 - **Separate code path:** the self-updater resolves
   `git --exec-path` up three levels plus `bin\bash.exe` and refuses to update
@@ -287,10 +293,9 @@ Interpreting the result:
   `GOOSE_SHELL`, defaults to `cmd`, and dispatches argument style by file
   name: `pwsh`/`powershell` get `-Command`, `cmd` gets `/C`, and **every other
   name gets `-c`** — which is exactly niu's one-shot syntax.
-- **Set it to niu:** persist `GOOSE_SHELL` to the niu path (same
-  `[Environment]::SetEnvironmentVariable` pattern as `$SHELL` above), open a
-  new terminal, run `goose`, and have it execute any command — the output is
-  bash dialect, not cmd.
+- **Set it to niu:** persist `GOOSE_SHELL` to the same `bash.exe` path as
+  in the `$SHELL` example above, open a new terminal, run `goose`, and have it
+  execute any command — the output is bash dialect, not cmd.
 - **Source:** source-verified (2026-10-21 HEAD):
   `block/goose` `crates/goose/src/agents/platform_extensions/developer/shell.rs`,
   `windows_shell()` and the argument dispatch. Not yet run per-machine; the
