@@ -753,20 +753,49 @@ fn compile_resource_script_coff(rc_file: &Path, out_file: &Path) {
         ("x86_64-w64-mingw32-", "pe-x86-64", "x86_64")
     };
 
-    let (compiler, mut args) = find_in_path(&format!("{mingw_prefix}windres"))
-        .map(|path| (path, Vec::new()))
-        .or_else(|| find_llvm_windres().map(|path| (path, vec![format!("--target={llvm_arch}")])))
-        .or_else(|| {
-            find_in_path("windres").map(|path| (path, vec![format!("--target={bfd_target}")]))
-        })
+    println!("cargo:rerun-if-env-changed=WINDRES");
+    let explicit_windres = env::var("WINDRES")
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+
+    let (compiler, mut args) = if let Some(raw) = explicit_windres {
+        let dirs: Vec<PathBuf> = env::var_os("PATH")
+            .map(|p| env::split_paths(&p).collect())
+            .unwrap_or_default();
+        let pathext = env::var("PATHEXT").ok();
+        resolve_windres_override(
+            &raw,
+            &dirs,
+            cfg!(windows),
+            pathext.as_deref(),
+            bfd_target,
+            llvm_arch,
+        )
         .unwrap_or_else(|| {
             panic!(
-                "could not find a windres-compatible resource compiler \
-                 (tried {mingw_prefix}windres, llvm-windres*, windres); \
-                 install binutils-mingw-w64 or LLVM, or set NIU_NO_ICON=1 \
-                 to build without niu.exe resources"
+                "WINDRES={raw:?} does not point to an existing file or executable on PATH; \
+                 unset WINDRES or set NIU_NO_ICON=1 to build without niu.exe resources"
             )
-        });
+        })
+    } else {
+        find_in_path(&format!("{mingw_prefix}windres"))
+            .map(|path| (path, Vec::new()))
+            .or_else(|| {
+                find_llvm_windres().map(|path| (path, vec![format!("--target={llvm_arch}")]))
+            })
+            .or_else(|| {
+                find_in_path("windres").map(|path| (path, vec![format!("--target={bfd_target}")]))
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "could not find a windres-compatible resource compiler \
+                     (tried {mingw_prefix}windres, llvm-windres*, windres); \
+                     install binutils-mingw-w64 or LLVM, or set NIU_NO_ICON=1 \
+                     to build without niu.exe resources"
+                )
+            })
+    };
 
     args.extend([
         "-i".to_string(),
@@ -822,11 +851,108 @@ fn find_resource_compiler() -> Option<PathBuf> {
         .or_else(find_windows_sdk_rc)
 }
 
+pub(crate) fn resolve_windres_override(
+    raw: &str,
+    dirs: &[PathBuf],
+    probe_windows_exts: bool,
+    pathext: Option<&str>,
+    bfd_target: &str,
+    llvm_arch: &str,
+) -> Option<(PathBuf, Vec<String>)> {
+    let direct = PathBuf::from(raw);
+    let path = if direct.is_file() {
+        direct
+    } else {
+        find_in_path_in_dirs(raw, dirs, probe_windows_exts, pathext)?
+    };
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let args = if stem.starts_with("llvm-windres") {
+        vec![format!("--target={llvm_arch}")]
+    } else if stem.ends_with("-mingw32-windres") {
+        Vec::new()
+    } else {
+        vec![format!("--target={bfd_target}")]
+    };
+    Some((path, args))
+}
+
+fn windows_pathext_candidates(pathext: Option<&str>) -> Vec<String> {
+    let mut exts: Vec<String> = Vec::new();
+    if let Some(raw) = pathext {
+        for part in raw.split(';') {
+            let trimmed = part.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let normalized = if trimmed.starts_with('.') {
+                trimmed.to_string()
+            } else {
+                format!(".{trimmed}")
+            };
+            if !exts.iter().any(|e| e.eq_ignore_ascii_case(&normalized)) {
+                exts.push(normalized);
+            }
+        }
+    }
+    if exts.is_empty() {
+        for default_ext in [".COM", ".EXE", ".BAT", ".CMD"] {
+            exts.push(default_ext.to_string());
+        }
+    } else if !exts.iter().any(|e| e.eq_ignore_ascii_case(".exe")) {
+        exts.push(".EXE".to_string());
+    }
+    exts
+}
+
+pub(crate) fn find_in_path_in_dirs(
+    exe: &str,
+    dirs: &[PathBuf],
+    probe_windows_exts: bool,
+    pathext: Option<&str>,
+) -> Option<PathBuf> {
+    let win_exts = if probe_windows_exts {
+        windows_pathext_candidates(pathext)
+    } else {
+        Vec::new()
+    };
+    let exe_lower = exe.to_ascii_lowercase();
+    let has_known_ext = win_exts
+        .iter()
+        .any(|ext| exe_lower.ends_with(&ext.to_ascii_lowercase()));
+
+    for dir in dirs {
+        let exact = dir.join(exe);
+        if exact.is_file() {
+            return Some(exact);
+        }
+        if probe_windows_exts && !has_known_ext {
+            for ext in &win_exts {
+                let candidate = dir.join(format!("{exe}{ext}"));
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+                let lower_ext = ext.to_ascii_lowercase();
+                if lower_ext != *ext {
+                    let lower_candidate = dir.join(format!("{exe}{lower_ext}"));
+                    if lower_candidate.is_file() {
+                        return Some(lower_candidate);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 fn find_in_path(exe: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path)
-        .map(|dir| dir.join(exe))
-        .find(|candidate| candidate.is_file())
+    let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    let pathext = std::env::var("PATHEXT").ok();
+    find_in_path_in_dirs(exe, &dirs, cfg!(windows), pathext.as_deref())
 }
 
 fn find_windows_sdk_rc() -> Option<PathBuf> {
