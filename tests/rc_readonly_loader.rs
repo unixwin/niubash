@@ -823,24 +823,28 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
     }
 
     // The setup wizard's whole-file writer stays (1.4.3 converges it to
-    // create-only), but it must stay confined to setup_wizard.rs — same
-    // tree-wide form as the managed-block ratchet.
-    const WIZARD_WRITERS: [&str; 2] = ["write_rc_and_mark_done(", "write_primary_rc("];
+    // create-only), but it must stay confined to setup_wizard.rs (and its
+    // included RC/i18n slice setup_wizard_rc.rs) — same tree-wide form as
+    // the managed-block ratchet.
+    const WIZARD_WRITERS: [(&str, &str); 2] = [
+        ("write_rc_and_mark_done(", "setup_wizard.rs"),
+        ("write_primary_rc(", "setup_wizard_rc.rs"),
+    ];
     for path in &sources {
         let raw = fs::read_to_string(path).unwrap();
-        let is_wizard = path.ends_with("setup_wizard.rs");
+        let is_wizard = path.ends_with("setup_wizard.rs") || path.ends_with("setup_wizard_rc.rs");
         let is_wizard_tests = path.ends_with("setup_wizard_tests.rs");
-        for symbol in WIZARD_WRITERS {
-            if is_wizard {
+        for (symbol, owner) in WIZARD_WRITERS {
+            if path.ends_with(owner) {
                 assert!(
                     raw.contains(&format!("fn {symbol}")),
                     "the wizard rc writer {symbol} vanished (W6 is 1.4.3 scope)"
                 );
-            } else if !is_wizard_tests {
+            } else if !is_wizard && !is_wizard_tests {
                 assert!(
                     !raw.contains(symbol),
                     "{} reaches the wizard's rc writer {symbol} (confine W6 to \
-                     setup_wizard.rs, niubash#359 ratchet)",
+                     setup_wizard.rs/setup_wizard_rc.rs, niubash#359 ratchet)",
                     path.display()
                 );
             }
