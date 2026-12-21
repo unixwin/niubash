@@ -156,6 +156,7 @@ Type: files; Name: "{app}\winuxcmd\usr\bin\*.niu-old-*"
 ; after the uninstall log replay, so they cannot pin {app} behind.
 [UninstallDelete]
 Type: files; Name: "{app}\niubash.exe"
+Type: files; Name: "{app}\.niu-relink.lock"
 Type: files; Name: "{app}\niu.exe.old-*"
 Type: files; Name: "{app}\winuxcmd\bin\*.bak-*"
 Type: files; Name: "{app}\winuxcmd\bin\*.old-*"
