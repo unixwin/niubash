@@ -218,7 +218,7 @@ Interpreting the result:
   ```
 
   For an all-users install, use
-  `%ProgramFiles%\Niubash\winuxcmd\bin\bash.exe` instead.
+  `"$env:ProgramFiles\Niubash\winuxcmd\bin\bash.exe"` instead.
 - **Failure mode:** falls to `which("bash")` -> `System32\bash.exe` -> **Linux**.
 - **Separate code path:** the self-updater resolves
   `git --exec-path` up three levels plus `bin\bash.exe` and refuses to update
@@ -328,13 +328,18 @@ var HX = ["C:\\Program Files\\Git\\bin\\bash.exe",
 - **Set it to niu:** the hardcoded candidates stay unclaimed (the #398 ruling
   again), so today the `which("git")` arm is the one that lands on niu's
   `winuxcmd\bin\bash.exe` — fix the entry directory once and the whole family
-  follows. For explicit control, point `terminal.integrated.profiles.windows`
-  or `terminal.integrated.automationProfile.windows` at the absolute `bash.exe`
+  follows. For explicit control in `settings.json`, point a named profile under
+  `terminal.integrated.profiles.windows` (paired with
+  `terminal.integrated.defaultProfile.windows`) or
+  `terminal.integrated.automationProfile.windows` at the absolute `bash.exe`
   path (never bare `bash`, which System32's WSL launcher or Git for Windows
   can preempt):
-  `{"path": "%LOCALAPPDATA%\\Programs\\Niubash\\winuxcmd\\bin\\bash.exe", "args": []}`
-  (or `%ProgramFiles%\\Niubash\\winuxcmd\\bin\\bash.exe` for an all-users
-  install). Agents that shell out through the automation profile inherit it.
+  `{"terminal.integrated.profiles.windows": {"Niubash": {"path": "${env:LOCALAPPDATA}\\Programs\\Niubash\\winuxcmd\\bin\\bash.exe", "args": []}}, "terminal.integrated.defaultProfile.windows": "Niubash"}`
+  or
+  `"terminal.integrated.automationProfile.windows": {"path": "${env:LOCALAPPDATA}\\Programs\\Niubash\\winuxcmd\\bin\\bash.exe", "args": []}`
+  (use `${env:ProgramFiles}\\Niubash\\winuxcmd\\bin\\bash.exe` for an
+  all-users install). Agents that shell out through the automation profile
+  inherit it.
 - **Failure mode:** PowerShell, or cmd if neither is configured.
 - **Source:** the probe sequence above was read out of ZCode's `app.asar`
   locally — ZCode is the family's verified member; the rest share the
