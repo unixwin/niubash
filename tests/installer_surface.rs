@@ -639,14 +639,15 @@ fn delete_entries_match_only_retired_shapes() {
     const SANCTIONED_SHAPES: [&str; 3] = ["*.bak-*", "*.old-*", "*.niu-old-*"];
     // niubash#1144 §7.2: the two WT fragment directories this install
     // owns, deleted exactly (never by wildcard).
-    const RETIRED_EXACT: [&str; 4] = [
+    const RETIRED_EXACT: [&str; 3] = [
         "{app}\\niubash.exe",
-        // niubash#1359: install-level advisory lock created by --relink-shells
-        // under {app}; removed on uninstall so {app} can be deleted cleanly.
-        "{app}\\.niu-relink.lock",
         "{commonappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
         "{localappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
     ];
+    // niubash#1359: install-level advisory lock created by --relink-shells
+    // under {app}; allowed only in [UninstallDelete] so [InstallDelete] never
+    // removes a live lock file.
+    const UNINSTALL_ONLY_EXACT: [&str; 1] = ["{app}\\.niu-relink.lock"];
 
     for section in ["InstallDelete", "UninstallDelete"] {
         for (number, value) in section_entries(&lines, section, "Name") {
@@ -654,6 +655,13 @@ fn delete_entries_match_only_retired_shapes() {
             if RETIRED_EXACT
                 .iter()
                 .any(|allowed| allowed.eq_ignore_ascii_case(bare))
+            {
+                continue;
+            }
+            if section == "UninstallDelete"
+                && UNINSTALL_ONLY_EXACT
+                    .iter()
+                    .any(|allowed| allowed.eq_ignore_ascii_case(bare))
             {
                 continue;
             }
