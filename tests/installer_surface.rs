@@ -639,8 +639,11 @@ fn delete_entries_match_only_retired_shapes() {
     const SANCTIONED_SHAPES: [&str; 3] = ["*.bak-*", "*.old-*", "*.niu-old-*"];
     // niubash#1144 §7.2: the two WT fragment directories this install
     // owns, deleted exactly (never by wildcard).
-    const RETIRED_EXACT: [&str; 3] = [
+    const RETIRED_EXACT: [&str; 4] = [
         "{app}\\niubash.exe",
+        // niubash#1359: install-level advisory lock created by --relink-shells
+        // under {app}; removed on uninstall so {app} can be deleted cleanly.
+        "{app}\\.niu-relink.lock",
         "{commonappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
         "{localappdata}\\Microsoft\\Windows Terminal\\Fragments\\Niubash",
     ];
