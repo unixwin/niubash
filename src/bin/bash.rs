@@ -92,7 +92,8 @@ fn main() {
     // host's stdio is unchanged.
     #[cfg(windows)]
     clear_std_handle_inheritance();
-    let mut command = Command::new(&shell);
+    let launch_shell = resolve_launch_path(&shell);
+    let mut command = Command::new(&launch_shell);
     niubash_runtime::console_guard::suppress_orphan_console(&mut command);
     match forwarded_invocation_name(env::args_os().next().as_deref()) {
         Some(invoked_as) => {
@@ -115,7 +116,7 @@ fn main() {
             let _ = writeln!(
                 io::stderr(),
                 "bash shim: failed to start {}: {error}",
-                shell.display()
+                launch_shell.display()
             );
             std::process::exit(126);
         }
@@ -157,6 +158,18 @@ fn interactive_launch_wanted() -> bool {
 #[cfg(not(windows))]
 fn interactive_launch_wanted() -> bool {
     false
+}
+
+/// Resolve a bare executable filename (empty lexical parent, e.g. `NIU_SHELL=niu`)
+/// against the current working directory before `Command::new`, so launching an
+/// accepted same-installation bare `NIU_SHELL` does not fall back to `PATH` (#1353).
+fn resolve_launch_path(shell: &Path) -> PathBuf {
+    if !shell.is_absolute() && shell.parent().is_none_or(|p| p.as_os_str().is_empty()) {
+        if let Ok(cwd) = env::current_dir() {
+            return cwd.join(shell);
+        }
+    }
+    shell.to_path_buf()
 }
 
 /// The shell executable names the locate chain looks for.

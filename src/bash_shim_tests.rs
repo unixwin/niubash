@@ -1,4 +1,4 @@
-use super::{forwarded_invocation_name, locate_shell_with, SHELL_EXE_NAMES};
+use super::{forwarded_invocation_name, locate_shell_with, resolve_launch_path, SHELL_EXE_NAMES};
 use std::fs;
 
 #[test]
@@ -146,4 +146,17 @@ fn locate_shell_rejects_cross_installation_niu_shell_and_keeps_same_installation
     let resolved_dev = locate_shell_with(Some(&niu_a), Some(&dev_shim), None, None);
     assert_eq!(resolved_dev, Some(niu_a));
     let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn resolve_launch_path_qualifies_bare_name_against_cwd() {
+    let cwd = std::env::current_dir().unwrap();
+    let bare = std::path::Path::new("niu-bare-custom");
+    assert_eq!(resolve_launch_path(bare), cwd.join(bare));
+
+    let rel_with_dir = std::path::Path::new("./niu-bare-custom");
+    assert_eq!(resolve_launch_path(rel_with_dir), rel_with_dir);
+
+    let abs = cwd.join("niu-bare-custom");
+    assert_eq!(resolve_launch_path(&abs), abs);
 }
