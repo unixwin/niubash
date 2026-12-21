@@ -938,3 +938,129 @@ fn elevation_blocked_matches_the_no_prompt_matrix() {
         false
     ));
 }
+
+#[test]
+fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
+    let install_dir = Path::new(r"C:\Program Files\Niubash");
+    let niu_img = install_dir.join("niu.exe");
+    let bash_shim = install_dir.join("winuxcmd").join("bin").join("bash.exe");
+    let sh_shim = install_dir
+        .join("winuxcmd")
+        .join("usr")
+        .join("bin")
+        .join("sh.exe");
+
+    // Interactive REPL launched through winuxcmd\bin\bash.exe -> niu.exe -> niu --self-update:
+    // the waiting bash.exe shim exits as soon as niu.exe exits and must not trigger busy refusal.
+    let repl_chain = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            image: Some(bash_shim.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 200,
+            image: Some(niu_img.clone()),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &repl_chain, &[300, 200]),
+        0
+    );
+
+    // Direct `sh.exe --self-update` without a REPL hand-off parent: the waiting sh.exe shim
+    // is the direct parent of the self-update process and must also be exempted.
+    let direct_chain = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            image: Some(sh_shim.clone()),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 100,
+            image: Some(niu_img.clone()),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &direct_chain, &[300]),
+        0
+    );
+
+    // An unrelated forwarding shim (another terminal tab) must still be counted as a holder.
+    let mut with_other_tab = repl_chain.clone();
+    with_other_tab.push(ProcessImageEntry {
+        pid: 400,
+        parent_pid: 50,
+        image: Some(bash_shim.clone()),
+    });
+    assert_eq!(
+        count_holding_install_images(install_dir, &with_other_tab, &[300, 200]),
+        1
+    );
+
+    // A nested shell (`niu.exe` -> `niu.exe` -> `niu --self-update`) must NOT exempt the
+    // outer `niu.exe` parent because only a forwarding shim exits alongside its child.
+    let nested_niu = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 200,
+            image: Some(niu_img.clone()),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &nested_niu, &[300, 200]),
+        1
+    );
+
+    // A nested shim chain (`bash 100 -> niu 200 -> bash 250 -> niu 300 -> self-update 400`)
+    // exempts only the immediate waiting shim (250), leaving outer niu (200) and bash (100)
+    // counted as busy holders.
+    let nested_shim = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            image: Some(bash_shim.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 250,
+            parent_pid: 200,
+            image: Some(bash_shim),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 250,
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 400,
+            parent_pid: 300,
+            image: Some(niu_img),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &nested_shim, &[400, 300]),
+        2
+    );
+}
