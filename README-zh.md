@@ -246,18 +246,18 @@ niu 的语言语义就是 rubash 引擎的语义，门禁靠机械手段、不�
 <!-- AUTO:CODE-SIZE:START -->
 | Language | Files | Code lines |
 |---|---:|---:|
-| Rust | 344 | 133,773 |
-| JSON | 24 | 65,396 |
-| Python | 47 | 21,017 |
+| Rust | 366 | 134,816 |
+| JSON | 24 | 65,400 |
+| Python | 51 | 21,647 |
 | TOML | 185 | 9,638 |
-| Shell | 58 | 2,576 |
+| Shell | 58 | 2,598 |
 | PowerShell | 10 | 1,254 |
 | C | 1 | 352 |
 | SVG | 23 | 180 |
 | BASH | 12 | 69 |
 | JavaScript | 1 | 66 |
 | Other | 3 | 105 |
-| **Total** | **708** | **234,426** |
+| **Total** | **734** | **236,125** |
 <!-- AUTO:CODE-SIZE:END -->
 
 ## 维护者
@@ -287,14 +287,14 @@ niu 的语言语义就是 rubash 引擎的语义，门禁靠机械手段、不�
 <!-- AUTO:CONTRIBUTORS:START -->
 | Contributor | Commits |
 |---|---:|
-| [@caomengxuan666](https://github.com/caomengxuan666) | 2,028 |
+| [@caomengxuan666](https://github.com/caomengxuan666) | 2,117 |
 | [@arookieofc](https://github.com/arookieofc) | 35 |
 | [@cognition-team](https://github.com/cognition-team) | 5 |
+| [@jhermelink](https://github.com/jhermelink) | 5 |
 | [@Catapult291](https://github.com/Catapult291) | 4 |
 | [@Uarz](https://github.com/Uarz) | 4 |
 | [@daiaji](https://github.com/daiaji) | 4 |
 | [@arookieofc-ai](https://github.com/arookieofc-ai) | 2 |
-| [@jhermelink](https://github.com/jhermelink) | 2 |
 | [@Yuren0312](https://github.com/Yuren0312) | 1 |
 | [@codex](https://github.com/codex) | 1 |
 | [@dingyi580](https://github.com/dingyi580) | 1 |
