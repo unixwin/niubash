@@ -185,12 +185,37 @@ fn hard_link(source: &Path, link: &Path) -> std::io::Result<()> {
 /// The worker behind [`link_shell_faces`], with the link operation
 /// injected so tests can drive the niubash#464 fallback paths on a
 /// filesystem that would otherwise happily hardlink.
+/// File name of the install-level advisory lock used to serialize relinking
+/// and orphan recovery across concurrent processes (niubash#1359).
+const RELINK_LOCK_NAME: &str = ".niu-relink.lock";
+
+/// Acquire an exclusive install-level lock under `root` before staging,
+/// parking, publishing, or sweeping shell-face siblings (niubash#1359).
+///
+/// Uses `std::fs::File::lock`, which the OS releases automatically on drop
+/// or hard crash. Returns `None` if `root` does not exist or cannot host
+/// the lock file so callers on read-only/portable layouts degrade gracefully.
+fn acquire_relink_lock(root: &Path) -> Option<std::fs::File> {
+    if !root.is_dir() {
+        return None;
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(root.join(RELINK_LOCK_NAME))
+        .ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
 fn link_shell_faces_with_linker(
     root: &Path,
     niu: &Path,
     force: bool,
     hard_link: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
 ) -> ShellLinkReport {
+    let _lock = acquire_relink_lock(root);
     let payload = shim_payload_path(root);
     let mut report = ShellLinkReport::default();
     for link in planned_shell_links(root, niu) {
@@ -411,6 +436,7 @@ pub fn recover_orphaned_parked_face(link: &Path) -> bool {
 /// stranded as `<face>.niu-old-<pid>` (niubash#1355). Returns how many faces
 /// were recovered.
 pub fn heal_orphaned_shell_links(root: &Path, niu: &Path) -> usize {
+    let _lock = acquire_relink_lock(root);
     planned_shell_links(root, niu)
         .iter()
         .filter(|link| recover_orphaned_parked_face(link))

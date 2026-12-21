@@ -328,4 +328,46 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn relink_lock_serializes_concurrent_callers() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let root = unique_temp_dir("relink-lock-serializes");
+        std::fs::create_dir_all(root.join("bin")).expect("create bin");
+
+        let guard = acquire_relink_lock(&root).expect("acquire initial lock");
+
+        // Non-blocking try_lock on a second handle must fail with WouldBlock.
+        let probe = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(root.join(RELINK_LOCK_NAME))
+            .expect("open lock file");
+        assert!(
+            matches!(probe.try_lock(), Err(std::fs::TryLockError::WouldBlock)),
+            "expected lock to be held exclusively"
+        );
+
+        // A blocking caller on another thread must wait until `guard` is dropped.
+        let (tx, rx) = mpsc::channel();
+        let root_bg = root.clone();
+        let handle = std::thread::spawn(move || {
+            let _bg_guard = acquire_relink_lock(&root_bg).expect("acquire lock after release");
+            tx.send(()).expect("notify acquired");
+        });
+
+        assert!(
+            rx.recv_timeout(Duration::from_millis(80)).is_err(),
+            "second caller must not enter while lock is held"
+        );
+
+        drop(guard);
+        rx.recv_timeout(Duration::from_secs(5))
+            .expect("second caller should proceed after release");
+        handle.join().expect("join waiter thread");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
