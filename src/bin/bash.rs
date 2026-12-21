@@ -195,8 +195,12 @@ fn inherited_niu_shell_matches_installation(candidate: &Path, current_exe: Optio
     if !current_is_packaged {
         return true;
     }
-    let candidate_root = niubash_runtime::shell_links::find_installation_root(candidate);
+    // Canonicalize relative NIU_SHELL paths before resolving their installation
+    // root; otherwise a bare relative path like `niu` has an empty parent and
+    // fails to match the packaged shim's installation root (#1353).
     let norm = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let resolved_candidate = norm(candidate);
+    let candidate_root = niubash_runtime::shell_links::find_installation_root(&resolved_candidate);
     norm(&candidate_root) == norm(&current_root)
 }
 
