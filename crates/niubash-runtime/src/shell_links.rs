@@ -201,6 +201,7 @@ fn acquire_relink_lock(root: &Path) -> Option<std::fs::File> {
     }
     let file = std::fs::OpenOptions::new()
         .create(true)
+        .truncate(false)
         .read(true)
         .write(true)
         .open(root.join(RELINK_LOCK_NAME))
