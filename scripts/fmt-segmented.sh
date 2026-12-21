@@ -99,8 +99,8 @@ collect_changed_files_nul() {
         git -C "$REPO_ROOT" diff -z --name-only --diff-filter=ACMR "${BASE_REF}...HEAD" -- '*.rs'
     else
         {
-            git -C "$REPO_ROOT" diff -z --name-only --diff-filter=ACMR HEAD -- '*.rs'
-            git -C "$REPO_ROOT" ls-files -z --others --exclude-standard -- '*.rs'
+            git -C "$REPO_ROOT" diff -z --name-only --diff-filter=ACMR HEAD -- '*.rs' &&
+                git -C "$REPO_ROOT" ls-files -z --others --exclude-standard -- '*.rs'
         } | sort -zu
     fi
 }
@@ -110,12 +110,19 @@ collect_all_segment_files_nul() {
     if [[ "$segment" == "niubash-runtime" ]]; then
         git -C "$REPO_ROOT" ls-files -z -- 'crates/niubash-runtime/*.rs' 'crates/niubash-runtime/**/*.rs'
     else
+        local ls_tmp=""
+        ls_tmp="$(mktemp)"
+        if ! git -C "$REPO_ROOT" ls-files -z -- '*.rs' > "$ls_tmp"; then
+            rm -f "$ls_tmp"
+            return 2
+        fi
         local f
         while IFS= read -r -d '' f; do
             if [[ "$f" != crates/niubash-runtime/* ]]; then
                 printf '%s\0' "$f"
             fi
-        done < <(git -C "$REPO_ROOT" ls-files -z -- '*.rs')
+        done < "$ls_tmp"
+        rm -f "$ls_tmp"
     fi
 }
 
@@ -167,9 +174,23 @@ run_per_file_rustfmt() {
                 diff -u "$full" "$tmp_out" || true
                 status_rc=1
             else
-                if ! cat "$tmp_out" > "$full"; then
-                    echo "fmt-segmented [$segment]: failed to write $full" >&2
+                local target="$full"
+                if [[ -L "$full" ]] && command -v realpath >/dev/null 2>&1; then
+                    target="$(realpath -- "$full")"
+                fi
+                local target_dir=""
+                target_dir="$(dirname -- "$target")"
+                local stage_tmp=""
+                if ! stage_tmp="$(mktemp "${target_dir}/.fmt-segmented.XXXXXX")"; then
+                    echo "fmt-segmented [$segment]: failed to create temp file in $target_dir" >&2
                     status_rc=1
+                else
+                    chmod --reference="$target" "$stage_tmp" 2>/dev/null || true
+                    if ! cp "$tmp_out" "$stage_tmp" || ! mv -f "$stage_tmp" "$target"; then
+                        rm -f "$stage_tmp"
+                        echo "fmt-segmented [$segment]: failed to write $full" >&2
+                        status_rc=1
+                    fi
                 fi
             fi
         fi
@@ -204,11 +225,19 @@ run_segment_all() {
         fi
     fi
 
+    local seg_list=""
+    seg_list="$(mktemp)"
+    if ! collect_all_segment_files_nul "$segment" > "$seg_list"; then
+        rm -f "$seg_list"
+        echo "fmt-segmented [$segment]: failed to list segment files" >&2
+        return 2
+    fi
     local -a files=()
     local f
     while IFS= read -r -d '' f; do
         [[ -n "$f" ]] && files+=("$REPO_ROOT/$f")
-    done < <(collect_all_segment_files_nul "$segment")
+    done < "$seg_list"
+    rm -f "$seg_list"
 
     if [[ ${#files[@]} -eq 0 ]]; then
         echo "fmt-segmented [$segment]: mode=$MODE method=rustfmt-per-file files=0 status=ok"
