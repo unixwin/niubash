@@ -4924,9 +4924,9 @@ fn install_windows_terminal_profile(rest: &[String]) -> anyhow::Result<()> {
 
     // niubash#1144 §7.2: the profile is a fragment now, never a
     // settings.json upsert. Default scope follows the install mode.
-    let commandline = std::env::current_exe()?;
+    let current_exe = std::env::current_exe()?;
     let scope = scope.unwrap_or_else(|| {
-        let install_root = commandline.parent().unwrap_or(&commandline);
+        let install_root = current_exe.parent().unwrap_or(&current_exe);
         if niubash_runtime::install_scope::InstallScope::of(install_root)
             == niubash_runtime::install_scope::InstallScope::AllUsers
         {
@@ -4935,9 +4935,9 @@ fn install_windows_terminal_profile(rest: &[String]) -> anyhow::Result<()> {
             FragmentScope::User
         }
     });
-    let icon = shortcut_icon_path(&commandline);
-    let fragment = niubash_runtime::windows_terminal::install_niubash_fragment(
-        &commandline,
+    let icon = shortcut_icon_path(&current_exe);
+    let fragment = niubash_runtime::windows_terminal::install_niubash_fragment_for_exe(
+        &current_exe,
         icon.as_deref(),
         scope,
     )?;
