@@ -9,6 +9,8 @@ use std::process::{Command, Stdio};
 fn run_stdin_script(args: &[&str], script: &str) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_niu"))
         .args(args)
+        .env_remove("BASH_ENV")
+        .env_remove("NIU_ENV")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
