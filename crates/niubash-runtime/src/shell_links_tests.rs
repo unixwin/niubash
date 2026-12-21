@@ -285,4 +285,47 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn orphaned_parked_face_is_healed_when_face_is_missing() {
+        // niubash#1355: a hard kill in the park-then-publish window leaves
+        // `<face>` missing and `<face>.niu-old-<pid>` stranded. Both direct
+        // healing and a subsequent relink pass must restore the face and sweep
+        // any leftover `.niu-new-*` staging file.
+        let (root, niu) = fake_install("orphan-parked-heal");
+        let face = root.join("winuxcmd").join("bin").join(SHELL_FACES[0]);
+        let parked = face.with_file_name(format!("{}.niu-old-99999", SHELL_FACES[0]));
+        let staged = face.with_file_name(format!("{}.niu-new-99999", SHELL_FACES[0]));
+        std::fs::write(&parked, b"recovered-face-bytes").unwrap();
+        std::fs::write(&staged, b"partial-stage").unwrap();
+        assert!(!face.exists());
+
+        let healed = heal_orphaned_shell_links(&root, &niu);
+        assert_eq!(healed, 1);
+        assert_eq!(std::fs::read(&face).unwrap(), b"recovered-face-bytes");
+        assert!(!parked.exists(), "parked file should be moved back to face");
+        assert!(
+            !staged.exists(),
+            "stale .niu-new-* staging file should be swept"
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn relink_sweeps_stale_parked_sibling_when_face_already_exists() {
+        // niubash#1355: if the face is already present, stale `.niu-old-*`
+        // leftovers from an earlier run are cleaned up on relink.
+        let (root, niu) = fake_install("stale-parked-sweep");
+        let face = root.join("bin").join(SHELL_FACES[0]);
+        std::fs::write(&face, b"stale-old-face").unwrap();
+        let leftover = face.with_file_name(format!("{}.niu-old-42424", SHELL_FACES[0]));
+        std::fs::write(&leftover, b"leftover").unwrap();
+
+        let _ = link_shell_faces_with_linker(&root, &niu, true, &test_link);
+        assert!(same_file(&face, &niu));
+        assert!(!leftover.exists(), "stale .niu-old-* should be removed");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
