@@ -176,10 +176,26 @@ run_per_file_rustfmt() {
             else
                 local target="$full"
                 if [[ -L "$full" ]] && command -v realpath >/dev/null 2>&1; then
-                    target="$(realpath -- "$full")"
+                    # Preserve any trailing newlines in the resolved pathname by
+                    # appending a sentinel and stripping only realpath's final
+                    # newline plus the sentinel.
+                    local resolved=""
+                    if resolved="$(realpath -- "$full" && printf x)"; then
+                        target="${resolved%$'\nx'}"
+                    fi
                 fi
+                # Pure parameter expansion preserves trailing newlines in
+                # directory names (unlike `$(dirname ...)`).
                 local target_dir=""
-                target_dir="$(dirname -- "$target")"
+                case "$target" in
+                    */*)
+                        target_dir="${target%/*}"
+                        [[ -z "$target_dir" ]] && target_dir="/"
+                        ;;
+                    *)
+                        target_dir="."
+                        ;;
+                esac
                 local stage_tmp=""
                 if ! stage_tmp="$(mktemp "${target_dir}/.fmt-segmented.XXXXXX")"; then
                     echo "fmt-segmented [$segment]: failed to create temp file in $target_dir" >&2
