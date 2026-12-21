@@ -324,8 +324,10 @@ fn replace_with_shim_copy(payload: &Path, link: &Path) -> Result<()> {
     // create+write down to a single same-directory rename.
     let staged = sibling_temp_path(link, ".niu-new-");
     let _ = std::fs::remove_file(&staged);
-    write_new_face(&bytes, &staged)
-        .with_context(|| format!("could not stage '{}'", staged.display()))?;
+    if let Err(error) = write_new_face(&bytes, &staged) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(error).with_context(|| format!("could not stage '{}'", staged.display()));
+    }
     let parked = match park_existing(link) {
         Ok(parked) => parked,
         Err(error) => {
