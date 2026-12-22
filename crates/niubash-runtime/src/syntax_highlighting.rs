@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, SystemTime};
 
 use nu_ansi_term::{Color, Style};
 use rubash::api::Session;
@@ -120,19 +122,21 @@ impl NiubashSyntaxHighlighter {
             }
         }
 
-        let mut command_set: HashSet<String> = CommandCompleter::get_all_commands()
+        // The static seed is I/O-free: the engine's builtin names and
+        // the curated common list. PATH names are answered by the lazily
+        // built PATH image (`probe_indexed`) instead of a full PATH scan
+        // at editor build — that scan stat()ed every PATH entry before
+        // the first prompt (and again on every editor rebuild), and its
+        // snapshot never retired when PATH changed afterwards.
+        let mut command_set: HashSet<String> = CommandCompleter::get_builtin_commands()
             .into_iter()
-            .map(|command| command.to_ascii_lowercase())
+            .chain(CommandCompleter::get_common_commands())
+            .map(|command| fold_command_name(&command))
             .collect();
-        command_set.extend(
-            CommandCompleter::get_common_commands()
-                .into_iter()
-                .map(|command| command.to_ascii_lowercase()),
-        );
         command_set.extend(
             commands
                 .into_iter()
-                .map(|command| command.as_ref().to_ascii_lowercase()),
+                .map(|command| fold_command_name(command.as_ref())),
         );
 
         Self {
@@ -214,6 +218,8 @@ impl Highlighter for NiubashSyntaxHighlighter {
 
         let mut styled = StyledText::new();
         let mut pos = 0;
+        // One `/tmp` base per paint, not one lock + PathBuf clone per word.
+        let tmp_base = self.session_tmp_base();
 
         for span in &view.tokens {
             if pos < span.start {
@@ -223,7 +229,7 @@ impl Highlighter for NiubashSyntaxHighlighter {
                 ));
             }
 
-            let kind = self.classify_span(span);
+            let kind = self.classify_span(span, &tmp_base);
             styled.push((self.style(kind), span.text.clone()));
             pos = span.end;
         }
@@ -248,7 +254,7 @@ impl NiubashSyntaxHighlighter {
     /// map straight off the span kind; word-shaped spans map off
     /// the engine-folded role — Reserved / Assignment / Builtin
     /// are the engine's verdicts, not the retired host tables.
-    fn classify_span(&self, span: &rubash::api::TokenSpan) -> SyntaxKind {
+    fn classify_span(&self, span: &rubash::api::TokenSpan, tmp_base: &Path) -> SyntaxKind {
         use rubash::api::{TokenKindView, TokenRole};
         match span.kind {
             TokenKindView::Comment => SyntaxKind::Comment,
@@ -266,10 +272,9 @@ impl NiubashSyntaxHighlighter {
                 TokenRole::Assignment => SyntaxKind::Assign,
                 TokenRole::Builtin => SyntaxKind::Builtin,
                 TokenRole::RedirectTarget => {
-                    path_kind(&unquote_word(&span.text), &self.session_tmp_base())
-                        .unwrap_or(SyntaxKind::Default)
+                    path_kind(&unquote_word(&span.text), tmp_base).unwrap_or(SyntaxKind::Default)
                 }
-                TokenRole::Plain => self.classify_plain_word(span),
+                TokenRole::Plain => self.classify_plain_word(span, tmp_base),
             },
         }
     }
@@ -283,7 +288,7 @@ impl NiubashSyntaxHighlighter {
     /// questions, so this chain only keeps the host-owned
     /// decisions — REPL-only commands, the known-command probe,
     /// and the path fallback.
-    fn classify_plain_word(&self, span: &rubash::api::TokenSpan) -> SyntaxKind {
+    fn classify_plain_word(&self, span: &rubash::api::TokenSpan, tmp_base: &Path) -> SyntaxKind {
         if span.command_position {
             let unquoted = unquote_word(&span.text);
             // REPL-only commands (`self-update`, `update-niubash`,
@@ -296,12 +301,12 @@ impl NiubashSyntaxHighlighter {
             if self.is_known_command(&unquoted) {
                 return SyntaxKind::Command;
             }
-            if let Some(path_kind) = path_kind(&unquoted, &self.session_tmp_base()) {
+            if let Some(path_kind) = path_kind(&unquoted, tmp_base) {
                 return path_kind;
             }
             return SyntaxKind::UnknownToken;
         }
-        classify_argument_word(&span.text, &self.session_tmp_base())
+        classify_argument_word(&span.text, tmp_base)
     }
 }
 
@@ -347,22 +352,27 @@ fn is_assignment(word: &str) -> bool {
 
 impl NiubashSyntaxHighlighter {
     fn is_known_command(&self, command: &str) -> bool {
-        let lower = command.to_ascii_lowercase();
-        if self.is_known_command_name(&lower) {
+        if self.is_known_command_name(command) {
             return true;
         }
+        let lower = command.to_ascii_lowercase();
         if lower.ends_with(".exe") || lower.ends_with(".cmd") || lower.ends_with(".bat") {
-            let stem = Path::new(&lower)
+            let stem = Path::new(command)
                 .file_stem()
                 .and_then(|stem| stem.to_str())
-                .unwrap_or(&lower);
+                .unwrap_or(command);
             return self.is_known_command_name(stem);
         }
         false
     }
 
+    /// `command` arrives in its typed spelling. Name matching folds case
+    /// only where command resolution does (Windows); on POSIX hosts GNU
+    /// bash resolves names byte-exactly (`LS` is not `ls`), so the old
+    /// unconditional lowercase both painted `LS` as known and missed a
+    /// mixed-case PATH executable such as `MyTool`.
     fn is_known_command_name(&self, command: &str) -> bool {
-        if self.commands.contains(command) {
+        if self.commands.contains(&fold_command_name(command)) {
             return true;
         }
 
@@ -373,14 +383,16 @@ impl NiubashSyntaxHighlighter {
         // Host-owned dynamic names first — aliases and plugin
         // names live on the shared state and never needed the
         // engine (a state-carrying highlighter away from a live
-        // shell still resolves them).
+        // shell still resolves them). Allocation-free: the plugin
+        // check no longer materializes every definition name per
+        // paint.
         match state.lock() {
             Ok(state) => {
                 if state
                     .aliases
                     .iter()
-                    .chain(state.plugin_command_names().iter())
-                    .any(|name| name.eq_ignore_ascii_case(command))
+                    .any(|name| command_names_match(name, command))
+                    || state.has_plugin_command(command, cfg!(windows))
                 {
                     return true;
                 }
@@ -388,97 +400,127 @@ impl NiubashSyntaxHighlighter {
             Err(_) => return false,
         }
 
-        // GAP-7 (niubash#863): the dynamic function names and the
-        // probe's env come from one live capture of the engine's
-        // completion view, read through a short completion attempt
-        // on the editor shell (GAP-4's bridge capture, guard form).
         // Without a shell handle the session faces have no source:
         // process-env probe.
-        let Some(view) = self.live_completion_view() else {
+        let Some(handle) = &self.shell else {
             return self.probe_process_env(command);
         };
-        self.known_command_name_with_view(command, &view, state)
-    }
-
-    /// The live completion view, read through one short completion
-    /// attempt opened on the editor shell handle (GAP-7,
-    /// niubash#863). `None` when this highlighter carries no shell.
-    fn live_completion_view(&self) -> Option<rubash::api::CompletionView> {
-        let handle = self.shell.as_ref()?;
-        let mut shell = handle.borrow_mut();
-        let attempt = shell.session_mut().begin_completion_attempt();
-        Some(attempt.session().completion_view())
+        // GAP-7 (niubash#863) reads, narrowed: the paint needs four
+        // facts from the live session — is `command` a function, and the
+        // PATH / PATHEXT / hash-table inputs of the PATH image key. The
+        // previous shape captured a whole `CompletionView` here (the full
+        // variable table cloned and sorted, FNV-hashed, plus the function
+        // and fd lists) on every keystroke for every command-position
+        // word outside the static seed.
+        let (is_function, path, pathext, hash_table) = handle.with_shell_mut(|shell| {
+            let session = shell.session();
+            (
+                session.has_function(command),
+                session.variable_value("PATH"),
+                session.variable_value("PATHEXT"),
+                session.variable_value("__RUBASH_HASH_TABLE"),
+            )
+        });
+        if is_function {
+            return true;
+        }
+        let index_key =
+            path_index_key_from(path.as_deref(), pathext.as_deref(), hash_table.as_deref());
+        self.probe_indexed(command, state, &index_key, pathext.as_deref(), || {
+            if cfg!(windows) {
+                // The engine's translator needs the whole table to map
+                // root-relative PATH entries; only an image (re)build
+                // pays for it.
+                let env: HashMap<String, String> = handle
+                    .with_shell_mut(|shell| shell.session().environment_full())
+                    .into_iter()
+                    .collect();
+                env_path_dirs(&env)
+            } else {
+                path.as_deref()
+                    .map(|path| {
+                        split_shell_path_list(path)
+                            .into_iter()
+                            .map(PathBuf::from)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            }
+        })
     }
 
     /// The view-consuming half of the known-command probe: resolve
     /// `command` against a live completion view (function names,
-    /// then the memoized PATH probe keyed by the view's env
-    /// fingerprint). Split out so a driver holding an open attempt
-    /// can resolve against the attempt's view directly — the
-    /// nested-completion shape GAP-7 makes live (the GAP-4 pin's
-    /// dark shape: a probe consulted under nesting observed no
-    /// engine source at all).
+    /// then the PATH image keyed by the view's PATH inputs). Kept for
+    /// a driver that already holds an open attempt and its view (the
+    /// nested-completion shape GAP-7 makes live). The paint path itself
+    /// reads the session directly (`is_known_command_name`).
+    #[cfg(test)]
     pub(crate) fn known_command_name_with_view(
         &self,
         command: &str,
         view: &rubash::api::CompletionView,
         state: &Arc<Mutex<CompletionState>>,
     ) -> bool {
-        // Function names and the memoized probe answers share the
-        // completion lock; a memo miss reads the env from the
-        // capture and re-locks only to record the outcome, so the
-        // filesystem walk never runs under the lock (niubash#574).
-        let (fingerprint, index_key, env_vars) = {
+        if view
+            .functions
+            .iter()
+            .any(|name| command_names_match(name, command))
+        {
+            return true;
+        }
+        let env_vars: HashMap<String, String> = view.env.iter().cloned().collect();
+        let index_key = path_index_key(&env_vars);
+        let pathext = env_vars.get("PATHEXT").cloned();
+        self.probe_indexed(command, state, &index_key, pathext.as_deref(), || {
+            env_path_dirs(&env_vars)
+        })
+    }
+
+    /// Answer `command` from the memo, else from the PATH image under
+    /// `index_key`, else (re)build the image from `dirs()` once. The
+    /// filesystem walk never runs under the completion lock
+    /// (niubash#574); the image answers every later name in O(1)
+    /// (niubash#1208).
+    fn probe_indexed(
+        &self,
+        command: &str,
+        state: &Arc<Mutex<CompletionState>>,
+        index_key: &str,
+        pathext: Option<&str>,
+        dirs: impl FnOnce() -> Vec<PathBuf>,
+    ) -> bool {
+        if !probe_eligible(command) {
+            return false;
+        }
+        let extensions = probe_extensions(pathext);
+        {
             let Ok(mut state) = state.lock() else {
                 return false;
             };
-            if view
-                .functions
-                .iter()
-                .any(|name| name.eq_ignore_ascii_case(command))
+            if let Some(known) = state.command_probe.lookup(index_key, command) {
+                return known;
+            }
+            if let Some(known) = state
+                .command_probe
+                .lookup_index(index_key, command, &extensions)
             {
-                return true;
+                state.command_probe.store(index_key, command, known);
+                return known;
             }
-            if !probe_eligible(command) {
-                return false;
-            }
-            // The memo key is the engine's own env fingerprint
-            // (GAP-4): any variable change retires the memo,
-            // covering the PATH / PATHEXT / hash-table moves the
-            // retired host fingerprint keyed on (niubash#574).
-            let fingerprint = view.env_fingerprint.to_string();
-            match state.command_probe.lookup(&fingerprint, command) {
-                Some(known) => return known,
-                None => {
-                    let env_vars: HashMap<String, String> = view.env.iter().cloned().collect();
-                    // The scanned PATH image answers next when one
-                    // exists for the probe's own inputs (niubash#1208).
-                    let index_key = path_index_key(&env_vars);
-                    let extensions = probe_extensions(env_vars.get("PATHEXT").map(String::as_str));
-                    if let Some(known) =
-                        state
-                            .command_probe
-                            .lookup_index(&index_key, command, &extensions)
-                    {
-                        return known;
-                    }
-                    (fingerprint, index_key, env_vars)
-                }
-            }
-        };
+        }
 
         // One scan of every PATH directory builds the image; the name
         // itself is then answered from that same image, so the answer
         // and the cached image can never disagree.
-        let extensions = probe_extensions(env_vars.get("PATHEXT").map(String::as_str));
-        let names = build_path_index(&env_path_dirs(&env_vars));
+        let names = build_path_index(&dirs());
         let known = extensions
             .iter()
             .any(|ext| names.contains(&path_index_name(&format!("{command}{ext}"))));
         if let Ok(mut state) = state.lock() {
             state.command_probe.note_probe();
-            state.command_probe.store_index(&index_key, names);
-            state.command_probe.store(&fingerprint, command, known);
+            state.command_probe.store_index(index_key, names);
+            state.command_probe.store(index_key, command, known);
         }
         known
     }
@@ -577,15 +619,81 @@ fn probe_extensions(pathext: Option<&str>) -> Vec<String> {
 /// table (its mutation is the signal that resolution moved while PATH
 /// stood still, niubash#574). Any of them moving rebuilds the image;
 /// unrelated environment churn does not (niubash#1208).
+#[cfg(test)]
 fn path_index_key(env_vars: &HashMap<String, String>) -> String {
+    path_index_key_from(
+        env_vars.get("PATH").map(String::as_str),
+        env_vars.get("PATHEXT").map(String::as_str),
+        env_vars.get("__RUBASH_HASH_TABLE").map(String::as_str),
+    )
+}
+
+/// [`path_index_key`] from its three inputs. The hash table enters only
+/// through [`hash_table_locations`]: the remembered name -> location
+/// pairs, which are what a `hash -p` / `-d` / `-r` moves.
+fn path_index_key_from(
+    path: Option<&str>,
+    pathext: Option<&str>,
+    hash_table: Option<&str>,
+) -> String {
     let mut key = String::new();
-    for name in ["PATH", "PATHEXT", "__RUBASH_HASH_TABLE"] {
-        if let Some(value) = env_vars.get(name) {
+    for value in [path, pathext] {
+        if let Some(value) = value {
             key.push_str(value);
         }
         key.push('\u{1e}');
     }
+    if let Some(table) = hash_table {
+        key.push_str(&hash_table_locations(table));
+    }
+    key.push('\u{1e}');
     key
+}
+
+/// The engine's serialized `hash` table reduced to its sorted
+/// `name=location` pairs. Each entry also carries a hit count, an
+/// insertion sequence and a check-dot flag, and every execution of a
+/// hashed command bumps its hit count (GNU hashlib.c hash_search:
+/// `times_found++`); the entries are also emitted in a `HashMap`'s
+/// per-instance iteration order. Keyed on the raw value, the PATH image
+/// was therefore rebuilt — one read_dir per PATH directory — on the first
+/// command-position keystroke after nearly every command line, although
+/// a hit count can never change which file a name resolves to. An entry
+/// without the field separator (an unknown future encoding) is kept
+/// whole, so the key degrades to the old rebuild-happy behavior instead
+/// of going stale.
+fn hash_table_locations(table: &str) -> String {
+    // rubash executor/markers.rs: DATA_DOLLAR joins entries,
+    // HASH_ENV_FIELD_SEP (SUBSCRIPT_CARRIER) splits an entry's fields.
+    const ENTRY_SEP: char = '\u{1f}';
+    const FIELD_SEP: char = '\u{1e}';
+    let mut entries: Vec<&str> = table
+        .split(ENTRY_SEP)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| entry.split(FIELD_SEP).next().unwrap_or(entry))
+        .collect();
+    entries.sort_unstable();
+    entries.join("\u{1f}")
+}
+
+/// Name-matching form for the static command seed. Windows resolves
+/// command names case-insensitively; POSIX hosts, like GNU bash's
+/// `find_user_command` over a case-sensitive file system, do not.
+fn fold_command_name(name: &str) -> String {
+    if cfg!(windows) {
+        name.to_ascii_lowercase()
+    } else {
+        name.to_string()
+    }
+}
+
+/// [`fold_command_name`] equality without allocating.
+fn command_names_match(left: &str, right: &str) -> bool {
+    if cfg!(windows) {
+        left.eq_ignore_ascii_case(right)
+    } else {
+        left == right
+    }
 }
 
 /// Scan `dirs` once and collect the name of every regular file — the
@@ -733,17 +841,92 @@ fn path_prefix_exists(path: &Path) -> bool {
     }
 
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    let Ok(entries) = std::fs::read_dir(parent) else {
+    let Some(names) = dir_entry_names(parent) else {
         return false;
     };
+    // `names` is sorted bytewise, so every name with this prefix sits at
+    // or after the first name not less than it: one binary search
+    // instead of a walk over the whole directory.
+    let first = names.partition_point(|candidate| candidate.as_str() < file_name);
+    names
+        .get(first)
+        .is_some_and(|candidate| candidate.starts_with(file_name))
+}
 
-    entries.flatten().any(|entry| {
-        entry
-            .file_name()
-            .to_str()
-            .map(|candidate| candidate.starts_with(file_name))
-            .unwrap_or(false)
-    })
+/// Cached directory listings behind [`path_prefix_exists`]. Every paint
+/// re-classifies every argument word, and a word that is not an existing
+/// path (`commit` in `git commit`) used to cost one full `read_dir` of its
+/// parent per word per keystroke — tens of thousands of entries per key in
+/// a large checkout. A listing is reused while the directory's mtime is
+/// unchanged (entry creation, removal and rename all move it on ext4,
+/// APFS, NTFS, ...).
+struct DirListing {
+    modified: SystemTime,
+    names: Arc<Vec<String>>,
+}
+
+static DIR_LISTINGS: LazyLock<Mutex<HashMap<PathBuf, DirListing>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Number of real directory scans [`dir_entry_names`] performed —
+/// caching evidence for tests and the micro-benchmarks.
+static DIR_LISTING_SCANS: AtomicUsize = AtomicUsize::new(0);
+
+/// Listings kept at most; past it the cache starts over.
+const DIR_LISTING_CAP: usize = 64;
+
+/// A directory modified this recently may be modified again inside the
+/// same timestamp tick on a coarse-mtime file system (FAT: 2 s, HFS+ and
+/// some network mounts: 1 s), which a cached listing could not notice;
+/// such a listing serves its own paint and is not kept (git's
+/// "racy clean" rule).
+const DIR_LISTING_RACY_WINDOW: Duration = Duration::from_secs(2);
+
+#[cfg(test)]
+pub(crate) fn dir_listing_scan_count() -> usize {
+    DIR_LISTING_SCANS.load(Ordering::Relaxed)
+}
+
+fn dir_entry_names(dir: &Path) -> Option<Arc<Vec<String>>> {
+    let modified = std::fs::metadata(dir).and_then(|meta| meta.modified()).ok();
+    if let Some(modified) = modified {
+        if let Ok(cache) = DIR_LISTINGS.lock() {
+            if let Some(listing) = cache.get(dir) {
+                if listing.modified == modified {
+                    return Some(Arc::clone(&listing.names));
+                }
+            }
+        }
+    }
+    let entries = std::fs::read_dir(dir).ok()?;
+    DIR_LISTING_SCANS.fetch_add(1, Ordering::Relaxed);
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
+        .collect();
+    names.sort_unstable();
+    let names = Arc::new(names);
+    if let Some(modified) = modified {
+        let settled = SystemTime::now()
+            .duration_since(modified)
+            .map(|age| age >= DIR_LISTING_RACY_WINDOW)
+            .unwrap_or(false);
+        if settled {
+            if let Ok(mut cache) = DIR_LISTINGS.lock() {
+                if cache.len() >= DIR_LISTING_CAP && !cache.contains_key(dir) {
+                    cache.clear();
+                }
+                cache.insert(
+                    dir.to_path_buf(),
+                    DirListing {
+                        modified,
+                        names: Arc::clone(&names),
+                    },
+                );
+            }
+        }
+    }
+    Some(names)
 }
 
 fn unquote_word(word: &str) -> String {
@@ -881,3 +1064,11 @@ fn default_styles() -> HashMap<SyntaxKind, Style> {
 #[cfg(test)]
 #[path = "syntax_highlighting_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "syntax_highlighting_perf_tests.rs"]
+mod perf_tests;
+
+#[cfg(test)]
+#[path = "syntax_highlighting_bench.rs"]
+mod bench;

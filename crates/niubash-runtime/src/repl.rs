@@ -7713,6 +7713,7 @@ fn consume_abi_control(line_editor: &mut Reedline) -> Option<String> {
 /// the engine while the line editor is active. No borrow is held across
 /// `read_line`: the prompt is cloned out each iteration.
 pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
+    crate::startup_trace::tick("repl: entered");
     let shell = Rc::new(RefCell::new(shell));
     // niubash#971: register the session-end flush handle so a console
     // close/logoff/shutdown can land the history even if the main
@@ -7761,6 +7762,7 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
     // $COLUMNS sees the real console width, not the 80-column seed.
     shell.borrow_mut().refresh_winsize_variables();
     let startup_exit = shell.borrow_mut().run_startup_rc();
+    crate::startup_trace::tick("repl: startup rc");
     if let Some(status) = startup_exit {
         // niubash#402: the startup rc executed `exit` — end the session with
         // its status before the first prompt, the same shape as the
@@ -7807,7 +7809,11 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
     // are read and folded into `editor_mode` here; build_line_editor consumes
     // the field.
     shell.borrow_mut().refresh_edit_mode();
+    crate::startup_trace::tick("repl: bindings + compdefs");
     let mut line_editor = build_line_editor(&shell)?;
+    crate::startup_trace::tick("repl: line editor built");
+    // Only the first prompt of the session is a startup stage.
+    let mut first_prompt_traced = false;
     // (The loop used to snapshot the engine-bind generation here
     // and compare it against the executor between prompts; it
     // now asks Shell::engine_bindings_stale, which reads the
@@ -7982,8 +7988,15 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             if edit_mode_changed || setup_mode_changed {
                 line_editor = build_line_editor(&shell)?;
             }
+            if !first_prompt_traced {
+                crate::startup_trace::tick("repl: precmd hooks");
+            }
             let prompt = shell.borrow_mut().prompt_for_display();
             let prompt_text = prompt.render_prompt_left().into_owned();
+            if !first_prompt_traced {
+                first_prompt_traced = true;
+                crate::startup_trace::tick("repl: first prompt rendered");
+            }
             // niubash#1129: PROMPT_COMMAND or a PS1 command substitution may
             // have spawned a child that dirtied the console input/output mode
             // after the loop-top restore; re-assert the baseline right before

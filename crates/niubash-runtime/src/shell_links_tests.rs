@@ -371,3 +371,75 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+/// Guards for the streaming `same_file_bytes` (perf dossier): identical
+/// answers to the whole-file comparison on every shape, multi-chunk
+/// files included.
+mod same_file_bytes_streaming {
+    use super::super::same_file_bytes;
+    use std::path::PathBuf;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "niu-same-bytes-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn image(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i * 31 % 251) as u8).collect()
+    }
+
+    #[test]
+    fn equal_multi_chunk_images_compare_equal() {
+        let dir = scratch("equal");
+        let bytes = image(200 * 1024 + 7);
+        std::fs::write(dir.join("a"), &bytes).unwrap();
+        std::fs::write(dir.join("b"), &bytes).unwrap();
+        assert!(same_file_bytes(&dir.join("a"), &dir.join("b")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_difference_in_the_last_byte_is_seen() {
+        let dir = scratch("last");
+        let bytes = image(200 * 1024 + 7);
+        let mut other = bytes.clone();
+        *other.last_mut().unwrap() ^= 0xff;
+        std::fs::write(dir.join("a"), &bytes).unwrap();
+        std::fs::write(dir.join("b"), &other).unwrap();
+        assert!(!same_file_bytes(&dir.join("a"), &dir.join("b")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_difference_at_a_chunk_boundary_is_seen() {
+        let dir = scratch("boundary");
+        let bytes = image(128 * 1024);
+        let mut other = bytes.clone();
+        other[64 * 1024] ^= 1;
+        std::fs::write(dir.join("a"), &bytes).unwrap();
+        std::fs::write(dir.join("b"), &other).unwrap();
+        assert!(!same_file_bytes(&dir.join("a"), &dir.join("b")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn sizes_empty_files_and_missing_files() {
+        let dir = scratch("shapes");
+        std::fs::write(dir.join("empty1"), b"").unwrap();
+        std::fs::write(dir.join("empty2"), b"").unwrap();
+        std::fs::write(dir.join("short"), b"abc").unwrap();
+        std::fs::write(dir.join("long"), b"abcd").unwrap();
+        assert!(same_file_bytes(&dir.join("empty1"), &dir.join("empty2")));
+        assert!(!same_file_bytes(&dir.join("short"), &dir.join("long")));
+        assert!(!same_file_bytes(&dir.join("short"), &dir.join("missing")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

@@ -103,13 +103,36 @@ fn main() {
             command.env_remove("NIU_INVOKED_AS");
         }
     }
-    let status = command
+    command
         .args(env::args_os().skip(1))
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
+        .stderr(Stdio::inherit());
 
+    // POSIX hosts replace the shim with the shell instead of spawning a
+    // child and relaying its status. GNU bash is the process its caller
+    // started: `$$` is the pid the caller sees in `$!`, signals sent to
+    // that pid reach the shell, and a shell killed by a signal reports
+    // 128+N to `wait` (the spawn-and-relay shape reported 1 and kept a
+    // second process alive for every `bash`/`sh` invocation). `exec`
+    // only returns on failure.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        let error = command.exec();
+        let _ = writeln!(
+            io::stderr(),
+            "bash shim: failed to start {}: {error}",
+            launch_shell.display()
+        );
+        std::process::exit(126);
+    }
+
+    // Windows has no exec: spawn the host and relay its exit status.
+    #[cfg(not(unix))]
+    let status = command.status();
+
+    #[cfg(not(unix))]
     match status {
         Ok(status) => std::process::exit(status.code().unwrap_or(1)),
         Err(error) => {

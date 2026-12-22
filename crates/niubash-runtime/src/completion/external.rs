@@ -464,6 +464,17 @@ impl ExternalCompletionPlugin {
         self.definitions.len()
     }
 
+    /// Whether a definition exists for `name`: an exact key hit, or —
+    /// with `ignore_ascii_case` — any key equal ignoring ASCII case.
+    pub fn has_definition(&self, name: &str, ignore_ascii_case: bool) -> bool {
+        self.definitions.contains_key(name)
+            || (ignore_ascii_case
+                && self
+                    .definitions
+                    .keys()
+                    .any(|key| key.eq_ignore_ascii_case(name)))
+    }
+
     /// Names of all loaded command definitions (for diagnostics)
     pub fn definition_names(&self) -> Vec<&str> {
         self.definitions.keys().map(|s| s.as_str()).collect()
