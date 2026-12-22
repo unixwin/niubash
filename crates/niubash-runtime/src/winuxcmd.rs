@@ -563,6 +563,10 @@ fn user_path_first() -> bool {
 #[path = "winuxcmd_niugit.rs"]
 mod niugit;
 
+#[cfg(test)]
+pub(crate) use niugit::format_git_credential_helper_command;
+#[cfg(any(windows, test))]
+pub(crate) use niugit::gitconfig_has_unscoped_credential_helper;
 #[cfg(windows)]
 use niugit::seed_niugit_credential_helper;
 pub(crate) use niugit::ResolvedNiugitCredentialHelper;
@@ -570,16 +574,11 @@ pub(crate) use niugit::ResolvedNiugitCredentialHelper;
 pub(crate) use niugit::{
     bundled_niugit_exe, git_config_global_disabled, has_bundled_niugit,
     resolve_niugit_credential_helper_detail, user_gitconfig_has_credential_helper,
-    user_gitconfig_paths,
 };
 #[cfg(test)]
 use niugit::{
     credential_seed_allowed_on_effective_path, credential_seed_allowed_on_session_path,
     first_git_dir_is_bundled, host_gcm_candidates_from_env,
-};
-#[cfg(any(windows, test))]
-pub(crate) use niugit::{
-    format_git_credential_helper_command, gitconfig_has_unscoped_credential_helper,
 };
 
 /// `current_path` with `dirs` appended behind it, in order. Existing
