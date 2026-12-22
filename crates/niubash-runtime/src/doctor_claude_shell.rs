@@ -318,7 +318,19 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
         if let Some(out) = stdout.take() {
             use std::io::BufRead;
             let mut reader = std::io::BufReader::new(out);
-            let _ = reader.read_until(b'\n', &mut line);
+            // Skip leading whitespace-only lines (e.g. from an inherited NIU_ENV)
+            // while still completing on the first non-empty line without waiting for EOF.
+            loop {
+                line.clear();
+                match reader.read_until(b'\n', &mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        if !String::from_utf8_lossy(&line).trim().is_empty() {
+                            break;
+                        }
+                    }
+                }
+            }
         }
         let _ = tx.send(line);
     });
