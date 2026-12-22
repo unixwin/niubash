@@ -180,22 +180,57 @@ fn write_entries_staged(path: &Path, entries: &[String]) -> io::Result<()> {
 /// `read_history`'s fallback).
 fn write_pairs_staged(path: &Path, entries: &[String], stamps: &[String]) -> io::Result<()> {
     use std::io::{BufWriter, Write as _};
-    let file = std::fs::File::create(path)?;
-    let mut writer = BufWriter::new(file);
-    for (index, entry) in entries.iter().enumerate() {
-        if let Some(stamp) = stamps.get(index).filter(|stamp| !stamp.is_empty()) {
-            writer.write_all(stamp.as_bytes())?;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+    let parent = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("history");
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp_path = parent.join(format!(".{file_name}.tmp.{}.{seq}", std::process::id()));
+
+    let write_res = (|| -> io::Result<()> {
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp_path)?;
+        let mut writer = BufWriter::new(file);
+        for (index, entry) in entries.iter().enumerate() {
+            if let Some(stamp) = stamps.get(index).filter(|stamp| !stamp.is_empty()) {
+                writer.write_all(stamp.as_bytes())?;
+                writer.write_all(b"\n")?;
+            }
+            for (i, segment) in entry.split('\n').enumerate() {
+                if i > 0 {
+                    writer.write_all(b"<\\n>")?;
+                }
+                writer.write_all(segment.as_bytes())?;
+            }
             writer.write_all(b"\n")?;
         }
-        for (i, segment) in entry.split('\n').enumerate() {
-            if i > 0 {
-                writer.write_all(b"<\\n>")?;
-            }
-            writer.write_all(segment.as_bytes())?;
-        }
-        writer.write_all(b"\n")?;
+        writer.flush()?;
+        writer
+            .into_inner()
+            .map_err(io::IntoInnerError::into_error)?
+            .sync_all()
+    })();
+
+    if let Err(err) = write_res {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
     }
-    writer.flush()
+
+    if let Err(err) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+
+    Ok(())
 }
 
 /// Append one history line to the file using reedline's on-disk encoding,

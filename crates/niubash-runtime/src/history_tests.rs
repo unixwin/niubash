@@ -2048,3 +2048,47 @@ fn histignore_bracket_classes_honor_backslash_escapes() {
     assert!(!history_should_ignore("echo _", "", r"echo [a\-z]"));
     assert!(!history_should_ignore("echo m", "", r"echo [a\-z]"));
 }
+
+#[test]
+fn write_pairs_staged_rewrites_via_temp_file_without_leaving_staging_debris() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let target = dir.path().join("histfile");
+    std::fs::write(&target, b"original-entry\n").expect("seed target");
+
+    let entries = vec!["first".to_string(), "line1\nline2".to_string()];
+    let stamps = vec!["#1700000001".to_string(), String::new()];
+    write_pairs_staged(&target, &entries, &stamps).expect("staged write succeeds");
+
+    let body = std::fs::read_to_string(&target).expect("read rewritten target");
+    assert_eq!(body, "#1700000001\nfirst\nline1<\\n>line2\n");
+
+    let mut names: Vec<String> = std::fs::read_dir(dir.path())
+        .expect("read_dir")
+        .map(|entry| {
+            entry
+                .expect("dir entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    assert_eq!(names, vec!["histfile"]);
+
+    // Failing to rename onto a directory must leave no temporary staging file behind.
+    let dir_target = dir.path().join("cannot-replace-dir");
+    std::fs::create_dir(&dir_target).expect("create dir target");
+    assert!(write_pairs_staged(&dir_target, &entries, &stamps).is_err());
+    let mut after_err: Vec<String> = std::fs::read_dir(dir.path())
+        .expect("read_dir after err")
+        .map(|entry| {
+            entry
+                .expect("dir entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    after_err.sort();
+    assert_eq!(after_err, vec!["cannot-replace-dir", "histfile"]);
+}
