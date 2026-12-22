@@ -936,6 +936,7 @@ dependencies = [
  "os_pipe",
  "regex",
  "rubash-build-info",
+ "rubash-token-str",
  "rustc-hash",
  "signal-hook",
  "stacker",
@@ -948,6 +949,10 @@ version = "1.5.7"
 dependencies = [
  "sha2",
 ]
+
+[[package]]
+name = "rubash-token-str"
+version = "1.5.7"
 
 [[package]]
 name = "ruline"
