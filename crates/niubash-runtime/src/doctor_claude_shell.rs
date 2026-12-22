@@ -298,7 +298,7 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
     const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
     let mut child = match std::process::Command::new(path)
         .arg("-c")
-        .arg("printf '%s' \"$NIU_SHELL\"")
+        .arg("printf '%s\\n' \"$NIU_SHELL\"")
         .env_remove("NIU_SHELL")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
@@ -314,12 +314,13 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
     let (tx, rx) = std::sync::mpsc::channel();
     let mut stdout = child.stdout.take();
     std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(mut out) = stdout.take() {
-            use std::io::Read;
-            let _ = out.read_to_end(&mut buf);
+        let mut line = Vec::new();
+        if let Some(out) = stdout.take() {
+            use std::io::BufRead;
+            let mut reader = std::io::BufReader::new(out);
+            let _ = reader.read_until(b'\n', &mut line);
         }
-        let _ = tx.send(buf);
+        let _ = tx.send(line);
     });
     let deadline = std::time::Instant::now() + PROBE_TIMEOUT;
     let status = loop {
