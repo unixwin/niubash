@@ -435,10 +435,10 @@ pub struct ExternalCompletionPlugin {
     legacy_cache_dir: Option<PathBuf>,
 }
 
-/// The embedded WinuxCmd completion definitions, parsed once per
-/// process. The parse is the one expensive step in constructing an
-/// [`ExternalCompletionPlugin`] (niubash#755); [`warm_embedded_definitions`]
-/// exists to move it off the interactive startup path.
+/// The embedded WinuxCmd completion definitions, built once per
+/// process. build.rs parses the TOML tables at compile time, so this is
+/// a copy out of static data, not a parse; [`warm_embedded_definitions`]
+/// (niubash#755) still moves that copy off the interactive startup path.
 static EMBEDDED_DEFS: LazyLock<Vec<CommandDef>> =
     LazyLock::new(|| crate::completion::winuxcmd_assets::definitions().collect());
 
