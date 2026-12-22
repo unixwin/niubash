@@ -118,7 +118,7 @@ collect_all_segment_files_nul() {
         fi
         local f
         while IFS= read -r -d '' f; do
-            if [[ "$f" != crates/niubash-runtime/* ]]; then
+            if [[ "$f" != crates/niubash-runtime/* && "$f" != vendor/* ]]; then
                 printf '%s\0' "$f"
             fi
         done < "$ls_tmp"
@@ -175,14 +175,22 @@ run_per_file_rustfmt() {
                 status_rc=1
             else
                 local target="$full"
-                if [[ -L "$full" ]] && command -v realpath >/dev/null 2>&1; then
+                if [[ -L "$full" ]]; then
+                    if ! command -v realpath >/dev/null 2>&1; then
+                        echo "fmt-segmented [$segment]: realpath unavailable for symlink $full" >&2
+                        status_rc=1
+                        continue
+                    fi
                     # Preserve any trailing newlines in the resolved pathname by
                     # appending a sentinel and stripping only realpath's final
                     # newline plus the sentinel.
                     local resolved=""
-                    if resolved="$(realpath -- "$full" && printf x)"; then
-                        target="${resolved%$'\nx'}"
+                    if ! resolved="$(realpath -- "$full" && printf x)"; then
+                        echo "fmt-segmented [$segment]: failed to resolve symlink $full" >&2
+                        status_rc=1
+                        continue
                     fi
+                    target="${resolved%$'\nx'}"
                 fi
                 # Pure parameter expansion preserves trailing newlines in
                 # directory names (unlike `$(dirname ...)`).
@@ -201,8 +209,7 @@ run_per_file_rustfmt() {
                     echo "fmt-segmented [$segment]: failed to create temp file in $target_dir" >&2
                     status_rc=1
                 else
-                    chmod --reference="$target" "$stage_tmp" 2>/dev/null || true
-                    if ! cp "$tmp_out" "$stage_tmp" || ! mv -f "$stage_tmp" "$target"; then
+                    if ! chmod --reference="$target" "$stage_tmp" || ! cp "$tmp_out" "$stage_tmp" || ! mv -f "$stage_tmp" "$target"; then
                         rm -f "$stage_tmp"
                         echo "fmt-segmented [$segment]: failed to write $full" >&2
                         status_rc=1
