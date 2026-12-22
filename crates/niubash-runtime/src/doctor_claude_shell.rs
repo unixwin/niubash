@@ -311,14 +311,15 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
     // Drain stdout on its own thread so a chatty value cannot fill the
     // pipe and stall the child; the caller keeps the handle so a hang
     // can be killed on timeout.
+    let (tx, rx) = std::sync::mpsc::channel();
     let mut stdout = child.stdout.take();
-    let reader = std::thread::spawn(move || {
+    std::thread::spawn(move || {
         let mut buf = Vec::new();
         if let Some(mut out) = stdout.take() {
             use std::io::Read;
             let _ = out.read_to_end(&mut buf);
         }
-        buf
+        let _ = tx.send(buf);
     });
     let deadline = std::time::Instant::now() + PROBE_TIMEOUT;
     let status = loop {
@@ -334,10 +335,13 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
             Err(_) => break None,
         }
     };
-    let output = reader.join().unwrap_or_default();
     if !status.is_some_and(|s| s.success()) {
         return false;
     }
+    let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+    let Ok(output) = rx.recv_timeout(remaining) else {
+        return false;
+    };
     let text = String::from_utf8_lossy(&output);
     let text = text.trim();
     !text.is_empty()
