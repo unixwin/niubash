@@ -175,18 +175,18 @@ Type: files; Name: "{app}\winuxcmd\usr\bin\*.niu-old-*"
 Type: filesandordirs; Name: "{commonappdata}\Microsoft\Windows Terminal\Fragments\Niubash"; Check: UninstallIsMachineScope
 Type: filesandordirs; Name: "{localappdata}\Microsoft\Windows Terminal\Fragments\Niubash"; Check: UninstallIsUserScope
 
-; niubash#1144 §7.1: the single shortcut form in both modes (direct
-; niu.exe). The niubash#211 WT-form rewrite is deleted — the OS default
-; terminal delegation opens these links inside WT when so configured,
-; and shared per-machine links must work for every account.
+; niubash#1144 §7.1 / niubash#1333: the single shortcut form in both modes
+; (direct winuxcmd\bin\bash.exe). The niubash#211 WT-form rewrite is deleted —
+; the OS default terminal delegation opens these links inside WT when so
+; configured, and shared per-machine links must work for every account.
 ; niubash#1144: the working directory is the literal %USERPROFILE%, which
 ; the shell expands when the link is launched, never a profile path expanded
 ; at install time: in an all-users install these links sit in the shared
 ; Start menu and desktop, and every account must start in its own profile,
 ; not in the profile of whoever ran Setup.
 [Icons]
-Name: "{group}\Niubash"; Filename: "{app}\{#AppExeName}"; WorkingDir: "%USERPROFILE%"; IconFilename: "{app}\assets\niubash-icon.ico"
-Name: "{autodesktop}\Niubash"; Filename: "{app}\{#AppExeName}"; WorkingDir: "%USERPROFILE%"; IconFilename: "{app}\assets\niubash-icon.ico"; Tasks: desktopicon
+Name: "{group}\Niubash"; Filename: "{app}\winuxcmd\bin\bash.exe"; WorkingDir: "%USERPROFILE%"; IconFilename: "{app}\assets\niubash-icon.ico"
+Name: "{autodesktop}\Niubash"; Filename: "{app}\winuxcmd\bin\bash.exe"; WorkingDir: "%USERPROFILE%"; IconFilename: "{app}\assets\niubash-icon.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\winuxcmd\usr\bin\winuxcmd.exe"; Parameters: "wpm links rebuild --root ""{app}\winuxcmd"" --force"; WorkingDir: "{app}\winuxcmd\usr\bin"; StatusMsg: "Activating WinuxCmd command links..."; Flags: runhidden waituntilterminated

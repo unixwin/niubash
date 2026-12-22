@@ -181,7 +181,7 @@ What the all-users mode (Inno Setup's administrative install mode) changes:
 | PATH task | the user `PATH` (`HKCU\Environment`) | the system `PATH` (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`) |
 | Start menu and desktop links | yours | shared by every account; each starts in the launching account's `%USERPROFILE%` |
 | Windows Terminal profile | a fragment in your `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\Niubash` | a fragment in the shared `%ProgramData%\Microsoft\Windows Terminal\Fragments\Niubash`, visible to every account after a WT restart |
-| Shortcuts | direct `niu.exe`, start in `%USERPROFILE%` | the same single form, in the shared Start menu / public desktop |
+| Shortcuts | direct `%LOCALAPPDATA%\Programs\Niubash\winuxcmd\bin\bash.exe`, start in `%USERPROFILE%` | the same single form (`%ProgramFiles%\Niubash\winuxcmd\bin\bash.exe`), in the shared Start menu / public desktop |
 | File association ("Open with") | your `HKCU\Software\Classes` | `HKLM\Software\Classes` — every account sees it; your own `niu associate` (user scope) still overrides it for you |
 | `niu --self-update` | runs as you | asks for administrator approval on an interactive desktop; fails fast with instructions in CI/SSH/no-console sessions and under `--no-elevate` |
 
