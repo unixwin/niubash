@@ -3,8 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+#[cfg(all(test, not(windows)))]
+use std::time::Duration;
 #[cfg(test)]
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use nu_ansi_term::{Color, Style};
 use ruline::{Highlighter, StyledText};
