@@ -314,25 +314,32 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
     let (tx, rx) = std::sync::mpsc::channel();
     let mut stdout = child.stdout.take();
     std::thread::spawn(move || {
-        let mut line = Vec::new();
+        let mut sent = false;
         if let Some(out) = stdout.take() {
             use std::io::BufRead;
             let mut reader = std::io::BufReader::new(out);
+            let mut line = Vec::new();
             // Skip leading whitespace-only lines (e.g. from an inherited NIU_ENV)
-            // while still completing on the first non-empty line without waiting for EOF.
+            // and publish the first non-empty line immediately without waiting for EOF,
+            // then keep draining stdout so trailing wrapper output never triggers SIGPIPE.
             loop {
                 line.clear();
                 match reader.read_until(b'\n', &mut line) {
                     Ok(0) | Err(_) => break,
                     Ok(_) => {
                         if !String::from_utf8_lossy(&line).trim().is_empty() {
+                            let _ = tx.send(std::mem::take(&mut line));
+                            sent = true;
+                            let _ = std::io::copy(&mut reader, &mut std::io::sink());
                             break;
                         }
                     }
                 }
             }
         }
-        let _ = tx.send(line);
+        if !sent {
+            let _ = tx.send(Vec::new());
+        }
     });
     let deadline = std::time::Instant::now() + PROBE_TIMEOUT;
     let status = loop {
