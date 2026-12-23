@@ -2,7 +2,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -564,8 +563,16 @@ impl NiubashSyntaxHighlighter {
 
 /// A name that could resolve through PATH: bare words only — anything with
 /// a path separator or drive colon is a path the `path_kind` arm handles.
+/// A name the PATH probes may look up: never one with a `/` (that is a
+/// path, not a command name). `\\` and `:` are path syntax only on
+/// Windows; on POSIX hosts they are ordinary filename bytes, and a PATH
+/// executable such as `acme:task` must stay a known command now that the
+/// editor build no longer seeds every PATH name.
 fn probe_eligible(command: &str) -> bool {
-    !command.is_empty() && !command.chars().any(|ch| matches!(ch, '/' | '\\' | ':'))
+    !command.is_empty()
+        && !command
+            .chars()
+            .any(|ch| ch == '/' || (cfg!(windows) && matches!(ch, '\\' | ':')))
 }
 
 fn process_env_fingerprint() -> String {
@@ -868,9 +875,12 @@ struct DirListing {
 static DIR_LISTINGS: LazyLock<Mutex<HashMap<PathBuf, DirListing>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Number of real directory scans [`dir_entry_names`] performed —
-/// caching evidence for tests and the micro-benchmarks.
-static DIR_LISTING_SCANS: AtomicUsize = AtomicUsize::new(0);
+/// Real directory scans [`dir_entry_names`] performed, per directory —
+/// caching evidence for the tests. Per directory, so a test that counts
+/// its own fixture is not disturbed by tests scanning in parallel.
+#[cfg(all(test, unix))]
+static DIR_LISTING_SCANS: LazyLock<Mutex<HashMap<PathBuf, usize>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Listings kept at most; past it the cache starts over.
 const DIR_LISTING_CAP: usize = 64;
@@ -882,9 +892,12 @@ const DIR_LISTING_CAP: usize = 64;
 /// "racy clean" rule).
 const DIR_LISTING_RACY_WINDOW: Duration = Duration::from_secs(2);
 
-#[cfg(test)]
-pub(crate) fn dir_listing_scan_count() -> usize {
-    DIR_LISTING_SCANS.load(Ordering::Relaxed)
+#[cfg(all(test, unix))]
+pub(crate) fn dir_listing_scan_count(dir: &Path) -> usize {
+    DIR_LISTING_SCANS
+        .lock()
+        .map(|scans| scans.get(dir).copied().unwrap_or(0))
+        .unwrap_or(0)
 }
 
 fn dir_entry_names(dir: &Path) -> Option<Arc<Vec<String>>> {
@@ -899,7 +912,10 @@ fn dir_entry_names(dir: &Path) -> Option<Arc<Vec<String>>> {
         }
     }
     let entries = std::fs::read_dir(dir).ok()?;
-    DIR_LISTING_SCANS.fetch_add(1, Ordering::Relaxed);
+    #[cfg(all(test, unix))]
+    if let Ok(mut scans) = DIR_LISTING_SCANS.lock() {
+        *scans.entry(dir.to_path_buf()).or_insert(0) += 1;
+    }
     let mut names: Vec<String> = entries
         .flatten()
         .filter_map(|entry| entry.file_name().to_str().map(str::to_string))

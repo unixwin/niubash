@@ -7995,7 +7995,7 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             let prompt_text = prompt.render_prompt_left().into_owned();
             if !first_prompt_traced {
                 first_prompt_traced = true;
-                crate::startup_trace::tick("repl: first prompt rendered");
+                crate::startup_trace::tick("repl: first prompt text built");
             }
             // niubash#1129: PROMPT_COMMAND or a PS1 command substitution may
             // have spawned a child that dirtied the console input/output mode

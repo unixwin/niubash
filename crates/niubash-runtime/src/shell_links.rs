@@ -603,9 +603,12 @@ pub(crate) fn same_file_bytes(a: &Path, b: &Path) -> bool {
     fn read_full(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
         let mut filled = 0;
         while filled < buf.len() {
-            match file.read(&mut buf[filled..])? {
-                0 => break,
-                read => filled += read,
+            match file.read(&mut buf[filled..]) {
+                Ok(0) => break,
+                Ok(read) => filled += read,
+                // `std::fs::read` retries an interrupted read; so does this.
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(err) => return Err(err),
             }
         }
         Ok(filled)

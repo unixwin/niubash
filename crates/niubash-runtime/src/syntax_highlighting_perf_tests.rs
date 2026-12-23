@@ -237,6 +237,36 @@ fn path_names_do_not_outlive_a_path_change() {
     let _ = std::fs::remove_dir_all(new_dir);
 }
 
+/// Base: the PATH seed listed every executable, so a POSIX name with a
+/// `:` (or `\\`) was known. Without the seed the lazy probe must still
+/// answer it; only `/` makes a word a path on POSIX hosts.
+#[cfg(unix)]
+#[test]
+fn posix_path_names_with_colon_stay_known_without_the_seed() {
+    let _env_lock = crate::test_support::PROCESS_STATE_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let _env_restore = crate::test_support::ProcessEnvRestore::new(&["PATH", "PATHEXT"]);
+    let dir = unique_temp_dir("niubash-perf-colon");
+    write_command(&dir.join("perfacme:task"));
+    std::env::set_var("PATH", &dir);
+    crate::completion::command::CommandCompleter::invalidate_command_caches();
+
+    let state = Arc::new(Mutex::new(CompletionState::new(PathBuf::from("."))));
+    let highlighter = NiubashSyntaxHighlighter::new_with_commands_and_state(
+        &SyntaxHighlightConfig::default(),
+        std::iter::empty::<String>(),
+        state,
+    );
+    let styled = highlighter.highlight("perfacme:task", 0);
+    assert_eq!(
+        style_of(&styled, "perfacme:task"),
+        highlighter.style(SyntaxKind::Command),
+        "a PATH executable named with a colon must paint as a command"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 // ---------------------------------------------------------------
 // POSIX command names are case-sensitive (GNU findcmd.c)
 // ---------------------------------------------------------------
@@ -344,14 +374,15 @@ fn settled_directory_listing_serves_repeat_paints() {
     let line = format!("cat {word}");
 
     highlighter.highlight(&line, 0);
-    let after_first = dir_listing_scan_count();
+    let after_first = dir_listing_scan_count(&temp);
     for _ in 0..10 {
         highlighter.highlight(&line, 0);
     }
-    // Other tests may scan concurrently; this directory adds no scans.
-    let reads_of_this_dir = dir_listing_scan_count() - after_first;
-    assert!(
-        reads_of_this_dir <= 2,
+    // Counted for this fixture directory only, so tests scanning other
+    // directories in parallel cannot disturb it.
+    let reads_of_this_dir = dir_listing_scan_count(&temp) - after_first;
+    assert_eq!(
+        reads_of_this_dir, 0,
         "a settled listing must serve repeat paints (saw {reads_of_this_dir} rescans)"
     );
     let _ = std::fs::remove_dir_all(temp);
