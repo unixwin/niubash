@@ -435,10 +435,10 @@ pub struct ExternalCompletionPlugin {
     legacy_cache_dir: Option<PathBuf>,
 }
 
-/// The embedded WinuxCmd completion definitions, parsed once per
-/// process. The parse is the one expensive step in constructing an
-/// [`ExternalCompletionPlugin`] (niubash#755); [`warm_embedded_definitions`]
-/// exists to move it off the interactive startup path.
+/// The embedded WinuxCmd completion definitions, built once per
+/// process. build.rs parses the TOML tables at compile time, so this is
+/// a copy out of static data, not a parse; [`warm_embedded_definitions`]
+/// (niubash#755) still moves that copy off the interactive startup path.
 static EMBEDDED_DEFS: LazyLock<Vec<CommandDef>> =
     LazyLock::new(|| crate::completion::winuxcmd_assets::definitions().collect());
 
@@ -462,6 +462,17 @@ impl ExternalCompletionPlugin {
     /// Number of loaded definitions (for diagnostics)
     pub fn definition_count(&self) -> usize {
         self.definitions.len()
+    }
+
+    /// Whether a definition exists for `name`: an exact key hit, or —
+    /// with `ignore_ascii_case` — any key equal ignoring ASCII case.
+    pub fn has_definition(&self, name: &str, ignore_ascii_case: bool) -> bool {
+        self.definitions.contains_key(name)
+            || (ignore_ascii_case
+                && self
+                    .definitions
+                    .keys()
+                    .any(|key| key.eq_ignore_ascii_case(name)))
     }
 
     /// Names of all loaded command definitions (for diagnostics)

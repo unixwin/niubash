@@ -560,17 +560,59 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
 /// lays every bundled name down as a copy, and the niubash#464 relink
 /// fallback lays faces down as shim copies). Sizes first so the common
 /// "different image" answer costs two stats instead of two full reads.
+///
+/// The comparison streams both files in fixed chunks and stops at the
+/// first differing chunk: the activation gate runs it on every shell
+/// start (an MSIX install compares its materialized winuxcmd.exe copy
+/// against the package image each time), and reading both multi-MB
+/// images whole held two full copies in memory just to learn they differ
+/// in the first page.
 pub(crate) fn same_file_bytes(a: &Path, b: &Path) -> bool {
+    use std::io::Read as _;
+    const CHUNK: usize = 64 * 1024;
+
     let (Ok(a_meta), Ok(b_meta)) = (a.metadata(), b.metadata()) else {
         return false;
     };
     if a_meta.len() != b_meta.len() {
         return false;
     }
-    let (Ok(a_bytes), Ok(b_bytes)) = (std::fs::read(a), std::fs::read(b)) else {
+    let (Ok(mut a_file), Ok(mut b_file)) = (std::fs::File::open(a), std::fs::File::open(b)) else {
         return false;
     };
-    a_bytes == b_bytes
+    let mut a_buf = vec![0u8; CHUNK];
+    let mut b_buf = vec![0u8; CHUNK];
+    loop {
+        let a_len = match read_full(&mut a_file, &mut a_buf) {
+            Ok(len) => len,
+            Err(_) => return false,
+        };
+        let b_len = match read_full(&mut b_file, &mut b_buf) {
+            Ok(len) => len,
+            Err(_) => return false,
+        };
+        if a_len != b_len || a_buf[..a_len] != b_buf[..b_len] {
+            return false;
+        }
+        if a_len == 0 {
+            return true;
+        }
+    }
+
+    /// Fill `buf` unless EOF comes first; returns the bytes read.
+    fn read_full(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
+        let mut filled = 0;
+        while filled < buf.len() {
+            match file.read(&mut buf[filled..]) {
+                Ok(0) => break,
+                Ok(read) => filled += read,
+                // `std::fs::read` retries an interrupted read; so does this.
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(err) => return Err(err),
+            }
+        }
+        Ok(filled)
+    }
 }
 
 #[cfg(test)]

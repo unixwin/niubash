@@ -170,14 +170,6 @@ impl EditorShellHandle {
         self.assert_home_thread();
         f(&mut self.shell.borrow_mut())
     }
-
-    /// Borrow the shell mutably for one attempt-scoped read (the
-    /// highlighter's live-view read opens a short attempt on this
-    /// borrow).
-    pub(crate) fn borrow_mut(&self) -> std::cell::RefMut<'_, Shell> {
-        self.assert_home_thread();
-        self.shell.borrow_mut()
-    }
 }
 
 /// Top-level shell state.

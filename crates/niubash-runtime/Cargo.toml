@@ -94,5 +94,11 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage
 [target.'cfg(not(target_os = "android"))'.dependencies]
 ruline = { version = "=0.1.0", features = ["system_clipboard"] }
 
+[build-dependencies]
+# build.rs parses the embedded WinuxCmd completion TOMLs at compile time
+# (src/completion/winuxcmd_assets.rs). Same crate and version line as the
+# runtime dependency above, so Cargo.lock gains no package.
+toml = "0.8"
+
 [dev-dependencies]
 tempfile = "3"

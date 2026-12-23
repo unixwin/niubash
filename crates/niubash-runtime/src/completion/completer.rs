@@ -252,6 +252,19 @@ impl CompletionState {
     /// register command names that the syntax highlighter should treat as
     /// valid even when the binary is extensionless and not in the
     /// compiled-in command set.
+    /// Whether a loaded completion plugin defines `name` — the
+    /// allocation-free form of `plugin_command_names().contains(..)`
+    /// the highlighter asks on every paint. `ignore_ascii_case`
+    /// follows the host's command-name folding (Windows only).
+    pub fn has_plugin_command(&self, name: &str, ignore_ascii_case: bool) -> bool {
+        self.plugins.iter().any(|plugin| {
+            plugin
+                .as_any()
+                .downcast_ref::<ExternalCompletionPlugin>()
+                .is_some_and(|ext| ext.has_definition(name, ignore_ascii_case))
+        })
+    }
+
     pub fn plugin_command_names(&self) -> Vec<String> {
         let mut names = Vec::new();
         for plugin in &self.plugins {
