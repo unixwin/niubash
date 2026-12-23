@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (16 source files)
+## Per-File Ownership Ledger (17 source files)
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |
@@ -30,7 +30,8 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
 | `column_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Multi-column grid menu wrapper over reedline `ColumnarMenu` with two-step stop rule and `menu_open` flag. |
 | `command.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (command-position fallback) | Collects PATH/builtin command names and cache invalidation for interactive command-position TAB & `CommandProbe`; yields to engine compspecs. |
 | `completer.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | Delegates to `rubash` (with `$VAR` early path) | Top-level reedline `Completer`: for `$VAR` words `complete_input` may return early via `VariableCompleter::complete` before checking `has_compspec`; otherwise queries `rubash` (`NIU_COMPDEFS` -> GNU compspec) authoritatively and falls back to host tables/paths only when no compspec owns the command. |
-| `cycle_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | `select` (zsh menu-select) and `cycle` menu interaction state machine, frozen snapshot, and 2D grid navigation. |
+| `cycle_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | `select` (zsh menu-select) and `cycle` menu interaction state machine, frozen snapshot, and menu rendering. |
+| `cycle_menu_grid.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Pure 2D grid geometry and zsh `domenuselect` cursor movement math extracted from `cycle_menu.rs`; never produces candidates. |
 | `external.rs` | 宿主专属产品面 (Host-only product surface) | niubash | Yes (host TOML tables only) | Loads bundle/user TOML completion definitions (`CommandCompletionPlugin`); strictly subordinate to GNU `complete` compspecs. |
 | `file_colors.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Parses `LS_COLORS` and applies ANSI styling to already-produced filesystem candidates. |
 | `gnu_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Opt-in literal GNU readline transcript-list menu (`NIU_COMPLETION_STYLE=gnu`): columnar layout and repaint only. |
