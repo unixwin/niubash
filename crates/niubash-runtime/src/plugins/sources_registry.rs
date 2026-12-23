@@ -30,7 +30,7 @@ pub fn sources_root() -> PathBuf {
 /// [`migrate_legacy_source_registry`]; no runtime path looks for it.
 const LEGACY_SOURCE_REGISTRY: &str = "registry.toml";
 
-fn registry_path() -> PathBuf {
+pub(super) fn registry_path() -> PathBuf {
     sources_root().join("registry.json")
 }
 
@@ -94,7 +94,7 @@ pub(crate) fn corrupt_registry_sidecar_path() -> PathBuf {
     corrupt_registry_backup_path()
 }
 
-fn corrupt_registry_backup_path() -> PathBuf {
+pub(super) fn corrupt_registry_backup_path() -> PathBuf {
     registry_path().with_extension("json.corrupt")
 }
 
@@ -164,7 +164,7 @@ pub fn read_source_registry() -> Vec<SourceRecord> {
 /// Ids are the registry's primary key — `registered_by_id`, update,
 /// rollback, restore and removal all address a record by id — so a
 /// list with a duplicate id has records no verb can reach.
-fn duplicate_source_id(sources: &[SourceRecord]) -> Option<&str> {
+pub(super) fn duplicate_source_id(sources: &[SourceRecord]) -> Option<&str> {
     let mut seen = std::collections::HashSet::new();
     sources
         .iter()

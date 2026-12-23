@@ -395,13 +395,17 @@ fn supported_adapters_hint() -> String {
 #[path = "sources_registry.rs"]
 mod sources_registry;
 
+#[cfg(test)]
+use sources_registry::SourceRegistry;
+use sources_registry::{
+    corrupt_registry_backup_path, duplicate_source_id, preserve_and_warn_corrupt_registry,
+    registry_path,
+};
 pub(crate) use sources_registry::{corrupt_registry_sidecar_path, write_source_registry};
 pub use sources_registry::{
     migrate_legacy_source_registry, read_source_registry, registry_corruption, sources_root,
     RegistryCorruption, SourceRegistryMigrationReport,
 };
-#[cfg(test)]
-use sources_registry::{preserve_and_warn_corrupt_registry, SourceRegistry};
 
 pub(crate) fn now_timestamp() -> String {
     std::time::SystemTime::now()
