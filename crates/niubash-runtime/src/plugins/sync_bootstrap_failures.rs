@@ -10,10 +10,10 @@ const BOOTSTRAP_FAILURE_SCHEMA: &str = "niubash:plugin-bootstrap-failures@1";
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct BootstrapFailure {
     /// Resolved install origin of the spec entry.
-    target: String,
+    pub(super) target: String,
     /// The entry's `ref`, when it declared one.
     #[serde(rename = "ref", default, skip_serializing_if = "Option::is_none")]
-    ref_name: Option<String>,
+    pub(super) ref_name: Option<String>,
 }
 
 /// The on-disk ledger document (one shape for both eras: the TOML form
