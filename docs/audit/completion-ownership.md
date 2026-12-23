@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (18 source files)
+## Per-File Ownership Ledger (19 source files)
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |
@@ -40,6 +40,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
 | `menu_open.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Shared `AtomicBool` menu-open adapter so ghost-text autosuggest stands down while any menu is open. |
 | `mod.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | No | Shared module wiring, `CompletionMatchMode`, `CompletionBehavior`, `CompletionContext`, and `ShellWord` helpers. |
 | `path.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (cached path fallback) | Session-keyed `DirListing` cache and interactive filesystem completion (drive letters, menu labels) used when no compspec owns the argument. |
+| `path_cache.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Session-keyed `DirListing` cache, `ExecFingerprint` revalidation, and `entry_is_executable` helpers extracted from `path.rs`; never produces candidates. |
 | `path_glob.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Pure glob/extglob pattern matching helpers (`*`, `?`, `[...]`, `@/?/*/+/!()`) extracted from `path.rs` for interactive filename filtering. |
 | `sources.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (readline widgets `M-~`/`M-@`) | Host-owned sources for GNU readline's explicit `complete-username` (`M-~`) and `complete-hostname` (`M-@`) widgets. |
 | `variables.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (variable completion) | Interactive `$VAR` completion called from `complete_input` (`completer.rs:781-787`) before `has_compspec` / `complete_detailed`; matching variables return early even when the command has an engine compspec (documented current exception). |
