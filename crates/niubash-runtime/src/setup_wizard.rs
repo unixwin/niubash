@@ -36,8 +36,8 @@ const APPLY_PENDING_FILE: &str = "setup-apply-pending";
 
 #[path = "setup_wizard_journal.rs"]
 mod journal;
+pub(crate) use journal::wizard_answers_problem;
 use journal::*;
-pub(crate) use journal::{wizard_answers_problem, WizardAnswersProblem};
 
 /// niu-git recipe id in the compiled-in plugin recipe index. The wizard
 /// only ever names this recipe; its install pick prints the recipe's
