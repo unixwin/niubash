@@ -7948,16 +7948,16 @@ mod tests {
                 .as_deref(),
             Some("0")
         );
-        // SHELLOPTS never carries emacs/vi (rubash mirrors GNU's exclusion,
-        // shellopts_includes_option), so the write-back must not add them.
+        // GNU builtins/set.def:531-575 (mirrored by rubash fdeba5e3) lists all
+        // enabled o_options[] in SHELLOPTS, including the active edit mode;
+        // after exclusive normalization, SHELLOPTS must carry emacs and not vi.
         let shelopts = shell
             .session_mut()
             .variables()
             .resolved_value("SHELLOPTS")
             .unwrap_or_default();
-        assert!(!shelopts
-            .split(':')
-            .any(|name| name == "emacs" || name == "vi"));
+        assert!(shelopts.split(':').any(|name| name == "emacs"));
+        assert!(!shelopts.split(':').any(|name| name == "vi"));
     }
 
     #[test]
