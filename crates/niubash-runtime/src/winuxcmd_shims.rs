@@ -203,49 +203,167 @@ pub fn reconcile_env_faces(root: &Path, force: bool) -> crate::shell_links::Shel
 /// backup path, or `None` when there was nothing to displace. On link
 /// failure the original file is restored under its own name.
 fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Option<PathBuf>> {
-    if !target.exists() {
+    if target.symlink_metadata().is_err() {
         materialize_link(image, target)?;
         return Ok(None);
     }
-    let backup = next_backup_path(target);
-    match std::fs::rename(target, &backup) {
-        Ok(()) => match materialize_link(image, target) {
-            Ok(()) => Ok(Some(backup)),
-            Err(error) => {
-                // Put the original back rather than leaving the name missing.
-                let _ = std::fs::rename(&backup, target);
-                Err(error)
-            }
+    let backup = move_aside_for_backup(target).with_context(|| {
+        format!(
+            "could not move '{}' aside for backup; close programs running from it and retry",
+            target.display()
+        )
+    })?;
+    match materialize_link(image, target) {
+        Ok(()) => Ok(Some(backup)),
+        Err(error) => match std::fs::rename(&backup, target) {
+            // Put the original back rather than leaving the name missing.
+            Ok(()) => Err(error),
+            Err(restore_err) => Err(anyhow!(
+                "{error:#}; additionally failed to restore '{}' from backup '{}': {restore_err}",
+                target.display(),
+                backup.display()
+            )),
         },
-        Err(error) => Err(anyhow!(error)).with_context(|| {
-            format!(
-                "could not move '{}' aside for backup; close programs running from it and retry",
-                target.display()
-            )
-        }),
     }
+}
+
+/// Claim a non-existent `<name>.bak-<yyyymmdd>[-N]` sibling atomically and
+/// move `target` onto it without ever overwriting an existing backup
+/// (niubash#1394).
+fn move_aside_for_backup(target: &Path) -> std::io::Result<PathBuf> {
+    const MAX_ATTEMPTS: u32 = 10_000;
+    for _ in 0..MAX_ATTEMPTS {
+        let candidate = next_backup_path(target);
+        match rename_without_overwrite(target, &candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(err),
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        format!(
+            "exhausted {MAX_ATTEMPTS} backup names for '{}'",
+            target.display()
+        ),
+    ))
+}
+
+/// Move `src` to `dst` without overwriting an existing `dst`.
+///
+/// `std::fs::rename` overwrites an existing destination on both Unix
+/// (`rename(2)`) and Windows (`MoveFileExW` with `MOVEFILE_REPLACE_EXISTING`).
+/// Using `MoveFileExW(..., 0)` on Windows atomically rejects an existing
+/// destination while still moving running `.exe` files aside and working on
+/// volumes without hard links (FAT32/exFAT).
+#[cfg(windows)]
+fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS};
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+
+    let src_wide: Vec<u16> = src.as_os_str().encode_wide().chain(Some(0)).collect();
+    let dst_wide: Vec<u16> = dst.as_os_str().encode_wide().chain(Some(0)).collect();
+    let ok = unsafe { MoveFileExW(src_wide.as_ptr(), dst_wide.as_ptr(), 0) };
+    if ok != 0 {
+        return Ok(());
+    }
+    let err = std::io::Error::last_os_error();
+    if matches!(
+        err.raw_os_error().map(|code| code as u32),
+        Some(ERROR_ALREADY_EXISTS | ERROR_FILE_EXISTS)
+    ) {
+        return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, err));
+    }
+    Err(err)
+}
+
+/// Move `src` to `dst` without overwriting an existing `dst`.
+///
+/// On Unix, `hard_link(src, dst)` atomically fails with `EEXIST` if `dst`
+/// already exists (including dangling symlinks). On filesystems that do not
+/// support hard links (e.g. FAT32/exFAT/FUSE), falls back to exclusively
+/// creating `dst` via `OpenOptions::create_new(true)` + copying bytes before
+/// unlinking `src`.
+#[cfg(not(windows))]
+fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(src, dst) {
+        Ok(()) => {
+            if let Err(err) = std::fs::remove_file(src) {
+                let _ = std::fs::remove_file(dst);
+                return Err(err);
+            }
+            Ok(())
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Err(err),
+        Err(err) if is_hard_link_unsupported(&err) => copy_to_new_file_and_remove(src, dst),
+        Err(err) => Err(err),
+    }
+}
+
+#[cfg(not(windows))]
+fn is_hard_link_unsupported(err: &std::io::Error) -> bool {
+    matches!(
+        err.kind(),
+        std::io::ErrorKind::Unsupported
+            | std::io::ErrorKind::PermissionDenied
+            | std::io::ErrorKind::CrossesDevices
+            | std::io::ErrorKind::InvalidInput
+    )
+}
+
+#[cfg(not(windows))]
+fn copy_to_new_file_and_remove(src: &Path, dst: &Path) -> std::io::Result<()> {
+    let mut reader = std::fs::File::open(src)?;
+    let mut writer = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dst)?;
+    if let Err(err) = std::io::copy(&mut reader, &mut writer) {
+        drop(writer);
+        let _ = std::fs::remove_file(dst);
+        return Err(err);
+    }
+    if let Ok(meta) = reader.metadata() {
+        let _ = writer.set_permissions(meta.permissions());
+    }
+    drop(writer);
+    drop(reader);
+    if let Err(err) = std::fs::remove_file(src) {
+        let _ = std::fs::remove_file(dst);
+        return Err(err);
+    }
+    Ok(())
+}
+
+fn backup_candidate(target: &Path, date: &str, index: u32) -> PathBuf {
+    let mut name = target
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
+    if index <= 1 {
+        name.push(format!(".bak-{date}"));
+    } else {
+        name.push(format!(".bak-{date}-{index}"));
+    }
+    target.with_file_name(name)
 }
 
 /// The durable backup sibling for `target` (`awk.exe.bak-20261101`), with a
 /// numeric suffix when several swaps land on the same date.
 pub(super) fn next_backup_path(target: &Path) -> PathBuf {
     let date = compact_utc_date();
-    let base = target
-        .file_name()
-        .map(|name| name.to_os_string())
-        .unwrap_or_default();
-    let candidate = |suffix: &str| {
-        let mut name = base.clone();
-        name.push(suffix);
-        target.with_file_name(name)
-    };
-    let mut path = candidate(&format!(".bak-{date}"));
     let mut n = 1u32;
-    while path.exists() {
-        n += 1;
-        path = candidate(&format!(".bak-{date}-{n}"));
+    loop {
+        let path = backup_candidate(target, &date, n);
+        if path.symlink_metadata().is_err() {
+            return path;
+        }
+        n = n.saturating_add(1);
+        if n == u32::MAX {
+            return backup_candidate(target, &date, n);
+        }
     }
-    path
 }
 
 /// Today's UTC date as `yyyymmdd`, for the durable backup suffix. No
@@ -306,4 +424,109 @@ pub fn bundled_shim_shape_violations(root: &Path) -> Vec<(PathBuf, String)> {
         }
     }
     violations
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn unique_test_dir(prefix: &str) -> PathBuf {
+        let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("{prefix}-{}-{id}", std::process::id()))
+    }
+
+    #[test]
+    fn rename_without_overwrite_refuses_to_clobber_existing_file() {
+        // niubash#1394: claiming a backup name must fail with AlreadyExists
+        // rather than silently overwriting a pre-existing backup file.
+        let dir = unique_test_dir("winuxcmd-rename-no-clobber");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("awk.exe");
+        let dst = dir.join("awk.exe.bak-20261101");
+        std::fs::write(&src, b"displaced-bytes").unwrap();
+        std::fs::write(&dst, b"precious-existing-backup").unwrap();
+
+        let err = rename_without_overwrite(&src, &dst)
+            .expect_err("must refuse to overwrite existing destination");
+        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists, "{err:?}");
+        assert_eq!(std::fs::read(&dst).unwrap(), b"precious-existing-backup");
+        assert_eq!(std::fs::read(&src).unwrap(), b"displaced-bytes");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn backup_skips_dangling_symlink_without_overwriting() {
+        // niubash#1394: a dangling symlink occupies the slot and must not be
+        // treated as free or overwritten by a backup swap.
+        use std::os::unix::fs::symlink;
+
+        let dir = unique_test_dir("winuxcmd-backup-dangling-symlink");
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("winuxcmd.exe");
+        let target = dir.join("awk.exe");
+        std::fs::write(&image, b"new-shim-image").unwrap();
+        std::fs::write(&target, b"original-standalone-awk").unwrap();
+
+        let first = next_backup_path(&target);
+        symlink(dir.join("nonexistent-target"), &first).unwrap();
+
+        // next_backup_path must skip the dangling symlink.
+        let second = next_backup_path(&target);
+        assert_ne!(first, second);
+
+        // rename_without_overwrite must also refuse to overwrite the dangling symlink.
+        let err = rename_without_overwrite(&target, &first)
+            .expect_err("must not overwrite dangling symlink");
+        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists, "{err:?}");
+        assert!(first.symlink_metadata().unwrap().file_type().is_symlink());
+
+        // Full swap advances to `second` and leaves the dangling symlink intact.
+        let backup = replace_with_link_keeping_backup(&image, &target)
+            .unwrap()
+            .expect("should produce a backup");
+        assert_eq!(backup, second);
+        assert_eq!(std::fs::read(&backup).unwrap(), b"original-standalone-awk");
+        assert_eq!(std::fs::read(&target).unwrap(), b"new-shim-image");
+        assert!(first.symlink_metadata().unwrap().file_type().is_symlink());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replace_with_link_keeping_backup_advances_suffix_and_restores_on_failure() {
+        // niubash#1394: pre-existing backups are preserved when advancing suffixes,
+        // and a failed link materialization restores the original file.
+        let dir = unique_test_dir("winuxcmd-backup-swap-restore");
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("winuxcmd.exe");
+        let target = dir.join("awk.exe");
+        std::fs::write(&image, b"engine-image").unwrap();
+        std::fs::write(&target, b"standalone-v1").unwrap();
+
+        let first = next_backup_path(&target);
+        std::fs::write(&first, b"older-backup").unwrap();
+
+        let backup = replace_with_link_keeping_backup(&image, &target)
+            .unwrap()
+            .expect("should return claimed backup path");
+        assert_ne!(backup, first);
+        assert_eq!(std::fs::read(&first).unwrap(), b"older-backup");
+        assert_eq!(std::fs::read(&backup).unwrap(), b"standalone-v1");
+        assert_eq!(std::fs::read(&target).unwrap(), b"engine-image");
+
+        // Failing materialize_link (missing image) must restore `target` cleanly.
+        std::fs::write(&target, b"standalone-v2").unwrap();
+        let missing_image = dir.join("does-not-exist.exe");
+        let err = replace_with_link_keeping_backup(&missing_image, &target)
+            .expect_err("missing image should fail");
+        assert!(!err.to_string().is_empty());
+        assert_eq!(std::fs::read(&target).unwrap(), b"standalone-v2");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
