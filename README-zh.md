@@ -16,7 +16,6 @@
 
 <p align="center">
   Niubash 把搜索词 <code>/fn main</code> 原样交给 <code>node.exe</code>。<br>
-  <a href="assets/readme/argv.tape">Git Bash 与 niu 对比 · VHS 源文件</a>
 </p>
 
 <p align="center"><strong>在 Windows 上安装<br><code>winget install -e Unixwin.Niubash</code></strong></p>
