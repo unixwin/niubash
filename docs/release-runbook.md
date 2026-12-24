@@ -12,7 +12,7 @@ rules and the failure catalog earned by the v1.4.0 ignition campaign
    the tag was cut is silently absent from the build — runs 1-5 of
    v1.4.0 all died on this one mistake in different costumes (missing
    tag, stale journey scripts, stale pins, missing self-check file).
-   Sequence: merge everything → confirm `origin/master` SHA → cut the
+   Sequence: merge everything → confirm `origin/main` SHA → cut the
    tag on that SHA → push. The `release-tags-are-immutable` ruleset
    (#425, docs/release-tag-ruleset.md) rejects moving or deleting a
    pushed `v*` tag for everyone except org admins, so the old
@@ -23,12 +23,10 @@ rules and the failure catalog earned by the v1.4.0 ignition campaign
    unchanged tag, dispatch the workflow (iron rule 5); a tag that
    points at the wrong commit is corrected forward as the next patch
    version, not rewritten.
-3. **The gate scripts ride `origin/master`, not the tag.** The journey
-   job (`git checkout origin/master -- scripts/journey`) and the
-   perfbudget job (`-- scripts/perf`) deliver their current scripts by
-   git pathspec after checking out the tag. A gate-only fix therefore
-   needs only a master merge — but if ANY product-tree file changed,
-   re-cut the tag anyway (rule 1).
+3. **The journey and timing jobs load their scripts from `origin/main`.**
+   They check out `scripts/journey` and `scripts/perf` respectively. A
+   script-only fix can be picked up by retrying the same tag after merge.
+   Product changes require a new version and tag.
 4. **A lightweight tag is fine** (the release body is hardcoded in the
    workflow template; nothing reads the annotation), but the tag NAME
    must match `^v\d+\.\d+\.\d+$` AND the `Cargo.toml` `version` at that
@@ -42,13 +40,14 @@ rules and the failure catalog earned by the v1.4.0 ignition campaign
 
 ## Pre-flight checklist (all boxes before cutting the tag)
 
-- [ ] `origin/master` CI green (build-and-test, both repos if rubash
+- [ ] `origin/main` CI green (build-and-test, both repos if rubash
       moved — niubash vendors rubash via `[patch]` + git dependency,
       and its lockfile must carry the matching rubash version; see the
       2026-10-10 lock incident: bump rubash version → one-line lock
       sync).
 - [ ] Open issues at zero on the blocking repos (owner gate, 2026-10-12).
 - [ ] Pins updated and mutually consistent:
+      `scripts/release/rubash-pin.json` (revision + version),
       `scripts/release/winuxcmd-pin.json` (version + both SHA-256),
       `scripts/release/preinstall.json` (package pins incl. niugit —
       a wpm-source index update without this pin = fail-open skip =
@@ -69,8 +68,8 @@ rules and the failure catalog earned by the v1.4.0 ignition campaign
 ## Ignition sequence
 
 ```sh
-# 0. everything merged, origin/master = <sha>, CI green
-gh api repos/unixwin/niubash/commits/master --jq .sha   # note <sha>
+# 0. everything merged, origin/main = <sha>, CI green
+gh api repos/unixwin/niubash/commits/main --jq .sha   # note <sha>
 
 # 1. cut the tag — one shot: the ruleset rejects moving a pushed v* tag
 git ls-remote --tags origin vX.Y.Z   # must be EMPTY before you push
@@ -93,9 +92,9 @@ Expected wall time ~45-60 min (perfbudget alone measured 2351 s on run
 
 | Gate | Reads | Blocks on | Artifact |
 | --- | --- | --- | --- |
-| smoke (per build job) | the binary it just built | any of the 4 checks | job log |
-| golden user journey | `scripts/journey` from origin/master | any unlabeled FAIL verdict (`test_verdict_exit.py` pins the contract: known-fail exits 0, unknown fail exits 1) | `journey-verdict` (verdict.json + raw transcripts) |
-| per-asset timing | `scripts/perf` from origin/master | verdict `hard-fail`/`timeout` (past the hard cap); `over` inside the hard band is a printed warning, NOT a blocker (2026-10-14 calibration, #335/#337 — revert #337 to restore fail-on-over) | `perfbudget-verdict` (asset-timing.json) |
+| platform checks | staged packages or built binaries | [target-specific checks](release.md#the-smoke-gate-contract) | job log |
+| golden user journey | `scripts/journey` from origin/main | any unlabeled FAIL verdict (`test_verdict_exit.py` pins the contract: known-fail exits 0, unknown fail exits 1) | `journey-verdict` (verdict.json + raw transcripts) |
+| per-asset timing | `scripts/perf` from origin/main | advisory while `continue-on-error` is set and `release` omits this job from `needs` (#879) | `perfbudget-verdict` (asset-timing.json) |
 
 Journey failure triage: download `journey-verdict`, read
 `verdict.json` → `steps[]` → `assertions[]` with `ok: false`. The raw
@@ -110,8 +109,8 @@ the extractor sample and compare block shape).
 
 | Symptom | Root cause | Fix |
 | --- | --- | --- |
-| checkout/journey fails on files that exist on master | tag cut before fixes merged (iron rule 1) | cut the NEXT patch tag on master — the pushed tag is immutable (#425) |
-| `Required input 'winuxcmd_tag'` on dispatch | wrong trigger; releases go by tag-push | push the tag |
+| checkout/journey fails on files that exist on main | tag cut before fixes merged (iron rule 1) | cut the NEXT patch tag on main — the pushed tag is immutable (#425) |
+| `Required input 'winuxcmd_tag'` on dispatch | incomplete retry inputs | supply all three inputs from the retry example above |
 | preinstall verify throw, niugit missing | wpm index updated, `preinstall.json` pin not | sync the pin |
 | crates publish "secret not found" | secret name mismatch | map `CRATES_IO_TOKEN` |
 | crates "already uploaded" on retry | expected — tolerated by pattern in release.yml | no-op |

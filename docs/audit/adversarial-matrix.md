@@ -1,7 +1,7 @@
 # The Adversarial Test Matrix (lanes AM01–AM12)
 
-Lane `wt88/advmatrix` (2026-10-02). Companion machine-readable manifest:
-[`lanes/advmatrix.json`](../../lanes/advmatrix.json). Injection toolkit:
+Lane `wt88/advmatrix` (2026-10-02). The companion manifest was removed
+with `lanes/` in [#274](https://github.com/unixwin/niubash/pull/274). Injection toolkit:
 [`scripts/adversarial/`](../../scripts/adversarial/) (each tool demoed once
 on a sandbox before this document was written — evidence inline and in
 §3).

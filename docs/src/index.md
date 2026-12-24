@@ -79,15 +79,9 @@ C:\Program Files
 Download the installer from
 [GitHub Releases](https://github.com/unixwin/niubash/releases), install it
 with winget (`winget install --id Unixwin.Niubash`), install it with Scoop
-(see [Installer and Self-Update](installer.md#scoop)), or build
-from source:
-
-```sh
-git clone https://github.com/unixwin/niubash.git
-cd niubash
-cargo build --release
-target\release\niu.exe
-```
+(see [Installer and Self-Update](installer.md#scoop)), or
+[build from source](getting-started.md#1-build-or-download) with a sibling
+`rubash` checkout.
 
 Keep it current with `niu --self-update` (or `self-update` inside the
 shell) and `wpm update winuxcmd` for the Unix command set. Questions and bug

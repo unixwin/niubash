@@ -16,11 +16,8 @@ Winget serves Niubash today: the per-user Inno Setup installer
 winget install --id Unixwin.Niubash
 ```
 
-That installs **1.4.3**. Manifests for 1.4.4 under `Unixwin.Niubash`
-have been submitted and are in Microsoft's review queue; once they
-merge, `winget upgrade --id Unixwin.Niubash` will follow new versions.
-The setup.exe and portable archives above always carry the newest
-build.
+Use `winget show --id Unixwin.Niubash` to check the version available
+from your source and `winget upgrade --id Unixwin.Niubash` to update.
 
 ## Scoop
 
@@ -38,10 +35,10 @@ scoop update niubash
 ```
 
 Until then, install straight from the in-repo reference manifest
-(`installer/scoop/niubash.json`, the same content as the Extras submission):
+(`installer/scoop/niubash.json`):
 
 ```pwsh
-scoop install https://raw.githubusercontent.com/unixwin/niubash/master/installer/scoop/niubash.json
+scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json
 ```
 
 The manifest carries `checkver` (GitHub releases) and `autoupdate`
@@ -63,7 +60,8 @@ and the daily update reminder stays quiet — the same step-aside a Microsoft
 Store install gets.
 
 Linux (x86_64, aarch64) and macOS (aarch64, x86_64) ship as portable
-`.tar.gz` archives that use the system's own tools — untar and run `niu`.
+`.tar.gz` archives that use the system's own tools. Extract the archive,
+enter the extracted directory and run `./niu --version`, then `./niu`.
 
 The installer is built with Inno Setup and installs per user by default under:
 
@@ -78,19 +76,21 @@ tasks:
 
 - add both `{app}` and `{app}\winuxcmd\bin` to the user's `PATH`
   (`HKCU\Environment\Path`) on fresh install and upgrade, while keeping
-  `winuxcmd\usr\bin` off `PATH` (niubash#1141);
-- add or update a Windows Terminal profile named `Niubash`;
-- set that profile's command line to the installed `niu.exe`;
-- set that profile's starting directory to `%USERPROFILE%`;
-- point the Windows Terminal profile icon at the installed PNG asset.
+  `winuxcmd\usr\bin` off `PATH` (niubash#1141).
+- add or update a Windows Terminal profile named `Niubash`.
+- launch `{app}\winuxcmd\bin\bash.exe` from the profile, falling back to
+  `niu.exe` if the packaged Bash entry is missing.
+- set that profile's starting directory to `%USERPROFILE%`.
+- use the installed `niubash-icon.ico` for the profile icon.
 
-The Windows Terminal profile is installed by running:
+The per-user installer runs the following command to write the profile fragment.
 
 ```sh
-niu --install-wt-profile --quiet
+niu --install-wt-profile --scope user --quiet
 ```
 
-Users can run this command again after moving an install. To also set Niubash as
+The all-users installer uses `--scope machine`. After moving an install,
+run `niu --install-wt-profile` to use its detected scope. To also set Niubash as
 the Windows Terminal default profile, run:
 
 ```sh
@@ -250,11 +250,12 @@ What the all-users mode (Inno Setup's administrative install mode) changes:
 
 ### Unattended / CI per-machine installs
 
-The canonical silent per-machine install (self-hosted runners, Packer
-images, Windows containers — run as SYSTEM or the built-in admin):
+For a silent per-machine install on x64, run the downloaded installer as
+SYSTEM or the built-in administrator. Use `niubash-win-arm64-setup.exe`
+on arm64.
 
 ```
-niubash-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /LOG=install.log /MERGETASKS="!desktopicon"
+niubash-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS /LOG=install.log /MERGETASKS="!desktopicon"
 ```
 
 The resulting HKLM system PATH then serves the non-admin service

@@ -11,7 +11,7 @@ For first-time setup, start with [Getting Started](getting-started.md).
 Niubash has three intentionally different execution paths:
 
 ```pwsh
-niubash                         # interactive REPL
+niu                          # interactive REPL
 niu -c 'pwd; echo "$SHELL"'  # quiet script/CI command mode
 niu -C 'alias ll; pwd'       # one-shot REPL command
 ```
@@ -518,7 +518,7 @@ command is missing or comes from the wrong provider, inspect the active
 installation:
 
 ```bash
-command -v niubash
+command -v niu
 command -v winuxcmd.exe
 command -v ls
 winuxcmd.exe wpm index status
@@ -648,7 +648,7 @@ For shell issues, capture the active binary and execution path first:
 
 ```bash
 niu --version
-command -v niubash
+command -v niu
 command -v winuxcmd.exe
 echo "$SHELL"
 niu -c 'echo command-mode:$SHELL'
