@@ -8,10 +8,10 @@
 <p align="center"><strong>在 <code>C:&#92;</code> 上，照常写 Bash。</strong> · <a href="README.md">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-zh.svg" alt="2026-10-25 项目实测 Windows 安装占用，Niubash 约 16 MB，Git Bash 约 440 MB。"></a>
-  <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-zh.svg" alt="Rubash 以兼容 Bash 5.3.20 为目标。"></a>
-  <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-zh.svg" alt="Rubash 通过 GNU Bash 测试套件 83/83。"></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-zh.svg" alt="从 Rubash 重写到 2026-12-24 不到半年，Niubash 的 GitHub 星数约为 Git for Windows 的 1/25。"></a>
+  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-zh.svg" alt="2026-10-25 项目实测 Windows 安装占用，Niubash 约 16 MB，Git Bash 约 440 MB。" width="144"></a>
+  <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-zh.svg" alt="Rubash 以兼容 Bash 5.3.20 为目标。" width="144"></a>
+  <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-zh.svg" alt="Rubash 通过 GNU Bash 测试套件 83/83。" width="144"></a>
+  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-zh.svg" alt="从 Rubash 重写到 2026-12-24 不到半年，Niubash 的 GitHub 星数约为 Git for Windows 的 1/25。" width="144"></a>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="assets/readme/argv.tape">Git Bash 与 niu 对比 · VHS 源文件</a>
 </p>
 
-<h4 align="center">在 Windows 上安装<br><code>winget install --id Unixwin.Niubash</code></h4>
+<p align="center"><strong>在 Windows 上安装<br><code>winget install -e Unixwin.Niubash</code></strong></p>
 
 <details>
 <summary>其他安装方式和平台</summary>

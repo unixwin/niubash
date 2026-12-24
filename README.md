@@ -8,10 +8,10 @@
 <p align="center"><strong>Run Bash natively on <code>C:&#92;</code>.</strong> · <a href="README-zh.md">中文</a></p>
 
 <p align="center">
-  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-en.svg" alt="Windows install size, measured by the project on 2026-10-25. Niubash ≈16 MB vs. Git Bash ≈440 MB."></a>
-  <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-en.svg" alt="Rubash targets Bash 5.3.20 compatibility."></a>
-  <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-en.svg" alt="Rubash passes 83/83 GNU Bash test suites."></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-en.svg" alt="Less than six months after the Rubash rewrite, Niubash had about 1/25 as many GitHub stars as Git for Windows on 2026-12-24."></a>
+  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-en.svg" alt="Windows install size, measured by the project on 2026-10-25. Niubash ≈16 MB vs. Git Bash ≈440 MB." width="144"></a>
+  <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-en.svg" alt="Rubash targets Bash 5.3.20 compatibility." width="144"></a>
+  <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-en.svg" alt="Rubash passes 83/83 GNU Bash test suites." width="144"></a>
+  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-en.svg" alt="Less than six months after the Rubash rewrite, Niubash had about 1/25 as many GitHub stars as Git for Windows on 2026-12-24." width="144"></a>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="assets/readme/argv.tape">Git Bash vs. niu · VHS source</a>
 </p>
 
-<h4 align="center">Install on Windows<br><code>winget install --id Unixwin.Niubash</code></h4>
+<p align="center"><strong>Install on Windows<br><code>winget install -e Unixwin.Niubash</code></strong></p>
 
 <details>
 <summary>Other install options and platforms</summary>
