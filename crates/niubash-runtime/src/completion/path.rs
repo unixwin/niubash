@@ -11,12 +11,13 @@ use crate::completion::{CompletionBehavior, CompletionContext, CompletionResult}
 use crate::path_utils::{resolve_logical_shell_path, shell_home_dir, shell_path_to_host_path};
 use anyhow::Result;
 
+#[cfg(test)]
+use std::sync::{Arc, Mutex};
+
 #[path = "path_cache.rs"]
 mod path_cache;
 
-pub(crate) use path_cache::{
-    entry_is_executable, uncached_listing, ListedEntry, ListedKind, EXEC_REFINE_LIMIT,
-};
+pub(crate) use path_cache::{entry_is_executable, uncached_listing, ListedKind, EXEC_REFINE_LIMIT};
 pub use path_cache::{DirCacheHandle, DirListing, DirListingCache, SessionKey};
 
 /// niubash#747: the virtual filesystem roots. Entries under them are

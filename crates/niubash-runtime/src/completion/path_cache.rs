@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
+use crate::completion::CandidateKind;
+
 #[cfg(windows)]
 use super::is_pathext_executable;
 
@@ -91,7 +93,7 @@ impl ListedKind {
 
     /// The LS_COLORS kind this dirent kind alone proves — everything
     /// except `Executable`, which needs the mode bits (a stat).
-    fn candidate_kind(self) -> CandidateKind {
+    pub(super) fn candidate_kind(self) -> CandidateKind {
         match self {
             ListedKind::Directory => CandidateKind::Directory,
             ListedKind::Symlink => CandidateKind::Symlink,
