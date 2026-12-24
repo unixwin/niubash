@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="138" viewBox="0 0 160 138" role="img" aria-labelledby="summary">
-<title id="summary">Niubash · ≈16 MB · Windows install · vs. Git Bash ≈440 MB · Project data · 2026-10-25</title>
+<title id="summary">Niubash · ≈16 MB · Windows install · vs. Git Bash ≈440 MB · Project data</title>
 <rect x="1" y="1" width="158" height="134" rx="13" fill="#ffaf70"/>
 <g fill="#15172f" font-family="Arial, 'Liberation Sans', 'Noto Sans CJK SC', sans-serif" text-anchor="middle">
 <g transform="translate(13 12) scale(.117)"><path d="M0 100V26H22V35C36 17 69 20 69 51V100H46V57C46 40 23 40 23 58V100Z"/>
@@ -13,6 +13,6 @@
 <text x="80" y="66" font-size="34" font-weight="900">≈16 MB</text>
 <text x="80" y="87" font-size="13.2" font-weight="700">Windows install</text>
 <text x="80" y="104" font-size="12.2" font-weight="500">vs. Git Bash ≈440 MB</text>
-<text x="80" y="123" font-size="10.5" font-weight="500">Project data · 2026-10-25</text>
+<text x="80" y="123" font-size="10.5" font-weight="500">Project data</text>
 </g>
 </svg>

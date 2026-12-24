@@ -5,13 +5,13 @@
   </picture>
 </p>
 
-<p align="center"><strong>Run Bash natively on <code>C:&#92;</code>.</strong> · <a href="README-zh.md">中文</a></p>
+<p align="center"><strong>Run Bash natively on Windows.</strong> · <a href="README-zh.md">中文</a></p>
 
 <p align="center">
-  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-en.svg" alt="Windows install size, measured by the project on 2026-10-25. Niubash ≈16 MB vs. Git Bash ≈440 MB." width="144"></a>
+  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-en.svg" alt="Windows install size, measured by the project. Niubash ≈16 MB vs. Git Bash ≈440 MB." width="144"></a>
   <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-en.svg" alt="Rubash targets Bash 5.3.20 compatibility." width="144"></a>
   <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-en.svg" alt="Rubash passes 83/83 GNU Bash test suites." width="144"></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-en.svg" alt="Less than six months after the Rubash rewrite, Niubash had about 1/25 as many GitHub stars as Git for Windows on 2026-12-24." width="144"></a>
+  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-en.svg" alt="Star Niubash on GitHub." width="144"></a>
 </p>
 
 <p align="center">
@@ -61,9 +61,9 @@ Niubash is a **Git Bash alternative** that runs Windows programs directly. [Ruba
 <details>
 <summary>Where the numbers come from</summary>
 
-- [Windows installation footprint](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · The project measured about **16 MB** for Niubash and **440 MB** for Git Bash on 2026-10-25.
+- [Windows installation footprint](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · The project measured about **16 MB** for Niubash and **440 MB** for Git Bash.
 - [Rubash](https://github.com/unixwin/rubash) targets **Bash 5.3.20** compatibility and passes [**83/83** GNU Bash test suites](https://unixwin.github.io/niubash/index.html).
-- On December 24, 2026, less than six months after the [July 13 Rubash rewrite](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195), [Niubash](https://github.com/unixwin/niubash/stargazers) had **391** stars. That’s about **1/25** of the **9,589** stars on [Git for Windows](https://github.com/git-for-windows/git/stargazers).
+- On December 24, 2026, less than six months after the [July 13 Rubash rewrite](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195), [Niubash](https://github.com/unixwin/niubash/stargazers) keeps earning its stars on GitHub.
 
 </details>
 
