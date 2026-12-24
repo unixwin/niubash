@@ -3,9 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, Result};
-
-use crate::shell_links::same_file_bytes;
+use anyhow::{anyhow, Context, Result};
 
 use super::{materialize_link, ShimImages};
 
@@ -90,8 +88,8 @@ pub fn reconcile_bundled_shims(root: &Path, force: bool) -> crate::shell_links::
                 }
                 continue;
             }
-            if super::shell_links::same_file(&engine, &target)
-                || (forwarder.is_file() && super::shell_links::same_file(&forwarder, &target))
+            if crate::shell_links::same_file(&engine, &target)
+                || (forwarder.is_file() && crate::shell_links::same_file(&forwarder, &target))
             {
                 report.already_current.push(target);
                 continue;
@@ -101,7 +99,7 @@ pub fn reconcile_bundled_shims(root: &Path, force: bool) -> crate::shell_links::
             // on-disk state matches `wpm install` and staleness stays
             // visible to identity checks.
             let identical = [&engine, &forwarder].into_iter().find(|image| {
-                image.is_file() && super::shell_links::same_file_bytes(image, &target)
+                image.is_file() && crate::shell_links::same_file_bytes(image, &target)
             });
             if let Some(image) = identical {
                 match crate::shell_links::replace_with_link(image, &target) {
@@ -166,11 +164,11 @@ pub fn reconcile_env_faces(root: &Path, force: bool) -> crate::shell_links::Shel
             }
             continue;
         }
-        if super::shell_links::same_file(&engine, &target) {
+        if crate::shell_links::same_file(&engine, &target) {
             report.already_current.push(target);
             continue;
         }
-        if super::shell_links::same_file_bytes(&engine, &target) {
+        if crate::shell_links::same_file_bytes(&engine, &target) {
             match crate::shell_links::replace_with_link(&engine, &target) {
                 Ok(()) => report.created.push(target),
                 Err(_) => report.already_current.push(target),
