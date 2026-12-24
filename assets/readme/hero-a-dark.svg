@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="314" viewBox="0 0 1120 314" role="img" aria-labelledby="title">
+<title id="title">Niubash · Niuling</title>
+<defs>
+<linearGradient id="coat" x2="0" y2="1"><stop stop-color="#ffcc52"/><stop offset=".52" stop-color="#ff983e"/><stop offset="1" stop-color="#ff6748"/></linearGradient>
+<linearGradient id="brass" x2=".3" y2="1"><stop stop-color="#fff490"/><stop offset=".77" stop-color="#ffbf2e"/><stop offset="1" stop-color="#fc782e"/></linearGradient>
+<g id="ear">
+ <path fill="#fc8c37" d="M52-28Q78-47 111-29Q87 9 60-3Z"/>
+ <path stroke="none" fill="#a44236" d="M63-19Q74-32 96-25Q79-8 63-12Z"/>
+</g>
+<g id="horn">
+ <path fill="#fff4d1" d="M42-48C86-52 96-72 93-98C133-62 100-15 54-26Z"/>
+ <path stroke="none" fill="#ffcf73" d="M61-38Q101-40 105-73Q112-29 65-29Z"/>
+ <path fill="none" stroke-width="3" d="M79-58L89-45"/>
+</g>
+<g id="eye" stroke="none">
+ <ellipse rx="10.3" ry="14.9" fill="#15172f"/>
+ <circle cx="-3" cy="-6" r="4.2" fill="#fff"/>
+ <circle cx="3" cy="7" r="2.6" fill="#ffba56"/>
+</g><style>
+@media (prefers-reduced-motion:no-preference) {
+ .bell {transform-origin: 0px 63px; animation: ring 3.8s ease-in-out infinite}
+ .ears {transform-origin: 0px -13px; animation: ears 3.8s ease-in-out infinite}
+ .eyes {animation: blink 3.8s linear infinite}
+ .twinkle {animation: glint 2.8s ease-in-out infinite alternate}
+ .cursor {animation: blink-cursor 1.36s steps(1) infinite}
+ .bob {animation: bob 3.8s ease-in-out infinite}
+ @keyframes ring {0%,36%,100%{transform:rotate(0deg)}10%{transform:rotate(19deg)}19%{transform:rotate(-15deg)}27%{transform:rotate(6deg)}}
+ @keyframes ears {0%,28%,100%{transform:scaleY(1)}16%{transform:scaleY(.73)}}
+ @keyframes blink {0%,51%,55%,100%{transform:scaleY(1)}53%{transform:scaleY(.06)}}
+ @keyframes glint {0%,20%{transform:scale(.65)}85%,100%{transform:scale(1.13)}}
+ @keyframes blink-cursor {0%,65%{opacity:1}66%{opacity:.15}}
+ @keyframes bob {0%,28%,100%{transform:translateY(0)}9%{transform:translateY(-8px)}19%{transform:translateY(2px)}}
+
+}
+</style>
+</defs>
+<rect width="1120" height="314" rx="24" fill="#13182d"/>
+<g transform="translate(232 158)">
+ <circle r="121" fill="#ffc054" opacity=".12"/>
+ <circle r="121" fill="none" stroke="#ffc054" stroke-dasharray="2 12" stroke-width="3"/>
+ <g class="bob"><g stroke="#15172f" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round">
+<!-- Niuling's scarf, ears and upswept horns -->
+<path fill="#0baea9" d="M-38 46Q-72 49-107 63L-84 68L-95 82Q-61 79-33 61"/>
+<path fill="#53eddb" d="M-38 49Q-77 25-116 44L-99 48L-107 60Q-87 53-44 66"/>
+<path fill="#06afa9" d="M-57 34Q-64 70-8 76Q61 71 53 34"/>
+<path fill="#61f6de" d="M-54 49Q0 74 52 47L48 59Q0 80-52 58Z" stroke="none"/>
+<g class="ears"><use href="#ear"/><use href="#ear" transform="scale(-1 1)"/></g>
+<use href="#horn"/><use href="#horn" transform="scale(-1 1)"/>
+<path fill="url(#coat)" d="M-66-7Q-68-66-22-68Q-6-73 12-69Q61-70 66-16Q66-6 74 11Q81 42 42 51Q0 65-42 51Q-81 42-74 11Q-66-4-66-7Z"/>
+<path stroke="none" fill="#ffcf71" d="M-63 0Q-56-40-25-44L-37-55Q-62-46-63 0"/>
+<path fill="url(#coat)" d="M-44-51Q-42-68-23-76L-34-84Q-14-90 1-80Q7-94 31-92L23-81Q42-83 48-59Q33-46 15-46L20-56Q7-42-17-41L-11-54Q-35-43-44-51Z"/>
+<path fill="#fff08c" stroke="none" d="M-22-80Q-10-83 1-76L-12-73Z M8-76Q11-85 24-87L18-78Z"/>
+<path fill="none" stroke="#a94438" stroke-width="4" d="M-48-21Q-40-28-32-24M32-24Q40-28 48-21"/>
+<g class="eyes"><use href="#eye" x="-35"/><use href="#eye" x="35"/></g>
+<g fill="#eb4938" stroke="none">
+ <ellipse cx="-53" cy="17" rx="12" ry="6.5"/><ellipse cx="53" cy="17" rx="12" ry="6.5"/>
+</g>
+<path fill="none" stroke="#ffbf75" stroke-width="3" d="M-58 18l3-4m4 5 3-4M48 18l3-4m4 5 3-4"/>
+<path fill="#f79c67" d="M-45 34Q-46 9-15 12Q0 14 15 12Q46 9 45 34Q44 59 0 59Q-44 59-45 34Z"/>
+<path fill="#ffdd9f" stroke="none" d="M-42 34Q-42 12-15 15Q0 17 15 15Q42 12 42 34Q32 49 0 49Q-32 49-42 34Z"/>
+<g fill="#15172f" stroke="none"><ellipse cx="-19" cy="29" rx="4.8" ry="6" transform="rotate(-24 -19 29)"/><ellipse cx="19" cy="29" rx="4.8" ry="6" transform="rotate(24 19 29)"/></g>
+<path fill="none" stroke-width="4" d="M-8 42Q0 49 9 41"/>
+<g class="bell">
+ <circle cy="66" r="6.5" fill="#ffdc51" stroke-width="4"/>
+ <circle cy="100" r="6" fill="#fb9932" stroke-width="4"/>
+ <path stroke-width="4.5" fill="url(#brass)" d="M-21 97Q-16 91-16 82Q-14 68 0 69Q14 68 16 82Q16 91 21 97Q0 103-21 97Z"/>
+ <path fill="none" stroke-width="3.6" stroke="#fff9b6" d="M-9 85Q-9 79-5 77"/>
+ <path stroke-width="3" d="M-17 92Q0 95 17 92" fill="none"/>
+</g>
+</g></g>
+</g>
+<g transform="translate(94 137) scale(1.6)"><path class="twinkle" fill="#ffc054" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12Z"/></g>
+<g transform="translate(330 212) scale(1.2)"><path class="twinkle" fill="#67eed9" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12Z"/></g>
+<g transform="translate(132 238) scale(0.7)"><path class="twinkle" fill="#67eed9" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12Z"/></g>
+<g transform="translate(396 96) scale(1.14)" fill="#fff5dd"><path d="M0 100V26H22V35C36 17 69 20 69 51V100H46V57C46 40 23 40 23 58V100Z"/>
+<path d="M80 26H103V100H80ZM80 0H103V18H80Z"/>
+<path d="M114 26H137V68C137 86 160 86 160 68V26H183V100H161V92C147 110 114 105 114 75Z"/>
+<path fill-rule="evenodd" d="M194 0H217V33C236 13 269 27 269 63S236 113 216 92V100H194ZM216 63C216 87 246 87 246 63S216 39 216 63Z"/>
+<path fill-rule="evenodd" d="M322 26H344V100H322V92C302 113 273 99 273 63S303 13 322 34ZM296 63C296 87 323 87 323 63S296 39 296 63Z"/>
+<path d="M350 91L361 75Q372 84 384 84Q395 84 395 79C395 70 353 78 353 49C353 23 390 16 414 33L404 49C392 41 376 40 376 46C376 55 418 47 418 77C418 103 379 111 350 91Z"/>
+<path d="M425 100V0H448V34C462 17 494 20 494 51V100H471V57C471 40 448 40 448 58V100Z"/></g>
+<path class="cursor" d="M977 210H1033" stroke="#ffc054" stroke-width="15"/>
+
+</svg>

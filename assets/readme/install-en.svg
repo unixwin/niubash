@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="138" viewBox="0 0 160 138" role="img" aria-labelledby="summary">
+<title id="summary">Niubash · ≈16 MB · Windows install · vs. Git Bash ≈440 MB · Project data · 2026-10-25</title>
+<rect x="1" y="1" width="158" height="134" rx="13" fill="#ffaf70"/>
+<g fill="#15172f" font-family="Arial, 'Liberation Sans', 'Noto Sans CJK SC', sans-serif" text-anchor="middle">
+<g transform="translate(13 12) scale(.117)"><path d="M0 100V26H22V35C36 17 69 20 69 51V100H46V57C46 40 23 40 23 58V100Z"/>
+<path d="M80 26H103V100H80ZM80 0H103V18H80Z"/>
+<path d="M114 26H137V68C137 86 160 86 160 68V26H183V100H161V92C147 110 114 105 114 75Z"/>
+<path fill-rule="evenodd" d="M194 0H217V33C236 13 269 27 269 63S236 113 216 92V100H194ZM216 63C216 87 246 87 246 63S216 39 216 63Z"/>
+<path fill-rule="evenodd" d="M322 26H344V100H322V92C302 113 273 99 273 63S303 13 322 34ZM296 63C296 87 323 87 323 63S296 39 296 63Z"/>
+<path d="M350 91L361 75Q372 84 384 84Q395 84 395 79C395 70 353 78 353 49C353 23 390 16 414 33L404 49C392 41 376 40 376 46C376 55 418 47 418 77C418 103 379 111 350 91Z"/>
+<path d="M425 100V0H448V34C462 17 494 20 494 51V100H471V57C471 40 448 40 448 58V100Z"/></g>
+<path transform="translate(129 9) scale(.9)" stroke="#15172f" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M2 3h16v14H2zM10 3v14M2 10h16"/>
+<text x="80" y="66" font-size="34" font-weight="900">≈16 MB</text>
+<text x="80" y="87" font-size="13.2" font-weight="700">Windows install</text>
+<text x="80" y="104" font-size="12.2" font-weight="500">vs. Git Bash ≈440 MB</text>
+<text x="80" y="123" font-size="10.5" font-weight="500">Project data · 2026-10-25</text>
+</g>
+</svg>
