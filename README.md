@@ -11,7 +11,7 @@
   <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-en.svg" alt="Windows install size, measured by the project. Niubash ≈16 MB vs. Git Bash ≈440 MB." width="144"></a>
   <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-en.svg" alt="Rubash targets Bash 5.3.20 compatibility." width="144"></a>
   <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-en.svg" alt="Rubash passes 83/83 GNU Bash test suites." width="144"></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-en.svg" alt="Star Niubash on GitHub." width="144"></a>
+  <a href="https://github.com/unixwin/WinuxCmd"><img src="assets/readme/winuxcmd-en.svg" alt="GNU coreutils built into Niubash by WinuxCmd." width="144"></a>
 </p>
 
 <p align="center">
@@ -63,7 +63,7 @@ Niubash is a **Git Bash alternative** that runs Windows programs directly. [Ruba
 
 - [Windows installation footprint](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · The project measured about **16 MB** for Niubash and **440 MB** for Git Bash.
 - [Rubash](https://github.com/unixwin/rubash) targets **Bash 5.3.20** compatibility and passes [**83/83** GNU Bash test suites](https://unixwin.github.io/niubash/index.html).
-- On December 24, 2026, less than six months after the [July 13 Rubash rewrite](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195), [Niubash](https://github.com/unixwin/niubash/stargazers) keeps earning its stars on GitHub.
+- The commands come from [WinuxCmd](https://github.com/unixwin/WinuxCmd): GNU coreutils running natively, no emulation layer.
 
 </details>
 

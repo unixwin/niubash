@@ -11,7 +11,7 @@
   <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-zh.svg" alt="项目实测 Windows 安装占用，Niubash 约 16 MB，Git Bash 约 440 MB。" width="144"></a>
   <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-zh.svg" alt="Rubash 以兼容 Bash 5.3.20 为目标。" width="144"></a>
   <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-zh.svg" alt="Rubash 通过 GNU Bash 测试套件 83/83。" width="144"></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-zh.svg" alt="在 GitHub 给 Niubash 点星。" width="144"></a>
+  <a href="https://github.com/unixwin/WinuxCmd"><img src="assets/readme/winuxcmd-zh.svg" alt="WinuxCmd 把 GNU coreutils 内置进 Niubash。" width="144"></a>
 </p>
 
 <p align="center">
@@ -63,7 +63,7 @@ Niubash 能直接调用 Windows 程序，可替代 Git Bash。[Rubash](https://g
 
 - [Windows 安装占用](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · 项目实测，Niubash 约 **16 MB**，Git Bash 约 **440 MB**。
 - [Rubash](https://github.com/unixwin/rubash) 以兼容 **Bash 5.3.20** 为目标，通过 [GNU Bash 测试套件 **83/83**](https://unixwin.github.io/niubash/index.html)。
-- [7 月 13 日用 Rubash 重写](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195)后不到半年，[Niubash](https://github.com/unixwin/niubash/stargazers) 在 GitHub 上的星还在涨。
+- 命令层来自 [WinuxCmd](https://github.com/unixwin/WinuxCmd)：GNU coreutils 原生运行，没有模拟层。
 
 </details>
 
