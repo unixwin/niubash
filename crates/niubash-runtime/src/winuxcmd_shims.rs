@@ -215,7 +215,7 @@ fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Optio
     })?;
     match materialize_link(image, target) {
         Ok(()) => Ok(Some(backup)),
-        Err(error) => match std::fs::rename(&backup, target) {
+        Err(error) => match rename_without_overwrite(&backup, target) {
             // Put the original back rather than leaving the name missing.
             Ok(()) => Err(error),
             Err(restore_err) => Err(anyhow!(
@@ -257,13 +257,47 @@ fn move_aside_for_backup(target: &Path) -> std::io::Result<PathBuf> {
 /// destination while still moving running `.exe` files aside and working on
 /// volumes without hard links (FAT32/exFAT).
 #[cfg(windows)]
-fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
+fn to_windows_verbatim_wide(path: &Path) -> std::io::Result<Vec<u16>> {
+    use std::ffi::OsString;
     use std::os::windows::ffi::OsStrExt;
+
+    let abs = std::path::absolute(path)?;
+    let units: Vec<u16> = abs.as_os_str().encode_wide().collect();
+    // Already extended-length (`\\?\`) or device (`\\.\`) prefixed.
+    let has_prefix = units.len() >= 4
+        && units[0] == b'\\' as u16
+        && units[1] == b'\\' as u16
+        && (units[2] == b'?' as u16 || units[2] == b'.' as u16)
+        && units[3] == b'\\' as u16;
+    if has_prefix {
+        let mut out = units;
+        out.push(0);
+        return Ok(out);
+    }
+    let is_unc = units.len() >= 2 && units[0] == b'\\' as u16 && units[1] == b'\\' as u16;
+    let mut prefixed = OsString::new();
+    if is_unc {
+        prefixed.push(r"\\?\UNC\");
+        let mut out: Vec<u16> = prefixed.encode_wide().collect();
+        out.extend_from_slice(&units[2..]);
+        out.push(0);
+        Ok(out)
+    } else {
+        prefixed.push(r"\\?\");
+        let mut out: Vec<u16> = prefixed.encode_wide().collect();
+        out.extend_from_slice(&units);
+        out.push(0);
+        Ok(out)
+    }
+}
+
+#[cfg(windows)]
+fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
     use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS};
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 
-    let src_wide: Vec<u16> = src.as_os_str().encode_wide().chain(Some(0)).collect();
-    let dst_wide: Vec<u16> = dst.as_os_str().encode_wide().chain(Some(0)).collect();
+    let src_wide = to_windows_verbatim_wide(src)?;
+    let dst_wide = to_windows_verbatim_wide(dst)?;
     let ok = unsafe { MoveFileExW(src_wide.as_ptr(), dst_wide.as_ptr(), 0) };
     if ok != 0 {
         return Ok(());
@@ -278,15 +312,81 @@ fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
     Err(err)
 }
 
+/// Attempt a kernel-atomic no-overwrite rename (`renameat2(RENAME_NOREPLACE)`
+/// on Linux/Android, `renamex_np(RENAME_EXCL)` on macOS). Returns `Ok(true)`
+/// if renamed, `Ok(false)` if the kernel/filesystem does not support atomic
+/// no-overwrite rename and the caller should fall back, or `Err` on a real
+/// error (including `AlreadyExists`).
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn try_atomic_rename_noreplace(src: &Path, dst: &Path) -> std::io::Result<bool> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    const RENAME_NOREPLACE: libc::c_uint = 1;
+    let src_c = CString::new(src.as_os_str().as_bytes())
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    let dst_c = CString::new(dst.as_os_str().as_bytes())
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    let rc = unsafe {
+        libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            src_c.as_ptr(),
+            libc::AT_FDCWD,
+            dst_c.as_ptr(),
+            RENAME_NOREPLACE,
+        )
+    };
+    if rc == 0 {
+        return Ok(true);
+    }
+    let err = std::io::Error::last_os_error();
+    match err.raw_os_error() {
+        Some(libc::ENOSYS | libc::EINVAL | libc::EOPNOTSUPP | libc::EXDEV) => Ok(false),
+        _ => Err(err),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn try_atomic_rename_noreplace(src: &Path, dst: &Path) -> std::io::Result<bool> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let src_c = CString::new(src.as_os_str().as_bytes())
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    let dst_c = CString::new(dst.as_os_str().as_bytes())
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    let rc = unsafe { libc::renamex_np(src_c.as_ptr(), dst_c.as_ptr(), libc::RENAME_EXCL) };
+    if rc == 0 {
+        return Ok(true);
+    }
+    let err = std::io::Error::last_os_error();
+    match err.raw_os_error() {
+        Some(libc::ENOTSUP | libc::EINVAL | libc::EXDEV) => Ok(false),
+        _ => Err(err),
+    }
+}
+
+#[cfg(all(
+    not(windows),
+    not(any(target_os = "linux", target_os = "android", target_os = "macos"))
+))]
+fn try_atomic_rename_noreplace(_src: &Path, _dst: &Path) -> std::io::Result<bool> {
+    Ok(false)
+}
+
 /// Move `src` to `dst` without overwriting an existing `dst`.
 ///
-/// On Unix, `hard_link(src, dst)` atomically fails with `EEXIST` if `dst`
-/// already exists (including dangling symlinks). On filesystems that do not
-/// support hard links (e.g. FAT32/exFAT/FUSE), falls back to exclusively
-/// creating `dst` via `OpenOptions::create_new(true)` + copying bytes before
-/// unlinking `src`.
+/// Prefers kernel-atomic no-overwrite rename (`renameat2(RENAME_NOREPLACE)` /
+/// `renamex_np(RENAME_EXCL)`) so neither `src` nor `dst` can race. On platforms
+/// or filesystems that do not support it, falls back to `hard_link(src, dst)`
+/// and then exclusive creation + copy/symlink preservation before unlinking
+/// `src`.
 #[cfg(not(windows))]
 fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
+    if try_atomic_rename_noreplace(src, dst)? {
+        return Ok(());
+    }
     match std::fs::hard_link(src, dst) {
         Ok(()) => {
             if let Err(err) = std::fs::remove_file(src) {
@@ -314,19 +414,33 @@ fn is_hard_link_unsupported(err: &std::io::Error) -> bool {
 
 #[cfg(not(windows))]
 fn copy_to_new_file_and_remove(src: &Path, dst: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    let src_sym_meta = std::fs::symlink_metadata(src)?;
+    if src_sym_meta.file_type().is_symlink() {
+        let link_target = std::fs::read_link(src)?;
+        std::os::unix::fs::symlink(&link_target, dst)?;
+        if let Err(err) = std::fs::remove_file(src) {
+            let _ = std::fs::remove_file(dst);
+            return Err(err);
+        }
+        return Ok(());
+    }
+
     let mut reader = std::fs::File::open(src)?;
+    let src_meta = reader.metadata()?;
+    let mode = src_meta.permissions().mode() & 0o777;
     let mut writer = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
+        .mode(mode)
         .open(dst)?;
     if let Err(err) = std::io::copy(&mut reader, &mut writer) {
         drop(writer);
         let _ = std::fs::remove_file(dst);
         return Err(err);
     }
-    if let Ok(meta) = reader.metadata() {
-        let _ = writer.set_permissions(meta.permissions());
-    }
+    let _ = writer.set_permissions(src_meta.permissions());
     drop(writer);
     drop(reader);
     if let Err(err) = std::fs::remove_file(src) {
