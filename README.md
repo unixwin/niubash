@@ -16,7 +16,6 @@
 
 <p align="center">
   Searching for <code>/fn main</code>? Niubash passes it to <code>node.exe</code> unchanged.<br>
-  <a href="assets/readme/argv.tape">Git Bash vs. niu · VHS source</a>
 </p>
 
 <p align="center"><strong>Install on Windows<br><code>winget install -e Unixwin.Niubash</code></strong></p>
