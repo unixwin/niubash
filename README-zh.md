@@ -5,13 +5,13 @@
   </picture>
 </p>
 
-<p align="center"><strong>在 <code>C:&#92;</code> 上，照常写 Bash。</strong> · <a href="README.md">English</a></p>
+<p align="center"><strong>在 Windows 上，照常写 Bash。</strong> · <a href="README.md">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-zh.svg" alt="2026-10-25 项目实测 Windows 安装占用，Niubash 约 16 MB，Git Bash 约 440 MB。" width="144"></a>
+  <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-zh.svg" alt="项目实测 Windows 安装占用，Niubash 约 16 MB，Git Bash 约 440 MB。" width="144"></a>
   <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-zh.svg" alt="Rubash 以兼容 Bash 5.3.20 为目标。" width="144"></a>
   <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-zh.svg" alt="Rubash 通过 GNU Bash 测试套件 83/83。" width="144"></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-zh.svg" alt="从 Rubash 重写到 2026-12-24 不到半年，Niubash 的 GitHub 星数约为 Git for Windows 的 1/25。" width="144"></a>
+  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-zh.svg" alt="在 GitHub 给 Niubash 点星。" width="144"></a>
 </p>
 
 <p align="center">
@@ -61,9 +61,9 @@ Niubash 能直接调用 Windows 程序，可替代 Git Bash。[Rubash](https://g
 <details>
 <summary>数字出处</summary>
 
-- [Windows 安装占用](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · 项目于 2026-10-25 实测，Niubash 约 **16 MB**，Git Bash 约 **440 MB**。
+- [Windows 安装占用](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · 项目实测，Niubash 约 **16 MB**，Git Bash 约 **440 MB**。
 - [Rubash](https://github.com/unixwin/rubash) 以兼容 **Bash 5.3.20** 为目标，通过 [GNU Bash 测试套件 **83/83**](https://unixwin.github.io/niubash/index.html)。
-- [7 月 13 日用 Rubash 重写](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195)后不到半年，到了 2026 年 12 月 24 日，[Niubash](https://github.com/unixwin/niubash/stargazers) 有 **391** 颗星，约为 [Git for Windows](https://github.com/git-for-windows/git/stargazers) **9,589** 颗星的 **1/25**。
+- [7 月 13 日用 Rubash 重写](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195)后不到半年，[Niubash](https://github.com/unixwin/niubash/stargazers) 在 GitHub 上的星还在涨。
 
 </details>
 
