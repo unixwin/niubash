@@ -1,13 +1,17 @@
 # Niubash command quick reference
 
-Data tables for the niubash agent skill. The tables between the GENERATED
-markers are produced by `scripts/generate-skill.py` from the engine's own
-surfaces (corpus transcripts of `niu --help` and `help -s '*'`, plus the
-winuxcmd applet completion inventory) and are golden-checked by
-`scripts/test-skill-bundle.py` — do not hand-edit inside the markers.
-Everything outside them is curated.
+[Launcher](#launcher) · [Debugger](#debugger) · [Agent skill](#agent-skill) ·
+[Plugins](#plugins) · [Shell help](#shell-help) · [Applets](#applets) · [WPM](#wpm)
 
-Invocation shapes and exit-code contract:
+The GENERATED tables are snapshots from `scripts/generate-skill.py`.
+Keep their contents and markers intact. Use local help for the running version.
+
+## Launcher
+
+`niu --help` lists startup options and host commands. `niu help` lists
+dedicated topics such as `niu help keys`. For a script or one-shot command,
+check its exit status. For `niu doctor` read the individual rows, including
+advisory checks. A successful exit alone does not certify a healthy install.
 
 ```text
 <!-- BEGIN GENERATED:launcher-verbs -->
@@ -25,40 +29,56 @@ Usage:  niu [GNU long option] [option] ...
 <!-- END GENERATED:launcher-verbs -->
 ```
 
-One-shot runs (`niu -c`, scripts) load no rc and no plugins; interactive
-startup sources `~/.niubashrc` — preceded by the generated plugin loader
-`~/.niubash/generated/plugins.niu` when the manifest produced one.
-Non-interactive init files: `NIU_ENV` (higher precedence) or `BASH_ENV`.
+- Ordinary `niu -c` and script runs skip the interactive rc and plugin loader.
+  Inspect `NIU_ENV` and then `BASH_ENV` for non-interactive initialization.
+  `-C` uses REPL startup for one command. `--cwd-state <file>` lets a host
+  restore and record the directory across launches.
+- `niu --encoded-command <b64>`, `niu --ec <b64>` and the case-insensitive
+  `niu -EncodedCommand <b64>` accept standard Base64 of UTF-8 script text.
+  PowerShell's own encoded command uses UTF-16LE. Encode for the receiver.
+  An optional `v1:` prefix guards a leading slash in transit through MSYS.
+- For commands containing private-use Unicode characters, compare the
+  actual output bytes using the intended quoting. Test single and double
+  quotes separately if a character changes or disappears.
+- `niu config list` and `niu config get <key>` report settings and sources.
+  `niu config migrate` can append translated settings to the rc and rename
+  the old config. `niu setup` can create a missing rc.
+- `--install-wt-shortcuts` is a deprecated no-op in this version.
+- Bundled `bash.exe` and `sh.exe` normally hardlink to `niu.exe`. A forwarding
+  shim can substitute where hardlinks fail. The invoked name selects the
+  compatibility interface. Check which executable PATH resolves.
 
-Beyond the usage block, `niu --help` prints the full GNU invocation face
-(the long-option and shell-option lists are generated from the engine's
-own parse tables), plus these host-level verbs:
+## Debugger
 
-- Verbatim handoff — `niu --encoded-command <b64>` runs a base64 payload
-  with zero quoting; `-EncodedCommand <b64>` (PowerShell spelling,
-  case-insensitive) and `--ec <b64>` are the same flag. Prefix the payload
-  with `v1:` when the command line might transit an MSYS-family rewriter.
-- `--cwd-state <file>` — restore the recorded directory at startup and
-  record the final directory back on exit (session continuity for hosts
-  that relaunch the shell per command).
-- `--install-wt-shortcuts [--update-only] [--quiet]` — rewrite
-  desktop/Start-menu shortcuts into the `wt.exe -p Niubash` form.
-- `niu config [get|list]` — read-only effective settings and their source
-  (`env`, `inputrc`, or `default`); `niu config migrate` moves a pre-1.5.0
-  `~/.niubash/config.toml` into `~/.niubashrc` (e.g. `completion.style`,
-  `command-not-found-hint`).
-- `niu skill install|status [--target codex|claude|zcode|cursor|all|<dir>]` —
-  install or check this agent skill bundle itself.
-- `niu plugin migrate-rc [--diff]` — read-only migration report for
-  legacy managed rc blocks (also in the plugin verb table below).
+`niu --debug script.sh [args...]` starts the interactive debugger. Supply
+debugger commands through the controlling terminal. Use `source <file>`
+inside it for a command file. For tracing alone, use `niu -x script.sh`.
 
-Invoke the binary as `bash`/`sh` (the bundled hardlinks) for the
-byte-for-byte GNU face: `bash --help`, `bash -c`, POSIX `sh` mode.
+`niu --dap script.sh` serves the Debug Adapter Protocol over stdio.
+Without a script, the client supplies one with its launch request.
+`niu --debug --dap script.sh` is the explicit editor form.
 
-Plugin system verbs (git-clone-only external sources, declarative spec
-`~/.niubash/plugins.json` + lockfile
-`~/.niubash/sources/registry.json` driving the generated loader; an
-installed source contributes once it is enabled — there is no trust gate):
+Check `niu --help` on older versions. The native frontends arrived in 1.5.0.
+In 1.4.4, `--debug` enables extdebug. In current releases `--debug` with
+`-c`, `-s` or `-i` also skips the interactive debugger. `--debugger` is the
+bashdb mode in the launcher help. Check the starter separately.
+
+## Agent skill
+
+Use `niu skill --help` at the parent level. Check `niu skill status --target all`
+for codex, claude, zcode and cursor, or specify the original target.
+Bare `status` and `install` default to Claude. A directory target is the
+skills root. Use `dir:<path>` for a bare directory name.
+
+Read the target rows. The displayed digest covers the embedded SKILL.md,
+while status compares each bundled file. If installation or refresh is
+requested, use `niu skill install --target <target>` for the intended target.
+It overwrites bundled files under that target's `niubash/` directory.
+
+## Plugins
+
+Use `niu plugin --help` for the local command set. Inspect sources before
+enabling them because their code can run on interactive startup.
 
 ```text
 <!-- BEGIN GENERATED:plugin-verbs -->
@@ -86,12 +106,11 @@ installed source contributes once it is enabled — there is no trust gate):
 <!-- END GENERATED:plugin-verbs -->
 ```
 
-Deeper plugin protocol docs: `docs/plugins-guide.md` in the repository
-(mirrored guides: `niu plugin --help` per subcommand).
+## Shell help
 
-## Shell built-ins (GNU bash 5.3 table)
-
-`help <name>` prints the full page; `help -s '*'` prints these synopses.
+In the running shell use `help <name>` or `help -s '*'`. The captured
+synopses can lag the running version. Check `type -a <name>` for actual
+resolution before assuming a help entry runs as a built-in.
 
 <!-- BEGIN GENERATED:builtin-table -->
 | Command | Synopsis |
@@ -175,11 +194,11 @@ Deeper plugin protocol docs: `docs/plugins-guide.md` in the repository
 | `{ ... }` | { COMMANDS ; } |
 <!-- END GENERATED:builtin-table -->
 
-## WinuxCmd applets on PATH
+## Applets
 
-Real Windows binaries provided by the bundled WinuxCmd command layer
-(`winuxcmd --version` for the runtime version, `wpm` to add more). Each
-applet has embedded tab-completions generated from its `--help`.
+These names come from completion files. For registered commands use
+`winuxcmd --list-all`. Check `command -v <name>` and `wpm links list`
+for availability in this session.
 
 ```text
 <!-- BEGIN GENERATED:applets -->
@@ -199,19 +218,9 @@ wpm xargs xxd yes
 <!-- END GENERATED:applets -->
 ```
 
-## Package layer (wpm) — curated
+## WPM
 
-```bash
-wpm installed              # packages present in this WinuxCmd root
-wpm list                   # full catalog with install state
-wpm search NAME            # find a package
-wpm info NAME              # package details
-wpm install NAME           # install a missing command
-wpm links list             # inspect command links
-wpm links rebuild --force  # repair links after a broken update
-wpm index update           # refresh the package index
-wpm update winuxcmd        # update the command layer itself
-```
-
-`niu --self-update` (the shell) and `wpm update winuxcmd` (the commands)
-are separate update planes.
+Use `wpm installed` for package state, `wpm list --all` for the full
+index and `wpm search <command>` to identify a package. For a missing
+link, inspect `wpm links list` before planning any repair. The full
+workflow is in the WPM reference linked from SKILL.md.

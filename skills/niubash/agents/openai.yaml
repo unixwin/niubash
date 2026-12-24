@@ -1,7 +1,7 @@
 interface:
   display_name: "Niubash"
-  short_description: "Run Windows tasks natively in Niubash — bash syntax, no MSYS, no path conversion."
-  default_prompt: "Use the niubash skill for shell tasks in the Niubash environment."
+  short_description: "Run and debug Niubash tasks on Windows"
+  default_prompt: "Use $niubash to diagnose a missing Windows command and check its WinuxCmd links before installing anything."
 
 policy:
   allow_implicit_invocation: true
