@@ -23,7 +23,14 @@
 <details>
 <summary>Other install options and platforms</summary>
 
-- **Windows** · Pick the x64 or arm64 [installer](https://github.com/unixwin/niubash/releases/latest) or use [Scoop](installer/scoop/niubash.json) with `scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`.
+- **Windows** · Pick the x64 or arm64 [installer](https://github.com/unixwin/niubash/releases/latest), or use Scoop with the official [unixwin bucket](https://github.com/unixwin/scoop-unixwin):
+
+  ```powershell
+  scoop bucket add unixwin https://github.com/unixwin/scoop-unixwin
+  scoop install niubash
+  ```
+
+  Update with `scoop update niubash`. Fallback (install straight from the manifest): `scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`.
 - **Linux & macOS** · Extract the [archive](https://github.com/unixwin/niubash/releases/latest) for your CPU and run `./niu`.
 - **Android** · Unzip the [Android build](https://github.com/unixwin/niubash/releases/latest) for your device in Termux.
 

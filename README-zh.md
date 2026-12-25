@@ -23,7 +23,14 @@
 <details>
 <summary>其他安装方式和平台</summary>
 
-- **Windows** · 选择 x64 或 arm64 [安装包](https://github.com/unixwin/niubash/releases/latest)，或用 [Scoop](installer/scoop/niubash.json) 运行 `scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`。
+- **Windows** · 选择 x64 或 arm64 [安装包](https://github.com/unixwin/niubash/releases/latest)，或用 Scoop 通过官方 [unixwin bucket](https://github.com/unixwin/scoop-unixwin) 安装：
+
+  ```powershell
+  scoop bucket add unixwin https://github.com/unixwin/scoop-unixwin
+  scoop install niubash
+  ```
+
+  更新运行 `scoop update niubash`。备用方式（直接用 manifest 安装）：`scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`。
 - **Linux 和 macOS** · 解压对应架构的[压缩包](https://github.com/unixwin/niubash/releases/latest)，运行 `./niu`。
 - **Android** · 在 Termux 中解压适合设备架构的 [Android 版本](https://github.com/unixwin/niubash/releases/latest)。
 
