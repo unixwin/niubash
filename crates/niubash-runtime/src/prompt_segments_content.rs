@@ -245,7 +245,7 @@ pub(super) fn short_dir(path: &Path) -> String {
 /// one scoped child runs on a refresh thread no draw waits on, killed
 /// past its timeout, and no spawn at all outside a repository).
 #[cfg(windows)]
-fn vcs_segment_content() -> Option<String> {
+pub(super) fn vcs_segment_content() -> Option<String> {
     let cwd = std::env::current_dir().ok()?;
     crate::git_prompt::branch_segment(&cwd)
 }

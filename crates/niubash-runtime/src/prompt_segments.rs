@@ -122,6 +122,8 @@ use crate::path_utils::shell_home_dir;
 use crate::prompt::format_local_time;
 #[cfg(test)]
 use prompt_segments_content::short_dir;
+#[cfg(all(test, windows))]
+use prompt_segments_content::vcs_segment_content;
 use prompt_segments_content::{
     preset_colour, render_content, vcs_colour, DirMemoCell, SegmentColour,
 };
