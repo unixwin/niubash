@@ -572,7 +572,7 @@ dependencies = [
 
 [[package]]
 name = "niubash"
-version = "1.5.8"
+version = "1.5.9"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -590,7 +590,7 @@ dependencies = [
 
 [[package]]
 name = "niubash-runtime"
-version = "1.5.8"
+version = "1.5.9"
 dependencies = [
  "anyhow",
  "crossterm 0.27.0",
@@ -930,7 +930,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "rubash"
-version = "1.5.8"
+version = "1.5.9"
 dependencies = [
  "libc",
  "os_pipe",
@@ -945,7 +945,7 @@ dependencies = [
 
 [[package]]
 name = "rubash-build-info"
-version = "1.5.7"
+version = "1.5.9"
 dependencies = [
  "sha2",
 ]
