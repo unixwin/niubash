@@ -6807,15 +6807,31 @@ fn completion_event() -> ReedlineEvent {
 /// later, when the migrated `bind` line runs in the engine. The
 /// payload class is the contract's `BindKindView` (the classes
 /// are the engine's; only the targeting is the rule's).
-// The fields are the parse result: the production consumer
-// (config migration) validates with the Ok/Err alone, and the
-// field-level assertions live in this module's pins.
-#[cfg_attr(not(test), allow(dead_code))]
+// The production consumer (config migration) validates with Ok/Err alone,
+// while the field-level assertions live in this module's unit tests.
 #[derive(Debug)]
 pub(crate) struct KeymapBindRule {
+    #[cfg(test)]
     pub keyseq: String,
+    #[cfg(test)]
     pub kind: rubash::api::BindKindView,
+    #[cfg(test)]
     pub keymap: Option<String>,
+}
+
+impl KeymapBindRule {
+    fn new(keyseq: String, kind: rubash::api::BindKindView, keymap: Option<String>) -> Self {
+        #[cfg(not(test))]
+        let _ = (keyseq, kind, keymap);
+        Self {
+            #[cfg(test)]
+            keyseq,
+            #[cfg(test)]
+            kind,
+            #[cfg(test)]
+            keymap,
+        }
+    }
 }
 
 pub(crate) fn parse_keymap_bind_rule(
@@ -6883,11 +6899,11 @@ pub(crate) fn parse_keymap_bind_rule(
     let reason = |err: bind::BindSpecError| err.readline_message.unwrap_or(err.message);
     if execute {
         let (keyseq, command) = bind::parse_unix_command_spec(rest).map_err(reason)?;
-        return Ok(KeymapBindRule {
+        return Ok(KeymapBindRule::new(
             keyseq,
-            kind: BindKindView::Execute { command },
+            BindKindView::Execute { command },
             keymap,
-        });
+        ));
     }
     if bind::strip_set_keyword(rest).is_some() {
         return Err(
@@ -6904,11 +6920,7 @@ pub(crate) fn parse_keymap_bind_rule(
         // records the real kind instead of the `prefix-meta` shim.
         bind::BindingSpec::Keymap { name } => BindKindView::Keymap { name },
     };
-    Ok(KeymapBindRule {
-        keyseq: parsed.keyseq,
-        kind,
-        keymap,
-    })
+    Ok(KeymapBindRule::new(parsed.keyseq, kind, keymap))
 }
 
 /// Why a would-be option in a `[keymap].bind` rule is refused: only
