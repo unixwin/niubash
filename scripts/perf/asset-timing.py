@@ -458,6 +458,9 @@ def measure_source_wall(niu: Path, rc: Path, cwd: Path, env: dict,
 # ---------------------------------------------------------------------------
 
 class ConptySession:
+    _next_marker = {None: SENT_T0, SENT_T0: SENT_PROMPT_START,
+                    SENT_PROMPT_START: SENT_PROMPT}
+
     def __init__(self, argv: list[str], cwd: Path, env: dict, cols: int, rows: int):
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.Stream(self.screen)
@@ -467,7 +470,8 @@ class ConptySession:
         self.proc = PtyProcess.spawn(argv, cwd=str(cwd), env=env, dimensions=(rows, cols))
         self.spawn_at = time.perf_counter()
         self.alive = True
-        self.spawn_error = ""
+        self.marker = None
+        self.tail = ""
         self._reader = threading.Thread(target=self._pump, daemon=True)
         self._reader.start()
 
@@ -480,6 +484,18 @@ class ConptySession:
             if not data:
                 continue
             with self.lock:
+                # Track ordered emissions, independent of scrollback and read
+                # boundaries. Keep only enough overlap for the next marker.
+                pending = self.tail + data
+                while self.marker != SENT_PROMPT:
+                    expected = self._next_marker[self.marker]
+                    _, found, pending_after = pending.partition(expected)
+                    if not found:
+                        self.tail = pending[1 - len(expected):]
+                        break
+                    self.marker = found
+                    pending = pending_after
+                    self.tail = ""
                 self.stream.feed(data)
                 cur = list(self.screen.display)
                 if cur != self.display:
@@ -488,15 +504,13 @@ class ConptySession:
 
     def snapshot(self):
         with self.lock:
-            return list(self.display), self.last_change, time.perf_counter()
+            return self.marker, self.last_change, time.perf_counter()
 
-    def sentinel_count(self) -> int:
-        disp, _, _ = self.snapshot()
-        # Both markers count: a prompt that aborts mid-render still emits
-        # the START sentinel, so an aborted render is distinguishable from
-        # a hung one only by the missing END marker — see SENT_PROMPT_START.
-        return sum(line.count(SENT_PROMPT) + line.count(SENT_PROMPT_START)
-                   for line in disp)
+    def begin_rerender(self):
+        with self.lock:
+            self.marker = SENT_T0  # expect a fresh START, then END
+            self.tail = ""
+            return time.perf_counter()
 
     def write(self, data: str):
         try:
@@ -515,20 +529,27 @@ class ConptySession:
         """Liveness probe for a screen-frozen session — the ConPTY
         equivalent of measure_source_wall's exit probe. ConPTY only
         sees the screen: a shell back at its line editor echoes a
-        typed byte (the repaint bumps `last_change`), while a prompt
-        still running — slow render or hang — never repaints. The
+        typed byte. A repaint alone could just be a delayed END. The
         probe byte is always followed by DEL so the pair reads as a
         no-op even when it was queued behind a still-running render;
         the edit buffer stays empty for the next phase."""
-        _disp, prev_change, _now = self.snapshot()
+        with self.lock:
+            if self.marker != SENT_PROMPT_START:
+                return False
+            before = self.display
         self.write("x")
         deadline = time.monotonic() + grace_s
         live = False
         while time.monotonic() < deadline:
-            _disp, last_change, _now = self.snapshot()
-            if last_change > prev_change:
-                live = True
-                break
+            with self.lock:
+                # A slow END (even a fragment) also repaints. Only a new
+                # echo of the typed byte is evidence of a live editor.
+                if self.marker == SENT_PROMPT:
+                    break
+                if any(old != new and new.rstrip().endswith("x")
+                       for old, new in zip(before, self.display)):
+                    live = True
+                    break
             if not self.proc.isalive():
                 break
             time.sleep(0.005)
@@ -580,9 +601,8 @@ def measure_conpty(niu: Path, rc: Path, cwd: Path, env: dict, cols: int, rows: i
     deadline = time.monotonic() + timeout_s
     t0_at: float | None = None
     while time.monotonic() < deadline:
-        disp, last_change, now = sess.snapshot()
-        hit = [line for line in disp if SENT_T0 in line]
-        if hit:
+        marker, last_change, now = sess.snapshot()
+        if marker is not None:
             t0_at = last_change
             boot_ms = (t0_at - sess.spawn_at) * 1000.0
             break
@@ -601,15 +621,13 @@ def measure_conpty(niu: Path, rc: Path, cwd: Path, env: dict, cols: int, rows: i
         probed_dead = False
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            disp, last_change, now = sess.snapshot()
-            if any(SENT_PROMPT in line for line in disp) \
-                    and (now - last_change) >= settle_s:
+            marker, last_change, now = sess.snapshot()
+            if marker == SENT_PROMPT and (now - last_change) >= settle_s:
                 first_ms = (last_change - t0_at) * 1000.0
                 fp_status = "ok"
                 break
             if (not probed_dead
-                    and not any(SENT_PROMPT in line for line in disp)
-                    and any(SENT_PROMPT_START in line for line in disp)
+                    and marker == SENT_PROMPT_START
                     and (now - last_change) >= settle_s):
                 # START on screen but END missing and the screen has
                 # settled: START alone is NOT a completion signal —
@@ -644,22 +662,19 @@ def measure_conpty(niu: Path, rc: Path, cwd: Path, env: dict, cols: int, rows: i
 
     # Phase: ENTER -> next prompt.
     if first_ms is not None:
-        count_before = sess.sentinel_count()
-        enter_at = time.perf_counter()
+        enter_at = sess.begin_rerender()
         sess.write("\r")
         deadline = time.monotonic() + timeout_s
         rr_status = "timeout"
         rr_probed_dead = False
         while time.monotonic() < deadline:
-            disp, last_change, now = sess.snapshot()
+            marker, last_change, now = sess.snapshot()
             changed = last_change > enter_at
-            end_seen = any(SENT_PROMPT in line for line in disp)
-            counted = sess.sentinel_count() > count_before or end_seen
-            if changed and end_seen and (now - last_change) >= settle_s:
+            if changed and marker == SENT_PROMPT and (now - last_change) >= settle_s:
                 rerender_ms = (last_change - enter_at) * 1000.0
                 rr_status = "ok"
                 break
-            if (not rr_probed_dead and changed and counted and not end_seen
+            if (not rr_probed_dead and changed and marker == SENT_PROMPT_START
                     and (now - last_change) >= settle_s):
                 # Same START-only discrimination as first_prompt.
                 if sess.probe_live(PROMPT_END_GRACE_S):
