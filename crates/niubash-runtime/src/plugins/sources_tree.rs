@@ -1,0 +1,138 @@
+pub(crate) fn now_timestamp() -> String {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs().to_string())
+        .unwrap_or_default()
+}
+
+/// Deterministic tree checksum (§12.3): recursively enumerate files, skip
+/// `.git`, sort by POSIX relative path, hash `path \0 len \0 content` per
+/// file. Stable across checkouts of the same tree and across Windows/POSIX
+/// path separators. Computed fresh wherever an install-time `--checksum`
+/// pin must be checked; never recorded (niubash#647).
+pub fn tree_sha256(root: &Path) -> anyhow::Result<String> {
+    let mut files = Vec::new();
+    collect_relative_files(root, root, &mut files, None)?;
+    files.sort();
+    let mut hasher = Sha256::new();
+    for relative in files {
+        let full = root.join(&relative);
+        let content =
+            fs::read(&full).with_context(|| format!("failed to read {}", full.display()))?;
+        hasher.update(relative.as_bytes());
+        hasher.update([0]);
+        hasher.update(content.len().to_le_bytes());
+        hasher.update([0]);
+        hasher.update(&content);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+/// [`tree_sha256`] over the tree with one subtree excluded — the pin check's
+/// view of an EnabledDir manager's tree (bash-it), where `niu plugin
+/// enable/disable` legitimately writes `enabled/` entries INTO the source
+/// tree. Those entries are validated separately (byte-faithful copies, see
+/// [`enabled_entries_are_pinned_copies`]) so an injection there still trips.
+pub(crate) fn tree_sha256_excluding(root: &Path, skip: &Path) -> anyhow::Result<String> {
+    let mut files = Vec::new();
+    collect_relative_files(root, root, &mut files, Some(skip))?;
+    files.sort();
+    let mut hasher = Sha256::new();
+    for relative in files {
+        let full = root.join(&relative);
+        let content =
+            fs::read(&full).with_context(|| format!("failed to read {}", full.display()))?;
+        hasher.update(relative.as_bytes());
+        hasher.update([0]);
+        hasher.update(content.len().to_le_bytes());
+        hasher.update([0]);
+        hasher.update(&content);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn collect_relative_files(
+    root: &Path,
+    dir: &Path,
+    out: &mut Vec<String>,
+    skip: Option<&Path>,
+) -> anyhow::Result<()> {
+    let entries = fs::read_dir(dir).with_context(|| format!("failed to read {}", dir.display()))?;
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        let Some(name) = entry.file_name().into_string().ok() else {
+            continue;
+        };
+        if name == ".git" {
+            continue;
+        }
+        if let Some(skip) = skip {
+            if path == skip || path.starts_with(skip) {
+                continue;
+            }
+        }
+        if path.is_dir() {
+            collect_relative_files(root, &path, out, skip)?;
+        } else if path.is_file() {
+            let relative = path
+                .strip_prefix(root)
+                .with_context(|| format!("path {} escaped root", path.display()))?;
+            out.push(relative.to_string_lossy().replace('\\', "/"));
+        }
+    }
+    Ok(())
+}
+
+/// True when every file under `root/enabled/` is a byte-faithful copy of
+/// some other file in the pinned tree (the exact thing `niu plugin enable`
+/// writes for EnabledDir managers). A rogue file injected into `enabled/` —
+/// the one directory bash-it executes at startup — has no pinned source and
+/// fails here, so the enabled-dir transparency is not a tamper blind spot.
+fn enabled_entries_are_pinned_copies(root: &Path) -> anyhow::Result<bool> {
+    let enabled = root.join("enabled");
+    if !enabled.is_dir() {
+        return Ok(true);
+    }
+    // Content digests of the pinned tree (everything except enabled/).
+    let mut files = Vec::new();
+    collect_relative_files(root, root, &mut files, Some(&enabled))?;
+    let mut pinned_contents = std::collections::HashSet::new();
+    for relative in files {
+        let content = fs::read(root.join(&relative))
+            .with_context(|| format!("failed to read {}", root.join(&relative).display()))?;
+        pinned_contents.insert(Sha256::digest(&content).to_vec());
+    }
+    let mut enabled_files = Vec::new();
+    collect_relative_files(root, &enabled, &mut enabled_files, None)?;
+    for relative in enabled_files {
+        // Walk-relative paths are relative to the tree root (the collector
+        // strips `root`), so read through the root, not through enabled/.
+        let content = fs::read(root.join(&relative))
+            .with_context(|| format!("failed to read {}", root.join(&relative).display()))?;
+        if !pinned_contents.contains(&Sha256::digest(&content).to_vec()) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn copy_tree(src: &Path, dest: &Path) -> anyhow::Result<()> {
+    fs::create_dir_all(dest)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let path = entry.path();
+        let target = dest.join(entry.file_name());
+        if path.is_dir() {
+            if entry.file_name() == ".git" {
+                continue;
+            }
+            copy_tree(&path, &target)?;
+        } else if path.is_file() {
+            fs::copy(&path, &target)?;
+        }
+    }
+    Ok(())
+}
+
+include!("sources_fetch.rs");
