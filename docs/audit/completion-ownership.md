@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (19 source files)
+## Per-File Ownership Ledger
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |

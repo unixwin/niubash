@@ -2,6 +2,8 @@
 
 基线提交：`c94bba2`（唯一计数器口径：`python3 scripts/count_code_size.py`，仅统计主桶 `crates/niubash-runtime/src/completion/*.rs`，不含 `*_tests.rs` 与内嵌 `#[cfg(test)]`）。
 
+下表记录 `c94bba2` 时的 16 个非测试源文件及行数，后续拆分新增的文件归属见[实时归属表](completion-ownership.md)，由 [`completion_ownership_ratchet.rs`](../../crates/niubash-runtime/tests/completion_ownership_ratchet.rs) 核对文件清单。
+
 ## 汇总统计
 
 | 归属类别 | 文件数 | 主桶物理行 | 主桶净行 | 治理判定 |
