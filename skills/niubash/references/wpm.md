@@ -1,61 +1,71 @@
-# WPM
+# WPM on Windows
 
-Use the directly linked `wpm` command for WinuxCmd package discovery and
-management.
+WinuxCmd provides Windows command applets. Its package manager, `wpm`,
+also manages links, an index and additional packages. Start with read-only
+checks in the affected environment.
 
-- `wpm links list`: inspect command links.
-- `wpm links rebuild`: create or repair links in a selected WinuxCmd root.
-- `wpm list`, `wpm search`, `wpm info`: inspect packages.
-- `wpm install`: install a missing command or package.
-- `wpm index status`: inspect package-index state.
-- `wpm index update`: refresh the package index before searching if it is
-  stale or empty.
-- `wpm update winuxcmd`: update WinuxCmd itself.
-- `niu doctor`: one-shot health check covering links, core, rc, the
-  generated plugin loader, and the agent-skill install state.
-
-Discover what the user actually has installed before assuming a tool is
-present — run these directly in the current Niubash session:
-
-```bash
-winuxcmd --version     # WinuxCmd command-link runtime version
-wpm installed          # packages present in this WinuxCmd root
-wpm list               # full catalog with install state
-```
-
-WPM is the package manager for GNU/POSIX command packages (`rg`, `fd`,
-`bat`, `jq`, `node`, ...); WinuxCmd owns the real `/usr/bin` tree that
-routes them. `niubash --self-update` updates Niubash and is separate from
-`wpm` updates.
-
-Check the active command before changing anything:
+## Find the command and installation
 
 ```bash
 command -v wpm
+command -v winuxcmd
+type -a rg
+```
+
+If a manager is missing, check `niu doctor` and PATH before invoking it.
+A present `winuxcmd.exe` can also dispatch `winuxcmd wpm --help`.
+When the commands resolve, compare the active installation and package state.
+
+```bash
+winuxcmd --version
+winuxcmd --list-all
 wpm --version
+wpm installed
 wpm links list
 wpm index status
-wpm list
 ```
 
-For a missing command:
+`winuxcmd --list-all` lists registered commands. A registered command can
+lack a link, and a shell built-in or another installation can take precedence.
+`wpm installed` can merge user and machine entries. Use `--scope user` or
+`--scope machine` to narrow it, and `--root <dir>` to select a specific root.
+
+## Locate and install a package
+
+- For an empty or stale index, refresh with `wpm index update` when authorized.
+  If it fails, inspect `wpm source list` and connectivity.
+- `wpm list` normally shows ready packages. Use `wpm list --all` to include
+  index-only entries. Search by command and inspect the actual package ID.
+- For example, to supply `rg`, check the following before making changes.
 
 ```bash
-wpm search NAME
-wpm info NAME
-wpm install NAME
+wpm search rg
+wpm info ripgrep
+wpm install ripgrep --dry-run
 ```
 
-A freshly installed command is runnable in the same session — the shell's
-command-resolution negative cache invalidates when the file appears on
-PATH, so there is no stale "command not found" and no `hash -r` ritual
-(the builtin exists and still works if you prefer it).
+If installation is requested and the plan matches, run `wpm install ripgrep`.
+Check `command -v rg` and `rg --version` in the same session. A new executable
+in an existing PATH directory should be found on the next lookup. If it
+is missing, compare scopes, PATH order, package entries and links.
 
-If the package exists but its hard links are missing:
+## Repair only the affected layer
 
-```bash
-wpm links rebuild --force
-```
+- For a missing or stale core link inspect `wpm links list`. Where supported,
+  `wpm links verify` identifies links pointing to a different core image.
+  Preview `wpm links rebuild --dry-run`. If repair is authorized, rebuild
+  without `--force` first. Use force only for a confirmed replacement.
+- For an installed package without an exposed command, inspect the package
+  and consider `wpm expose <package> --dry-run` where supported.
+- For a locked file, identify the process holding it. For access errors,
+  verify the target and scope. User installs are the default. Machine
+  writes need an authorized elevated shell. Recheck links and run the tool.
 
-For access-denied or locked-file errors, request approved elevation. `niubash
---self-update` updates Niubash and is separate from WPM updates.
+## Choose the update target
+
+| Target | Command |
+| --- | --- |
+| Niubash host | `niu update` (alias `niu --self-update`) |
+| WinuxCmd core | `wpm update winuxcmd`. A machine-wide core can require `--scope machine` and elevation |
+| Additional package | Check `wpm outdated`, then `wpm update <package>` for the selected scope |
+| Package index | `wpm index update` |

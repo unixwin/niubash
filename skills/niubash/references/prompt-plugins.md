@@ -1,64 +1,48 @@
 # Prompt ownership and the external plugin ecosystem
 
-Reference for working on `~/.niubashrc`, the plugin manifest, and the
-generated loader. User-facing entry points: `niu setup` (interactive
-wizard), `niu plugin` verbs, `niu font` (Nerd Font install), `niu doctor`
-(verify). This document is for when an AI needs to write or repair these
-files directly.
+[RC](#rc) · [Plugin files](#plugin-files) · [Sources](#sources) · [Validation](#validation)
 
-## The rc contract
+Use `niu setup` for guided configuration and `niu plugin --help` for
+plugin management. Inspect `niu doctor` before repairing activation or
+font issues. Review the source and requested changes before enabling code.
 
-`~/.niubashrc` is **plain bash** — aliases, exports, functions, whatever
-claims `PS1`. The built-in plugin/theme stack is retired (niubash#145):
-`NIU_THEME`, `NIU_THEME_PLUGIN`, `NIU_PLUGINS`, `NIU_BANNER`, `NIUBASH`
-and `oh-my-niu.niu` lines in an old rc are legal assignments nothing reads
-any more — they are inert, not errors.
+## RC
 
-```sh
-# ~/.niubashrc — the shape `niu setup` generates
-NIU_PROMPT_CWD_STYLE='home'      # floor knob: cwd shape in the default prompt
-NIU_COMPLETION_STYLE='column'    # floor knob: completion menu (export in ~/.niubashrc)
+Use ordinary Bash syntax in `~/.niubashrc`. The old `NIU_THEME` and
+`NIU_PLUGINS` settings no longer activate themes or plugins.
 
-# ... HOME normalization bootstrap (wizard-managed), then your own lines:
-
+```bash
+# Example user settings in ~/.niubashrc
+export NIU_PROMPT_CWD_STYLE='home'
+export NIU_COMPLETION_STYLE='column'
 alias ll='ls -la'
 export EDITOR='vim'
 ```
 
-Rules:
+A hand-set `PS1`, Starship or an enabled framework can own the prompt.
+The built-in prompt appears when nothing else claims it. Keep personal
+aliases, functions, exports, bindings and prompt overrides in the rc.
 
-- The built-in prompt is a floor, not an identity: it renders only while
-  nothing claims `PS1`. A hand-set `PS1`, an enabled oh-my-bash theme, or
-  `eval "$(starship init bash)"` owns the prompt completely; disabling
-  it lets the floor render again.
-- `NIU_THEME` does nothing. Themes come from external frameworks through
-  the plugin system (below) — don't resurrect the retired variables.
-- No plugin verb ever writes `~/.niubashrc`. If a tool claims it needs
-  to, it is outdated — the manifest + generated loader carry activation.
-
-## The plugin plane — manifest, lockfile, generated loader
-
-Three files, three owners:
+## Plugin files
 
 | File | Role | Written by |
 |---|---|---|
 | `~/.niubash/plugins.json` | declarative spec — what should be installed and enabled | `niu plugin` verbs, or hand-edit + `niu plugin sync` |
 | `~/.niubash/sources/registry.json` | lockfile — what is installed (commit pins) | `niu plugin` verbs |
-| `~/.niubash/generated/plugins.niu` | derived activation plane — one section per enabled source | `niu plugin` verbs, validate-then-atomic publish |
+| `~/.niubash/generated/plugins.niu` | generated activation code | `niu plugin` writes after validation |
 
-The loader is **host-owned and read-only**: never edit it — the next verb
-regenerates it. At startup the host sources it BEFORE `~/.niubashrc`, so
-user overrides win. Two conditions keep it off:
+The generated loader is host-owned. Never edit it. During normal
+interactive startup the host loads it before `~/.niubashrc` so user
+overrides win. Use `niu doctor` to check missing or invalid loader files.
 
-- The rc still carries a superseded managed block (`# >>> niu source ...`
-  markers) — the double-execution guard prefers the live block; a one-time
-  hint names `niu plugin migrate-rc`, the read-only review (`--diff`
-  writes a suggested rc under `~/.niubash/candidates/`; the removal is
-  always the user's own edit).
+- Executable content under old managed markers can suppress loading to
+  prevent duplicate execution. Comment-only blocks are inert. Review
+  `niu plugin migrate-rc`. Its `--diff` option can write a candidate under
+  `~/.niubash/candidates/`. Leave removal of old rc content to the user.
 - `NIU_PLUGIN_LOADER=off` (also `false`/`0`/`no`) — the rollback switch.
-  It stops loading only; unsetting rolls forward.
+  Unset the variable to allow loading again.
 
-Spec shape (`~/.niubash/plugins.json`):
+Example `~/.niubash/plugins.json`
 
 ```json
 {
@@ -73,37 +57,35 @@ Spec shape (`~/.niubash/plugins.json`):
 }
 ```
 
-`target` is a catalog id, `owner/repo`, url, or path; `enable` lists
-manager-native asset names; `theme` is the theme pick (→ `OSH_THEME` in
-the loader). A pre-1.5.0 TOML spec (`plugins.toml`) is a one-time
-migration input only — `niu plugin migrate` converts it to this JSON
-shape; nothing reads the TOML form afterwards.
+Use a catalog ID, `owner/repo`, URL or path for `target`. Check the
+framework's actual asset names before filling in `enable` and `theme`.
+For a pre-1.5.0 TOML spec, `niu plugin migrate` performs a one-time conversion.
 
-## External sources — oh-my-bash, bash-it, and friends
+## Sources
+
+These commands illustrate separate actions. Select only those needed.
 
 ```bash
 niu plugin discover            # read-only overview of the ecosystem
 niu plugin add oh-my-bash      # declare in the spec + git clone
 niu plugin enable agnoster     # theme pick → OSH_THEME in the loader
 niu plugin enable git          # enable one asset (plugin/alias/completion)
-niu plugin disable oh-my-bash  # deactivate; the floor prompt returns
+niu plugin disable oh-my-bash  # deactivate this source
 niu plugin sync                # reconcile spec ↔ lockfile ↔ loader
 niu plugin list                # sources, assets, activation state
 niu plugin ui                  # menu over the same verbs
 ```
 
 - Sources are git clones under `~/.niubash/sources/` (`NIU_PLUGIN_SOURCES_ROOT`
-  relocates). An installed source contributes once it is enabled — there is
-  no trust state and no execution gate.
+  relocates them). Enabling a source can execute its code at startup.
 - Theme names are the framework's own (`OSH_THEME` for oh-my-bash,
-  `BASH_IT_THEME` for bash-it); `niu plugin list` / `discover` name the
-  theme assets a source ships. Don't invent names.
-- Icon themes render placeholders without a Nerd Font — `niu font` first.
-- `starship` needs no source: `eval "$(starship init bash)"` in the rc.
-- China-network git fetches can ride a mirror: `niu plugin mirror set <url>`
-  (git `insteadOf` rewrite; recorded origins stay canonical).
+  `BASH_IT_THEME` for bash-it). Use `niu plugin list` or `niu plugin discover`
+  to check the theme names.
+- For missing icons, check the terminal font and `niu font`.
+- For an installed Starship, use `eval "$(starship init bash)"` in the rc.
+- For a requested Git mirror, see `niu plugin mirror --help`.
 
-## Validation flow
+## Validation
 
 ```bash
 niu plugin list                # is the source declared + installed + enabled?
@@ -112,15 +94,10 @@ niu doctor                     # full install health (links, rc, loader, font)
 printf '%s\n' "$PS1"           # who owns the prompt right now
 ```
 
-Symptoms → causes:
-
-- Plugin silent after `enable` → the spec was hand-edited without a
-  `plugin sync` (verbs republish the loader themselves), or
-  `NIU_PLUGIN_LOADER=off` is set — and the change needs a new shell or
-  `source ~/.niubashrc` to take effect.
-- Old `# >>> niu source` markers still in the rc → the loader stays off
-  by design; `niu plugin migrate-rc --diff` shows the post-migration rc.
-- Boxes/garbled glyphs → Nerd Font missing (`niu font`) or the terminal
-  font isn't set.
-- `NIU_THEME=...` in the rc does nothing → retired stack (niubash#145);
-  pick the theme through `niu plugin enable <name>` or a hand-set `PS1`.
+- If a plugin stays silent, check whether a manual spec edit needs
+  `niu plugin sync` and whether `NIU_PLUGIN_LOADER=off` is set.
+  Check for active legacy blocks and validation warnings. Start a new
+  interactive session to rerun the loader. Sourcing the rc alone normally
+  skips that step.
+- For garbled icons check both the installed fonts and the active
+  terminal profile. Check `PS1` to locate a competing prompt definition.

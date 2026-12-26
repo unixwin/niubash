@@ -1,68 +1,58 @@
-# Path contract
+# Path contract on Windows
 
-Niubash's path model in one sentence: **the Windows-native path is the
-first-class internal representation; POSIX- and WSL-style spellings are
-input dialects.** At the process boundary the executor applies one
-deterministic translation contract (stated in full in
-`docs/src/windows-path-contract.md`): classified path spellings are
-translated for native children, and everything else — data, the bare
-`/`, drive-root forms — goes verbatim. There is no heuristic converter,
-so there is nothing that can mis-convert data — and no opt-out switch.
+Check which program receives the argument. Niubash recognizes several
+path spellings on Windows. A shell path can have different meanings for
+a native executable, an applet or a remote command.
 
-## The contract
+## Local path spellings
 
-| Input spelling | Meaning | Resolves to |
-|---|---|---|
-| `C:/Users/me`, `C:\Users\me` | native Windows | itself — always safe |
-| `/c/Users/me` | POSIX display dialect | `C:\Users\me` |
-| `/mnt/c/Users/me` | WSL dialect | `C:\Users\me` |
-| `/usr/bin`, `/bin`, `/etc/...`, `/var/...` | install-tree dialect | real dirs in the WinuxCmd installation root |
-| `/tmp/x`, `/var/tmp/x` | per-user temp namespace | the real Windows temp dir (`TMPDIR`, else `%TEMP%`); `/var/tmp` → `<temp>/var/tmp` |
-| `/home/me` | users dialect | real users directory (`C:/Users`) |
-| `/dev/null` | null device | Windows `NUL` |
-| `~` | home | `USERPROFILE` (kept consistent with `HOME`) |
-| `D:` (bare) | drive designator | the drive's root — `D:` and `cd D:` land on `/d/` |
+| Input spelling | Typical local meaning |
+| --- | --- |
+| `C:/Users/me`, `'C:\Users\me'` | Native path, subject to shell quoting |
+| `/c/Users/me`, `/mnt/c/Users/me` | Drive paths referring to `C:/Users/me` |
+| `/usr/bin`, `/bin`, `/etc` | Directories in the WinuxCmd shell tree |
+| `/tmp` | Session temp directory. Check `TMPDIR` if overridden |
+| `/var/tmp` | `var/tmp` under the process temp directory |
+| `~`, `/home/me` | Shell home and a user directory under the home parent. Check `HOME` before `USERPROFILE` |
+| `/dev/null` | Null device, `NUL` for native Windows programs |
+| `D:`, `cd D:` | Drive root in niu |
 
-At the boundary, argv tokens are sorted by shape. Classified path
-spellings (the dialects above, `/mnt/X`, the exact token `/dev/null`)
-are **translated** to native Windows paths for native children.
-Everything else goes **verbatim**: literal data (even path-shaped data),
-the bare `/`, drive-root forms `/d` and `/d/`, attached values
-(`--opt=/d/x`, `FOO=/d/x`), and namespace bridges (`ssh`, `wsl`), whose
-arguments name files in another filesystem namespace. Bundled WinuxCmd
-applets are the second child class: they receive the shell spellings
-verbatim and resolve them through their own tree layer.
+Quote paths with spaces. Prefer `'C:/work/my repo'` for a native program.
+A drive-relative form such as `D:work` is ambiguous. Use `D:/work`.
 
-Key facts for agents:
+## What reaches a child
 
-- Bare drive designators are the cmd-style drive switch: `D:` or `cd D:`
-  jumps to that drive's root, and the behavior is identical across
-  `niu -c`, brace groups/subshells, and piped `niu -i` (the engine owns
-  the dispatch on every route). `D:rel\path` drive-relative spellings are
-  not a dialect — use `D:/rel/path` or `/d/rel/path`.
+The default Windows rules depend on the program, argument position and
+spelling. The two drive forms below illustrate the difference.
 
-- `> /tmp/f` and `cat /tmp/f` agree: both hit the real Windows temp
-  directory. The install tree ships **no** `tmp/` directory at all — there
-  is exactly one `/tmp` and it is per-user.
-- `printf '%s\n' /tmp/x` prints `/tmp/x` verbatim (GNU bash behavior):
-  literal data arguments are never rewritten.
-- What a native child process receives for a classified path spelling is
-  the native Windows path — `/d/repo` arrives at `python.exe` as
-  `D:\repo`, and `cat /etc/hosts` (the applet resolving its own spelling)
-  opens the real installed file.
+| Receiver | `/d/repo/x` as a file operand | `/mnt/d/repo/x` as a file operand |
+| --- | --- | --- |
+| Ordinary native executable | `D:\repo\x` | `D:\repo\x` |
+| Bundled WinuxCmd applet such as `ls` | `D:\repo\x` | `/mnt/d/repo/x`, resolved by the applet |
+| `cmd.exe` | `/d/repo/x`, to preserve switch forms | `D:\repo\x` |
+| `wsl`, `ssh`, `scp`, `sftp` | Original spelling | Original spelling |
 
-## Contrast with MSYS-family environments
+- WinuxCmd applets also resolve shell-tree paths such as `/tmp` and
+  `/usr/bin` themselves. Third-party executables such as `rg`, `bat` or
+  `fd` can share their directory while using native path handling.
+- The bare `/` and drive roots `/d` and `/d/` pass through to ordinary
+  native programs. Use `D:/` to supply an unambiguous drive root.
+- Known pattern and script operands, such as the search pattern for
+  `grep`, have separate handling. For an attached value like `--opt=/d/x`,
+  check the receiving program's parser. Use a native spelling if needed.
+- The built-in `printf '%s\n' /tmp/x` prints the literal string. It tests
+  shell expansion only. To diagnose an external program inspect its argv
+  or compare a quoted native path with the shell spelling.
+- `> /tmp/f` and the bundled `cat /tmp/f` should refer to the same file.
 
-| | MSYS2 / Git Bash | Niubash |
-|---|---|---|
-| Model | POSIX emulation over a Unix-looking root | native shell, dialects as input |
-| Path handling | heuristic conversion of arguments | deterministic translation of classified spellings for native children; data and boundary forms verbatim |
-| Escape hatch | `MSYS_NO_PATHCONV`, `MSYS2_ARG_CONV_EXCL` required when the heuristic breaks | nothing — there is no heuristic converter, and no opt-out switch |
-| Failure mode | silent argument mangling (e.g. `git grep "/pattern"` rewritten) | data is never mangled (verbatim by contract); classified spellings follow the one documented rule |
+## Contrast with MSYS and Git Bash
 
-Rule of thumb: if you find yourself reaching for a `NO_PATH_CONV`-style
-variable, stop — in Niubash that variable does not exist because the
-heuristic converter it works around does not exist. If a path misbehaves
-against the contract above, it is a bug: report it
-to `unixwin/rubash` (shell semantics) or `unixwin/winuxcmd` (command
-implementation).
+MSYS2 and Git Bash can rewrite arguments for native programs before
+Niubash receives them. A native niu session needs no MSYS conversion
+exclusions. A launch through another shell can still be affected by that
+outer shell. Never infer a Linux runtime just from a `/mnt/c` spelling.
+
+For a discrepancy record the host, resolved program, original arguments
+and observed result. Check shell translation in `unixwin/rubash` and
+applet behavior in `unixwin/WinuxCmd`. The Niubash repository includes
+the detailed contract in `docs/src/windows-path-contract.md`.
