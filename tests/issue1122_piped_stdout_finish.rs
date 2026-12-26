@@ -151,10 +151,32 @@ fn background_job_output_to_file_lets_shell_exit_promptly() {
     let scratch = ScratchDir::new("bgfile");
     let bg_log = scratch.path("bg.log");
     let script = format!(
-        "ping -n 16 127.0.0.1 > {} 2>&1 & echo FG-DONE",
+        "ping -n 16 127.0.0.1 > {} 2>&1 & echo BGPID=$!; echo FG-DONE",
         bg_log.to_string_lossy().replace('\\', "/")
     );
     let out = run_niu(&["-c"], &script);
+    // run_niu has already timed the shell itself. Keep the test alive until
+    // the finite job closes its inherited handles, without extending that limit.
+    let pid = out
+        .stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("BGPID=")?.trim().parse::<u32>().ok())
+        .expect("expected the background pid from $!");
+    use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+    };
+    // SAFETY: request only permission to wait. The returned non-null handle
+    // belongs to this test and is closed exactly once before any assertion.
+    let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+    assert!(
+        !handle.is_null(),
+        "OpenProcess: {}",
+        std::io::Error::last_os_error()
+    );
+    let result = unsafe { WaitForSingleObject(handle, 25_000) };
+    unsafe { CloseHandle(handle) };
+    assert_eq!(result, WAIT_OBJECT_0, "background ping did not finish");
     assert!(
         out.exited,
         "niu must exit promptly with a background job running; \
