@@ -160,6 +160,31 @@ fn path_completion_escapes_spaces_in_candidates() {
 }
 
 #[test]
+fn default_fallback_quotes_filename_spaces_unless_disabled() {
+    let env = ProbeEnv::new("niubash-completion-default-spaces");
+    std::fs::write(env.start.join("zebra space.txt"), "").unwrap();
+    std::fs::create_dir(env.start.join("yellow folder")).unwrap();
+    env.write_primary_rc(
+        r#"
+_empty() { COMPREPLY=(); }
+_offer() { COMPREPLY=("zebra offer"); }
+complete -F _empty -o default fallback
+complete -F _empty -o default -o noquote raw
+complete -F _offer -o default offered
+"#,
+    );
+
+    assert_eq!(run_probe("fallback ze", &env, &[]), [r"zebra\ space.txt"]);
+    assert_eq!(run_probe("fallback ye", &env, &[]), [r"yellow\ folder/"]);
+    assert_eq!(
+        run_probe("fallback \"ze", &env, &[]),
+        ["\"zebra space.txt\""]
+    );
+    assert_eq!(run_probe("raw ze", &env, &[]), ["zebra space.txt"]);
+    assert_eq!(run_probe("offered ze", &env, &[]), ["zebra offer"]);
+}
+
+#[test]
 fn path_completion_matches_escaped_spaces_in_input() {
     let env = ProbeEnv::new("niubash-completion-escaped-input");
     let parent = env.start.join("parent dir");
