@@ -1005,6 +1005,31 @@ struct ProcessImageEntry {
     image: Option<PathBuf>,
 }
 
+/// A bash/sh face can also be a hardlink or a byte copy of the shell.
+/// Only a match to the distinct staged forwarder justifies an exemption.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_forwarding_shim(install_dir: &Path, image: &Path) -> bool {
+    fn regular_len(path: &Path) -> Option<u64> {
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        (meta.is_file() && meta.len() > 0).then_some(meta.len())
+    }
+
+    let payload = niubash_runtime::shell_links::shim_payload_path(install_dir);
+    let shell = install_dir.join("niu.exe");
+    let (Some(len), Some(shell_len)) = (regular_len(&payload), regular_len(&shell)) else {
+        return false;
+    };
+    if regular_len(image) != Some(len) {
+        return false;
+    }
+    let (Ok(face), Ok(shim)) = (std::fs::read(image), std::fs::read(payload)) else {
+        return false;
+    };
+    face.len() as u64 == len
+        && face == shim
+        && (shell_len != len || std::fs::read(shell).is_ok_and(|bytes| bytes != face))
+}
+
 /// Count processes in `entries` running one of `install_dir`'s payload-replaced
 /// executables outside `exclude`, also exempting any waiting forwarding shim
 /// (`winuxcmd\{bin,usr\bin}\{bash,sh}.exe`) that is the direct parent of an
@@ -1035,7 +1060,7 @@ fn count_holding_install_images(
                     .is_some_and(|image| {
                         shims.iter().any(|shim| {
                             niubash_runtime::install_scope::same_install_dir(shim, image)
-                        })
+                        }) && is_forwarding_shim(install_dir, image)
                     });
                 if parent_is_shim {
                     effective_exclude.push(ppid);

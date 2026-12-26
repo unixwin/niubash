@@ -941,7 +941,9 @@ fn elevation_blocked_matches_the_no_prompt_matrix() {
 
 #[test]
 fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
-    let install_dir = Path::new(r"C:\Program Files\Niubash");
+    let root = temp_installer_path("busy-shim");
+    let install_dir = root.as_path();
+    let payload = niubash_runtime::shell_links::shim_payload_path(install_dir);
     let niu_img = install_dir.join("niu.exe");
     let bash_shim = install_dir.join("winuxcmd").join("bin").join("bash.exe");
     let sh_shim = install_dir
@@ -949,6 +951,13 @@ fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
         .join("usr")
         .join("bin")
         .join("sh.exe");
+
+    std::fs::create_dir_all(bash_shim.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::write(&niu_img, b"shell").unwrap();
+    std::fs::write(&payload, b"forwarder").unwrap();
+    std::fs::copy(&payload, &bash_shim).unwrap();
+    std::fs::copy(&payload, &sh_shim).unwrap();
 
     // Interactive REPL launched through winuxcmd\bin\bash.exe -> niu.exe -> niu --self-update:
     // the waiting bash.exe shim exits as soon as niu.exe exits and must not trigger busy refusal.
@@ -1063,4 +1072,51 @@ fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
         count_holding_install_images(install_dir, &nested_shim, &[400, 300]),
         2
     );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn busy_check_keeps_real_shell_and_uncertain_parent() {
+    let root = temp_installer_path("busy-holder");
+    let shell = root.join("niu.exe");
+    let payload = niubash_runtime::shell_links::shim_payload_path(&root);
+    let face = root.join("winuxcmd").join("bin").join("bash.exe");
+    std::fs::create_dir_all(face.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::write(&shell, b"shell").unwrap();
+    std::fs::write(&payload, b"proxy").unwrap();
+    // As in the snapshot, the excluded processes have no queried image.
+    let entries = [
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            image: Some(face.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            image: None,
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 200,
+            image: None,
+        },
+    ];
+    let holders = || count_holding_install_images(&root, &entries, &[300, 200]);
+    std::fs::hard_link(&shell, &face).unwrap();
+    assert_eq!(holders(), 1, "hardlinked outer shell");
+    std::fs::remove_file(&face).unwrap();
+    std::fs::copy(&shell, &face).unwrap();
+    assert_eq!(holders(), 1, "copied outer shell");
+    std::fs::write(&face, b"other").unwrap();
+    assert_eq!(holders(), 1, "unknown image of the same size");
+    std::fs::copy(&payload, &face).unwrap();
+    assert_eq!(holders(), 0, "confirmed forwarding shim");
+    std::fs::remove_file(&payload).unwrap();
+    assert_eq!(holders(), 1, "missing payload");
+    std::fs::copy(&shell, &payload).unwrap();
+    std::fs::copy(&shell, &face).unwrap();
+    assert_eq!(holders(), 1, "ambiguous payload");
+    std::fs::remove_dir_all(root).unwrap();
 }
