@@ -42,18 +42,5 @@ pub fn install_panic_hook() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn restore_is_safe_to_call_repeatedly() {
-        restore_terminal_state();
-        restore_terminal_state();
-    }
-
-    #[test]
-    fn install_is_safe_to_call_repeatedly() {
-        install_panic_hook();
-        install_panic_hook();
-    }
-}
+#[path = "panic_restore_tests.rs"]
+mod panic_restore_tests;
