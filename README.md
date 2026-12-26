@@ -11,12 +11,11 @@
   <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-en.svg" alt="Windows install size, measured by the project. Niubash ≈16 MB vs. Git Bash ≈440 MB." width="144"></a>
   <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-en.svg" alt="Rubash targets Bash 5.3.20 compatibility." width="144"></a>
   <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-en.svg" alt="Rubash passes 83/83 GNU Bash test suites." width="144"></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-en.svg" alt="Star Niubash on GitHub." width="144"></a>
+  <a href="https://github.com/unixwin/WinuxCmd"><img src="assets/readme/winuxcmd-en.svg" alt="GNU coreutils built into Niubash by WinuxCmd." width="144"></a>
 </p>
 
 <p align="center">
   Searching for <code>/fn main</code>? Niubash passes it to <code>node.exe</code> unchanged.<br>
-  <a href="assets/readme/argv.tape">Git Bash vs. niu · VHS source</a>
 </p>
 
 <p align="center"><strong>Install on Windows<br><code>winget install -e Unixwin.Niubash</code></strong></p>
@@ -24,7 +23,14 @@
 <details>
 <summary>Other install options and platforms</summary>
 
-- **Windows** · Pick the x64 or arm64 [installer](https://github.com/unixwin/niubash/releases/latest) or use [Scoop](installer/scoop/niubash.json) with `scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`.
+- **Windows** · Pick the x64 or arm64 [installer](https://github.com/unixwin/niubash/releases/latest), or use Scoop with the official [unixwin bucket](https://github.com/unixwin/scoop-unixwin):
+
+  ```powershell
+  scoop bucket add unixwin https://github.com/unixwin/scoop-unixwin
+  scoop install niubash
+  ```
+
+  Update with `scoop update niubash`. Fallback (install straight from the manifest): `scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`.
 - **Linux & macOS** · Extract the [archive](https://github.com/unixwin/niubash/releases/latest) for your CPU and run `./niu`.
 - **Android** · Unzip the [Android build](https://github.com/unixwin/niubash/releases/latest) for your device in Termux.
 
@@ -63,7 +69,7 @@ Niubash is a **Git Bash alternative** that runs Windows programs directly. [Ruba
 
 - [Windows installation footprint](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · The project measured about **16 MB** for Niubash and **440 MB** for Git Bash.
 - [Rubash](https://github.com/unixwin/rubash) targets **Bash 5.3.20** compatibility and passes [**83/83** GNU Bash test suites](https://unixwin.github.io/niubash/index.html).
-- On December 24, 2026, less than six months after the [July 13 Rubash rewrite](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195), [Niubash](https://github.com/unixwin/niubash/stargazers) keeps earning its stars on GitHub.
+- The commands come from [WinuxCmd](https://github.com/unixwin/WinuxCmd): GNU coreutils running natively, no emulation layer.
 
 </details>
 
@@ -84,42 +90,6 @@ Maintained by [@caomengxuan666](https://github.com/caomengxuan666) and [@arookie
 </p>
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-<!-- AUTO:CONTRIBUTORS:START -->
-| Contributor | Commits |
-|---|---:|
-| [@caomengxuan666](https://github.com/caomengxuan666) | 2,117 |
-| [@arookieofc](https://github.com/arookieofc) | 35 |
-| [@cognition-team](https://github.com/cognition-team) | 5 |
-| [@jhermelink](https://github.com/jhermelink) | 5 |
-| [@Catapult291](https://github.com/Catapult291) | 4 |
-| [@Uarz](https://github.com/Uarz) | 4 |
-| [@daiaji](https://github.com/daiaji) | 4 |
-| [@arookieofc-ai](https://github.com/arookieofc-ai) | 2 |
-| [@Yuren0312](https://github.com/Yuren0312) | 1 |
-| [@codex](https://github.com/codex) | 1 |
-| [@dingyi580](https://github.com/dingyi580) | 1 |
-<!-- AUTO:CONTRIBUTORS:END -->
 
 </details>
 
-<details>
-<summary>Code size by language</summary>
-
-<!-- AUTO:CODE-SIZE:START -->
-| Language | Files | Code lines |
-|---|---:|---:|
-| Rust | 366 | 134,816 |
-| JSON | 24 | 65,400 |
-| Python | 51 | 21,647 |
-| TOML | 185 | 9,638 |
-| Shell | 58 | 2,598 |
-| PowerShell | 10 | 1,254 |
-| C | 1 | 352 |
-| SVG | 23 | 180 |
-| BASH | 12 | 69 |
-| JavaScript | 1 | 66 |
-| Other | 3 | 105 |
-| **Total** | **734** | **236,125** |
-<!-- AUTO:CODE-SIZE:END -->
-
-</details>

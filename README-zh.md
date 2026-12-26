@@ -11,12 +11,11 @@
   <a href="https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120"><img src="assets/readme/install-zh.svg" alt="项目实测 Windows 安装占用，Niubash 约 16 MB，Git Bash 约 440 MB。" width="144"></a>
   <a href="https://github.com/unixwin/rubash"><img src="assets/readme/bash-zh.svg" alt="Rubash 以兼容 Bash 5.3.20 为目标。" width="144"></a>
   <a href="https://unixwin.github.io/niubash/index.html"><img src="assets/readme/gnu-zh.svg" alt="Rubash 通过 GNU Bash 测试套件 83/83。" width="144"></a>
-  <a href="https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195"><img src="assets/readme/stars-zh.svg" alt="在 GitHub 给 Niubash 点星。" width="144"></a>
+  <a href="https://github.com/unixwin/WinuxCmd"><img src="assets/readme/winuxcmd-zh.svg" alt="WinuxCmd 把 GNU coreutils 内置进 Niubash。" width="144"></a>
 </p>
 
 <p align="center">
   Niubash 把搜索词 <code>/fn main</code> 原样交给 <code>node.exe</code>。<br>
-  <a href="assets/readme/argv.tape">Git Bash 与 niu 对比 · VHS 源文件</a>
 </p>
 
 <p align="center"><strong>在 Windows 上安装<br><code>winget install -e Unixwin.Niubash</code></strong></p>
@@ -24,7 +23,14 @@
 <details>
 <summary>其他安装方式和平台</summary>
 
-- **Windows** · 选择 x64 或 arm64 [安装包](https://github.com/unixwin/niubash/releases/latest)，或用 [Scoop](installer/scoop/niubash.json) 运行 `scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`。
+- **Windows** · 选择 x64 或 arm64 [安装包](https://github.com/unixwin/niubash/releases/latest)，或用 Scoop 通过官方 [unixwin bucket](https://github.com/unixwin/scoop-unixwin) 安装：
+
+  ```powershell
+  scoop bucket add unixwin https://github.com/unixwin/scoop-unixwin
+  scoop install niubash
+  ```
+
+  更新运行 `scoop update niubash`。备用方式（直接用 manifest 安装）：`scoop install https://raw.githubusercontent.com/unixwin/niubash/main/installer/scoop/niubash.json`。
 - **Linux 和 macOS** · 解压对应架构的[压缩包](https://github.com/unixwin/niubash/releases/latest)，运行 `./niu`。
 - **Android** · 在 Termux 中解压适合设备架构的 [Android 版本](https://github.com/unixwin/niubash/releases/latest)。
 
@@ -63,7 +69,7 @@ Niubash 能直接调用 Windows 程序，可替代 Git Bash。[Rubash](https://g
 
 - [Windows 安装占用](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · 项目实测，Niubash 约 **16 MB**，Git Bash 约 **440 MB**。
 - [Rubash](https://github.com/unixwin/rubash) 以兼容 **Bash 5.3.20** 为目标，通过 [GNU Bash 测试套件 **83/83**](https://unixwin.github.io/niubash/index.html)。
-- [7 月 13 日用 Rubash 重写](https://github.com/unixwin/niubash/commit/a50638f21780a71ee39d3158bed9319e29d5d195)后不到半年，[Niubash](https://github.com/unixwin/niubash/stargazers) 在 GitHub 上的星还在涨。
+- 命令层来自 [WinuxCmd](https://github.com/unixwin/WinuxCmd)：GNU coreutils 原生运行，没有模拟层。
 
 </details>
 
@@ -84,42 +90,6 @@ Niubash 能直接调用 Windows 程序，可替代 Git Bash。[Rubash](https://g
 </p>
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-<!-- AUTO:CONTRIBUTORS:START -->
-| Contributor | Commits |
-|---|---:|
-| [@caomengxuan666](https://github.com/caomengxuan666) | 2,117 |
-| [@arookieofc](https://github.com/arookieofc) | 35 |
-| [@cognition-team](https://github.com/cognition-team) | 5 |
-| [@jhermelink](https://github.com/jhermelink) | 5 |
-| [@Catapult291](https://github.com/Catapult291) | 4 |
-| [@Uarz](https://github.com/Uarz) | 4 |
-| [@daiaji](https://github.com/daiaji) | 4 |
-| [@arookieofc-ai](https://github.com/arookieofc-ai) | 2 |
-| [@Yuren0312](https://github.com/Yuren0312) | 1 |
-| [@codex](https://github.com/codex) | 1 |
-| [@dingyi580](https://github.com/dingyi580) | 1 |
-<!-- AUTO:CONTRIBUTORS:END -->
 
 </details>
 
-<details>
-<summary>各语言代码规模</summary>
-
-<!-- AUTO:CODE-SIZE:START -->
-| Language | Files | Code lines |
-|---|---:|---:|
-| Rust | 366 | 134,816 |
-| JSON | 24 | 65,400 |
-| Python | 51 | 21,647 |
-| TOML | 185 | 9,638 |
-| Shell | 58 | 2,598 |
-| PowerShell | 10 | 1,254 |
-| C | 1 | 352 |
-| SVG | 23 | 180 |
-| BASH | 12 | 69 |
-| JavaScript | 1 | 66 |
-| Other | 3 | 105 |
-| **Total** | **734** | **236,125** |
-<!-- AUTO:CODE-SIZE:END -->
-
-</details>
