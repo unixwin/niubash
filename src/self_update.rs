@@ -817,14 +817,27 @@ fn run_installer_and_wait(program: &Path, parameters: &str) -> Result<i32> {
 /// replaces and a running session can hold mapped: the shell itself
 /// (`niu.exe`) and the bash/sh faces the relinker hardlinks onto it, in the
 /// two directories the payload stages them in.
-#[cfg(windows)]
-fn install_executable_paths(install_dir: &Path) -> Vec<PathBuf> {
-    let mut names = vec![install_dir.join("niu.exe")];
-    for directory in [r"winuxcmd\bin", r"winuxcmd\usr\bin"] {
+/// The forwarding shim faces inside `install_dir` that the installer payload
+/// replaces (`winuxcmd\bin` and `winuxcmd\usr\bin`, `bash.exe` and `sh.exe`).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn forwarding_shim_paths(install_dir: &Path) -> Vec<PathBuf> {
+    let mut names = Vec::with_capacity(4);
+    for segments in [&["winuxcmd", "bin"][..], &["winuxcmd", "usr", "bin"][..]] {
+        let mut dir = install_dir.to_path_buf();
+        for seg in segments {
+            dir.push(seg);
+        }
         for face in ["bash.exe", "sh.exe"] {
-            names.push(install_dir.join(directory).join(face));
+            names.push(dir.join(face));
         }
     }
+    names
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn install_executable_paths(install_dir: &Path) -> Vec<PathBuf> {
+    let mut names = vec![install_dir.join("niu.exe")];
+    names.extend(forwarding_shim_paths(install_dir));
     names
 }
 
@@ -983,6 +996,67 @@ fn copy_file(from: &Path, to: &Path) -> std::io::Result<()> {
 /// payload-replaced executables (`None` when the process table cannot be
 /// read). A holder keeps its image's file object mapped, which blocks the
 /// installer's DeleteFile of that name and rolls the update back.
+/// One live process observed during the busy-install pre-flight scan.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone)]
+struct ProcessImageEntry {
+    pid: u32,
+    parent_pid: u32,
+    image: Option<PathBuf>,
+}
+
+/// Count processes in `entries` running one of `install_dir`'s payload-replaced
+/// executables outside `exclude`, also exempting any waiting forwarding shim
+/// (`winuxcmd\{bin,usr\bin}\{bash,sh}.exe`) that is the direct parent of an
+/// excluded process in this hand-off chain (niubash#1354).
+///
+/// The forwarding shim blocks on `Command::status()` and exits the moment its
+/// child `niu.exe` exits, so it releases its mapped image alongside the
+/// hand-off session. Unrelated shims (other tabs) and outer `niu.exe` parents
+/// (nested shells) are not exempted and still count as busy holders.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn count_holding_install_images(
+    install_dir: &Path,
+    entries: &[ProcessImageEntry],
+    exclude: &[u32],
+) -> usize {
+    let targets = install_executable_paths(install_dir);
+    let shims = forwarding_shim_paths(install_dir);
+
+    let mut effective_exclude = exclude.to_vec();
+    for &excluded_pid in exclude {
+        if let Some(child) = entries.iter().find(|entry| entry.pid == excluded_pid) {
+            let ppid = child.parent_pid;
+            if ppid != 0 && !effective_exclude.contains(&ppid) {
+                let parent_is_shim = entries
+                    .iter()
+                    .find(|entry| entry.pid == ppid)
+                    .and_then(|entry| entry.image.as_deref())
+                    .is_some_and(|image| {
+                        shims.iter().any(|shim| {
+                            niubash_runtime::install_scope::same_install_dir(shim, image)
+                        })
+                    });
+                if parent_is_shim {
+                    effective_exclude.push(ppid);
+                }
+            }
+        }
+    }
+
+    entries
+        .iter()
+        .filter(|entry| !effective_exclude.contains(&entry.pid))
+        .filter(|entry| {
+            entry.image.as_deref().is_some_and(|image| {
+                targets
+                    .iter()
+                    .any(|target| niubash_runtime::install_scope::same_install_dir(target, image))
+            })
+        })
+        .count()
+}
+
 #[cfg(windows)]
 fn sessions_holding_install_images(install_dir: &Path, exclude: &[u32]) -> Option<usize> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
@@ -991,7 +1065,6 @@ fn sessions_holding_install_images(install_dir: &Path, exclude: &[u32]) -> Optio
         TH32CS_SNAPPROCESS,
     };
 
-    let targets = install_executable_paths(install_dir);
     // SAFETY: PROCESSENTRY32W is a plain C struct whose `dwSize` field is
     // the only one the first call reads.
     let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
@@ -1009,20 +1082,19 @@ fn sessions_holding_install_images(install_dir: &Path, exclude: &[u32]) -> Optio
         return None;
     }
 
-    let mut holders = 0_usize;
+    let mut entries = Vec::new();
     loop {
         let pid = entry.th32ProcessID;
-        if !exclude.contains(&pid) {
-            if let Some(image) = process_image_path(pid) {
-                let image = PathBuf::from(image);
-                if targets
-                    .iter()
-                    .any(|target| niubash_runtime::install_scope::same_install_dir(target, &image))
-                {
-                    holders += 1;
-                }
-            }
-        }
+        let image = if exclude.contains(&pid) {
+            None
+        } else {
+            process_image_path(pid).map(PathBuf::from)
+        };
+        entries.push(ProcessImageEntry {
+            pid,
+            parent_pid: entry.th32ParentProcessID,
+            image,
+        });
         // SAFETY: `entry` stays initialized and the snapshot handle is live.
         if unsafe { Process32NextW(snapshot, &mut entry) } == 0 {
             break;
@@ -1030,7 +1102,7 @@ fn sessions_holding_install_images(install_dir: &Path, exclude: &[u32]) -> Optio
     }
     // SAFETY: `snapshot` was created above and is closed exactly once.
     unsafe { CloseHandle(snapshot) };
-    Some(holders)
+    Some(count_holding_install_images(install_dir, &entries, exclude))
 }
 
 /// The Win32 executable path of one process, or `None` when it cannot be
