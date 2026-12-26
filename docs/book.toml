@@ -9,4 +9,4 @@ create-missing = false
 
 [output.html]
 git-repository-url = "https://github.com/unixwin/niubash"
-edit-url-template = "https://github.com/unixwin/niubash/edit/master/docs/src/{path}"
+edit-url-template = "https://github.com/unixwin/niubash/edit/main/docs/{path}"
