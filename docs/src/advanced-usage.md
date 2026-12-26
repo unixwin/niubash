@@ -663,5 +663,5 @@ cargo test -p niubash-runtime --lib --locked
 cargo test --test plugin_inventory --locked
 ```
 
-Use [Plugin System Direction](../planning/plugin-system-direction.md) for architecture and
-[Plugin System Roadmap](../planning/plugin-system-roadmap.md) for execution order.
+Use [Plugin System Direction](https://github.com/unixwin/niubash/blob/main/docs/planning/plugin-system-direction.md) for architecture and
+[Plugin System Roadmap](https://github.com/unixwin/niubash/blob/main/docs/planning/plugin-system-roadmap.md) for execution order.

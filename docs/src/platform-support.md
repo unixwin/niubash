@@ -13,13 +13,17 @@ a bug.
 
 ## Status matrix
 
-| Platform | Build | Smoke-gated | Released | Notes |
+The build and smoke columns describe the workflow. The release column
+records the files listed in [v1.5.9](https://github.com/unixwin/niubash/releases/tag/v1.5.9)
+and its `SHA256SUMS`. A configured job alone does not establish availability.
+
+| Platform | Build | Smoke-gated | Released in v1.5.9 | Notes |
 | --- | --- | --- | --- | --- |
 | Windows x64 | ✅ `windows-2025` | ✅ staged commands | ✅ installer + [portable archives](installer.md) | primary target |
 | Windows arm64 | ✅ `windows-2025` | ⬜ PE architecture checks only | ✅ installer + [portable archives](installer.md) | cross-compiled on x64 |
 | Linux x86_64 (glibc) | ✅ `ubuntu-22.04` | ✅ release gate | ✅ `.tar.gz` | glibc ≥ 2.35 |
 | Linux aarch64 (glibc) | ✅ `ubuntu-22.04-arm` | ✅ release gate | ✅ | native arm64 runner |
-| macOS aarch64 | ✅ `macos-latest` | ✅ release gate | ✅ | |
+| macOS aarch64 | native `macos-latest` | configured | ⬜ | no matching archive listed |
 | macOS x86_64 | ✅ `macos-latest` | ✅ (Rosetta 2) | ✅ | Apple cross-compile |
 | Linux x86_64 (musl) | ✅ `ubuntu-22.04` | ✅ `cross-target-smoke` | ⬜ | static |
 | Android (`aarch64-linux-android`, `armv7-linux-androideabi`) | ✅ release `build-android` | ⬜ | ✅ `.zip` since v1.4.3 | NDK-linked zip, CI runs no runtime smoke; see below |

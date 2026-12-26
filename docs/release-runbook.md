@@ -123,14 +123,16 @@ the extractor sample and compare block shape).
 
 1. `wpm-source` index PR: niubash vX.Y.Z entry (the release URL +
    SHA-256 from `SHA256SUMS`).
-2. winget: upgrade the open manifest PR to vX.Y.Z in place
-   (InstallerSha256 straight from `SHA256SUMS`; winget convention wants
-   the latest version on the same PR).
-3. Scoop: refresh `installer/scoop/niubash.json` to vX.Y.Z (version,
-   both URLs and extract_dirs, both hashes straight from `SHA256SUMS`).
-   The Extras bucket copy (ScoopInstaller/Extras#19334 while in review)
-   follows on its own through `checkver`/`autoupdate`; only check that its
-   excavator picked the tag up.
+2. WinGet — check for an existing `Unixwin.Niubash` submission before
+   opening one. Match both versioned installer URLs and hashes against
+   the release. Record the merged PR separately from client visibility.
+   Check `winget show --id Unixwin.Niubash -e --source winget --versions`
+   on Windows and mark any untested install or upgrade as unverified.
+3. Scoop — check [unixwin/niubash](https://github.com/unixwin/scoop-unixwin/blob/main/bucket/niubash.json)
+   and the [fallback manifest](../installer/scoop/niubash.json) separately.
+   Verify the version, both ZIP URLs, extract directories and hashes
+   against the published archives and `SHA256SUMS`. Record any lag in
+   either copy before recommending a version.
 4. Store material (docs/store/) — self-update must be compiled out for
    a store build (MS Store certification rejects it).
 5. UX fleet (five lanes: first-contact / Git-Bash migrant / visual /

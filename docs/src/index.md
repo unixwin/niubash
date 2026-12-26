@@ -76,15 +76,14 @@ C:\Program Files
 
 ## Get it
 
-Download the installer from
-[GitHub Releases](https://github.com/unixwin/niubash/releases), install it
-with winget (`winget install --id Unixwin.Niubash`), install it with Scoop
-(see [Installer and Self-Update](installer.md#scoop)), or
-[build from source](getting-started.md#1-build-or-download) with a sibling
-`rubash` checkout.
+Choose a [Windows installer](installer.md), [WinGet](installer.md#winget),
+[Scoop](installer.md#scoop) or a [Linux or macOS archive](installer.md#linux-and-macos).
+To [build from source](getting-started.md#1-build-or-download), check out
+`rubash` alongside Niubash.
 
-Keep it current with `niu --self-update` (or `self-update` inside the
-shell) and `wpm update winuxcmd` for the Unix command set. Questions and bug
+Run `niu --version` to check your installation. Update Scoop installations
+with `scoop update niubash`. For the Windows EXE installer, use
+`niu --self-update`. Questions and bug
 reports go to
 [github.com/unixwin/niubash/issues](https://github.com/unixwin/niubash/issues).
 

@@ -217,8 +217,8 @@ completions) on every platform.
 
 ## What next
 
-- [Plugin System Direction](../planning/plugin-system-direction.md) for the v3 plugin model
-- [Plugin System Roadmap](../planning/plugin-system-roadmap.md) for the execution sequence
-- [Oh My Niubash Ecosystem](../planning/oh-my-niu-ecosystem.md) for the external plugin ecosystem design
+- [Plugin System Direction](https://github.com/unixwin/niubash/blob/main/docs/planning/plugin-system-direction.md) for the v3 plugin model
+- [Plugin System Roadmap](https://github.com/unixwin/niubash/blob/main/docs/planning/plugin-system-roadmap.md) for the execution sequence
+- [Oh My Niubash Ecosystem](https://github.com/unixwin/niubash/blob/main/docs/planning/oh-my-niu-ecosystem.md) for the external plugin ecosystem design
 - [Roadmap](niubash-roadmap.md) to see what is planned
 - Source at [github.com/unixwin/niubash](https://github.com/unixwin/niubash)
