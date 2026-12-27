@@ -204,7 +204,40 @@ pub fn reconcile_env_faces(root: &Path, force: bool) -> crate::shell_links::Shel
 /// failure restore the old file only if its name is still free. Otherwise
 /// leave the original in the backup and report both paths.
 fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Option<PathBuf>> {
-    replace_keeping_backup(target, |path| materialize_link(image, path))
+    replace_keeping_backup(target, |path| {
+        std::fs::hard_link(image, path)
+            .or_else(|err| {
+                if err.kind() == std::io::ErrorKind::AlreadyExists {
+                    return Err(err);
+                }
+                copy_new_shim(image, path)
+            })
+            .map_err(|err| {
+                anyhow::Error::new(err).context(format!(
+                    "could not create '{}' from '{}'",
+                    path.display(),
+                    image.display()
+                ))
+            })
+    })
+}
+
+// Another writer can claim the name after the move or a failed hard link.
+// Only create a new destination. The separate package refresh path may
+// intentionally replace its old image and still uses materialize_link.
+fn copy_new_shim(image: &Path, target: &Path) -> std::io::Result<()> {
+    let mut source = std::fs::File::open(image)?;
+    let permissions = source.metadata()?.permissions();
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(permissions.mode());
+    }
+    let mut output = options.open(target)?;
+    std::io::copy(&mut source, &mut output)?;
+    output.set_permissions(permissions)
 }
 
 fn replace_keeping_backup(
@@ -555,6 +588,20 @@ mod tests {
             std::io::ErrorKind::NotADirectory
         );
         assert_eq!(std::fs::read(file).unwrap(), b"original");
+    }
+
+    #[test]
+    fn backup_copy_creates_once_and_preserves_an_occupied_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let image = dir.path().join("winuxcmd.exe");
+        let target = dir.path().join("awk.exe");
+        std::fs::write(&image, b"image").unwrap();
+        copy_new_shim(&image, &target).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"image");
+        std::fs::write(&image, b"newer").unwrap();
+        let err = copy_new_shim(&image, &target).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(target).unwrap(), b"image");
     }
 
     #[test]
