@@ -100,6 +100,13 @@ mod tests {
         assert!(rendered.contains("Niubash.Script (this install)"));
         assert!(rendered.contains("VSCode.sh (UserChoice, read-only)"));
         assert!(rendered.contains("this install registered  : yes"));
+        // The row label is scope-neutral: the same render() sits under the
+        // machine scope header too, where no per-user UserChoice exists.
+        assert!(
+            rendered.contains(".sh   default            : "),
+            "{rendered}"
+        );
+        assert!(!rendered.contains("user default"), "{rendered}");
     }
 
     /// The Scoop shape: the shim registers the `current` junction while the
