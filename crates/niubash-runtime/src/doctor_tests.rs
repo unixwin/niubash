@@ -433,6 +433,35 @@ fn claude_shell_shim_face_counts_as_niu() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// Startup output (e.g. from NIU_ENV) can include blank lines before
+/// the shell reports its path. Exercise the actual child stdout reader.
+#[cfg(any(unix, windows))]
+#[test]
+fn claude_shell_probe_skips_leading_blank_and_whitespace_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let probe = dir
+        .path()
+        .join(if cfg!(windows) { "probe.cmd" } else { "probe" });
+    let niu = dir.path().join("niu.exe");
+    std::fs::write(&niu, b"fixture").unwrap();
+    #[cfg(windows)]
+    std::fs::write(&probe, "@type \"%~dp0answer.txt\"\r\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let script = r#"#!/bin/sh
+while IFS= read -r line; do printf '%s\n' "$line"; done < "${0%/*}/answer.txt"
+"#;
+        std::fs::write(&probe, script).unwrap();
+        std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let answer = dir.path().join("answer.txt");
+    std::fs::write(&answer, format!("\n  \t\r\n{}\r\n", niu.display())).unwrap();
+    assert!(probe_shell_reports_niu(&probe));
+    std::fs::write(&answer, "\n  \t\r\n").unwrap();
+    assert!(!probe_shell_reports_niu(&probe));
+}
+
 /// The behavior probe stays quiet on a missing file and on an
 /// existing file that is not a shell (the positive face — a shim
 /// reporting niu — is pinned by the integration stem, which owns a
