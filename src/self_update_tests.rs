@@ -965,16 +965,19 @@ fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
         ProcessImageEntry {
             pid: 100,
             parent_pid: 50,
+            created_at: Some(10),
             image: Some(bash_shim.clone()),
         },
         ProcessImageEntry {
             pid: 200,
             parent_pid: 100,
+            created_at: Some(20),
             image: Some(niu_img.clone()),
         },
         ProcessImageEntry {
             pid: 300,
             parent_pid: 200,
+            created_at: Some(30),
             image: Some(niu_img.clone()),
         },
     ];
@@ -989,11 +992,13 @@ fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
         ProcessImageEntry {
             pid: 100,
             parent_pid: 50,
+            created_at: Some(10),
             image: Some(sh_shim.clone()),
         },
         ProcessImageEntry {
             pid: 300,
             parent_pid: 100,
+            created_at: Some(30),
             image: Some(niu_img.clone()),
         },
     ];
@@ -1007,6 +1012,7 @@ fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
     with_other_tab.push(ProcessImageEntry {
         pid: 400,
         parent_pid: 50,
+        created_at: Some(40),
         image: Some(bash_shim.clone()),
     });
     assert_eq!(
@@ -1020,16 +1026,19 @@ fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
         ProcessImageEntry {
             pid: 100,
             parent_pid: 50,
+            created_at: Some(10),
             image: Some(niu_img.clone()),
         },
         ProcessImageEntry {
             pid: 200,
             parent_pid: 100,
+            created_at: Some(20),
             image: Some(niu_img.clone()),
         },
         ProcessImageEntry {
             pid: 300,
             parent_pid: 200,
+            created_at: Some(30),
             image: Some(niu_img.clone()),
         },
     ];
@@ -1045,26 +1054,31 @@ fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
         ProcessImageEntry {
             pid: 100,
             parent_pid: 50,
+            created_at: Some(10),
             image: Some(bash_shim.clone()),
         },
         ProcessImageEntry {
             pid: 200,
             parent_pid: 100,
+            created_at: Some(20),
             image: Some(niu_img.clone()),
         },
         ProcessImageEntry {
             pid: 250,
             parent_pid: 200,
+            created_at: Some(25),
             image: Some(bash_shim),
         },
         ProcessImageEntry {
             pid: 300,
             parent_pid: 250,
+            created_at: Some(30),
             image: Some(niu_img.clone()),
         },
         ProcessImageEntry {
             pid: 400,
             parent_pid: 300,
+            created_at: Some(40),
             image: Some(niu_img),
         },
     ];
@@ -1090,16 +1104,19 @@ fn busy_check_keeps_real_shell_and_uncertain_parent() {
         ProcessImageEntry {
             pid: 100,
             parent_pid: 50,
+            created_at: Some(10),
             image: Some(face.clone()),
         },
         ProcessImageEntry {
             pid: 200,
             parent_pid: 100,
+            created_at: Some(20),
             image: None,
         },
         ProcessImageEntry {
             pid: 300,
             parent_pid: 200,
+            created_at: Some(30),
             image: None,
         },
     ];
@@ -1141,25 +1158,38 @@ fn busy_snapshot_with_unqueried_handoff_images() {
                 ProcessImageEntry {
                     pid: 30,
                     parent_pid: 20,
+                    created_at: Some(3),
                     image: None,
                 },
                 ProcessImageEntry {
                     pid: 10,
                     parent_pid: 1,
+                    created_at: Some(1),
                     image: Some(shim.clone()),
                 },
                 ProcessImageEntry {
                     pid: 20,
                     parent_pid: 10,
+                    created_at: Some(2),
                     image: None,
                 },
             ];
             let count =
                 |rows: &[ProcessImageEntry]| count_holding_install_images(root, rows, &[30, 20]);
             assert_eq!(count(&entries), 0, "{shim:?}");
+            // A later occupant of the same PID is not the parent.
+            entries[1].created_at = Some(4);
+            assert_eq!(count(&entries), 1);
+            entries[1].created_at = None;
+            assert_eq!(count(&entries), 1);
+            entries[1].created_at = Some(1);
+            entries[2].created_at = None;
+            assert_eq!(count(&entries), 1);
+            entries[2].created_at = Some(2);
             entries.push(ProcessImageEntry {
                 pid: 40,
                 parent_pid: 1,
+                created_at: Some(4),
                 image: Some(shim),
             });
             entries.reverse();
@@ -1167,4 +1197,13 @@ fn busy_snapshot_with_unqueried_handoff_images() {
         }
     }
     std::fs::remove_dir_all(install).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn busy_snapshot_reads_creation_time_without_querying_excluded_images() {
+    let pid = std::process::id();
+    let (image, started) = process_image_and_start(pid, true);
+    assert!(image.is_some() && started.is_some());
+    assert_eq!(process_image_and_start(pid, false), (None, started));
 }

@@ -998,6 +998,7 @@ fn copy_file(from: &Path, to: &Path) -> std::io::Result<()> {
 struct ProcessImageEntry {
     pid: u32,
     parent_pid: u32,
+    created_at: Option<u64>,
     image: Option<PathBuf>,
 }
 
@@ -1052,6 +1053,13 @@ fn count_holding_install_images(
                 let parent_is_shim = entries
                     .iter()
                     .find(|entry| entry.pid == ppid)
+                    // A snapshot can contain an unrelated process that
+                    // reused the original parent's PID. Require a known
+                    // start time no later than the child's.
+                    .filter(|parent| {
+                        matches!((parent.created_at, child.created_at),
+                                 (Some(p), Some(c)) if p <= c)
+                    })
                     .and_then(|entry| entry.image.as_deref())
                     .is_some_and(|image| {
                         shims.iter().any(|shim| {
@@ -1110,14 +1118,11 @@ fn sessions_holding_install_images(install_dir: &Path, exclude: &[u32]) -> Optio
     let mut entries = Vec::new();
     loop {
         let pid = entry.th32ProcessID;
-        let image = if exclude.contains(&pid) {
-            None
-        } else {
-            process_image_path(pid).map(PathBuf::from)
-        };
+        let (image, created_at) = process_image_and_start(pid, !exclude.contains(&pid));
         entries.push(ProcessImageEntry {
             pid,
             parent_pid: entry.th32ParentProcessID,
+            created_at,
             image,
         });
         // SAFETY: `entry` stays initialized and the snapshot handle is live.
@@ -1130,35 +1135,44 @@ fn sessions_holding_install_images(install_dir: &Path, exclude: &[u32]) -> Optio
     Some(count_holding_install_images(install_dir, &entries, exclude))
 }
 
-/// The Win32 executable path of one process, or `None` when it cannot be
-/// opened (system processes) or queried.
+/// Read the image and creation time from the same handle. Excluded
+/// hand-off processes need only a creation time. A failed time query
+/// must not discard an otherwise known holder's image.
 #[cfg(windows)]
-fn process_image_path(pid: u32) -> Option<String> {
-    use windows_sys::Win32::Foundation::CloseHandle;
+fn process_image_and_start(pid: u32, read_image: bool) -> (Option<PathBuf>, Option<u64>) {
+    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
     use windows_sys::Win32::System::Threading::{
-        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
-    // SAFETY: the arguments are constants and a live pid; the handle is a
-    // live out-parameter owned by this function afterwards.
+    // SAFETY: the process handle is owned until CloseHandle below.
     let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if process.is_null() {
-        return None;
+        return (None, None);
     }
-    let mut buffer = [0_u16; 1024];
-    let mut size = buffer.len() as u32;
-    // SAFETY: `process` is an open handle; the buffer holds `size` UTF-16
-    // units of writable memory.
-    let queried = unsafe {
-        QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buffer.as_mut_ptr(), &mut size)
+    let image = if read_image {
+        let mut buffer = [0_u16; 1024];
+        let mut size = buffer.len() as u32;
+        // SAFETY: buffer holds size writable UTF-16 units.
+        let queried = unsafe {
+            QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buffer.as_mut_ptr(), &mut size)
+        };
+        (queried != 0).then(|| PathBuf::from(String::from_utf16_lossy(&buffer[..size as usize])))
+    } else {
+        None
     };
-    // SAFETY: `process` is an open handle owned by this function.
+    let [mut start, mut exit, mut kernel, mut user] = [FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    }; 4];
+    // SAFETY: the handle is open and all four FILETIME outputs are distinct.
+    let timed = unsafe { GetProcessTimes(process, &mut start, &mut exit, &mut kernel, &mut user) };
+    // SAFETY: this function owns the handle and closes it once.
     unsafe { CloseHandle(process) };
-    if queried == 0 {
-        return None;
-    }
-    Some(String::from_utf16_lossy(&buffer[..size as usize]))
+    let created_at = (timed != 0)
+        .then(|| (u64::from(start.dwHighDateTime) << 32) | u64::from(start.dwLowDateTime));
+    (image, created_at)
 }
 
 /// PIDs the busy-install pre-flight must not count: this process itself,
