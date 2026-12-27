@@ -50,6 +50,18 @@ mod tests {
         assert!(normalize_git_base("ftp://git.example.com").is_err());
         assert!(normalize_git_base("https://").is_err());
         assert!(normalize_git_base("").is_err());
+        // The bare scheme names no host and says so; the old check ran
+        // after the trailing slashes were stripped, so it never fired and
+        // the error echoed the mangled `'https:'`.
+        for bare in ["https://", "http://", "https:///mirror"] {
+            let message = normalize_git_base(bare).unwrap_err().to_string();
+            assert!(message.contains("no host"), "{bare}: {message}");
+        }
+        // Scheme case is URL-insignificant and normalizes to lower case.
+        assert_eq!(
+            normalize_git_base("HTTPS://git.example.com/github.com").unwrap(),
+            "https://git.example.com/github.com/"
+        );
     }
 
     // ── config-file behavior (env-scoped temp file) ────────────────────────
