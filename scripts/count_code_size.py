@@ -56,40 +56,124 @@ class DeadCodeSite:
     text: str
 
 
+RAW_STRING_START_RE = re.compile(r'(?:b|c|br|cr)?r(#*)"')
+
+
+def _char_literal_end(line: str, start: int) -> int | None:
+    """Return the index just past a char literal opening at `start` (`'`).
+
+    None means the quote is a lifetime/label tick rather than a literal.
+    """
+    n = len(line)
+    if start + 2 < n and line[start + 1] != "\\" and line[start + 2] == "'":
+        return start + 3
+    if start + 1 < n and line[start + 1] == "\\":
+        j = start + 2
+        if j + 1 < n and line[j] == "u" and line[j + 1] == "{":
+            end = line.find("}", j + 2)
+            if end != -1 and end + 1 < n and line[end + 1] == "'":
+                return end + 2
+            return None
+        if j + 2 < n and line[j] == "x" and line[j + 2] == "'":
+            return j + 3
+        if j + 1 < n and line[j + 1] == "'":
+            return j + 2
+    return None
+
+
+def _raw_string_start(line: str, start: int) -> int | None:
+    """Number of `#` delimiters when a raw string literal opens at `start`
+    (`r"`, `r#"`, `br#"`, `cr"`, ...), else None."""
+    if start > 0 and (line[start - 1].isalnum() or line[start - 1] == "_"):
+        return None
+    match = RAW_STRING_START_RE.match(line, start)
+    if match is None:
+        return None
+    return len(match.group(1))
+
+
 def count_rust_lines(lines: Iterable[str]) -> LineCounts:
-    """Count physical and net (non-blank, non-comment) Rust lines."""
+    """Count physical and net (non-blank, non-comment) Rust lines.
+
+    Comments, string literals (quoted, byte/C strings and raw strings) and
+    char literals are tracked so a `//` or `/*` inside a literal never
+    toggles comment state: the old scan let `/dev/*` inside a string open a
+    phantom block comment that swallowed every following line of the file.
+    """
     physical = 0
     net = 0
-    in_block_comment = False
+    block_comment_depth = 0
+    # None, ("quoted", 0) or ("raw", hashes): the literal a line ended inside.
+    string_state: tuple[str, int] | None = None
 
     for raw in lines:
         physical += 1
-        line = raw.strip()
-        if not line:
+        line = raw.rstrip("\r\n")
+        if not line.strip():
             continue
 
         idx = 0
-        has_code = False
+        has_code = string_state is not None
         n = len(line)
         while idx < n:
-            if in_block_comment:
-                end = line.find("*/", idx)
-                if end == -1:
-                    idx = n
+            if block_comment_depth > 0:
+                if line.startswith("/*", idx):
+                    block_comment_depth += 1
+                    idx += 2
+                elif line.startswith("*/", idx):
+                    block_comment_depth -= 1
+                    idx += 2
                 else:
-                    in_block_comment = False
-                    idx = end + 2
+                    idx += 1
                 continue
 
+            if string_state is not None:
+                kind, hashes = string_state
+                if kind == "raw":
+                    closing = '"' + "#" * hashes
+                    if line.startswith(closing, idx):
+                        string_state = None
+                        idx += len(closing)
+                    else:
+                        idx += 1
+                elif line[idx] == "\\":
+                    idx += 2
+                elif line[idx] == '"':
+                    string_state = None
+                    idx += 1
+                else:
+                    idx += 1
+                continue
+
+            if line[idx].isspace():
+                idx += 1
+                continue
             if line.startswith("//", idx):
                 break
             if line.startswith("/*", idx):
-                in_block_comment = True
+                block_comment_depth = 1
                 idx += 2
                 continue
 
-            if not line[idx].isspace():
+            hashes = _raw_string_start(line, idx)
+            if hashes is not None:
                 has_code = True
+                string_state = ("raw", hashes)
+                idx = line.index('"', idx) + 1
+                continue
+            if line[idx] == '"':
+                has_code = True
+                string_state = ("quoted", 0)
+                idx += 1
+                continue
+            if line[idx] == "'":
+                end = _char_literal_end(line, idx)
+                if end is not None:
+                    has_code = True
+                    idx = end
+                    continue
+
+            has_code = True
             idx += 1
 
         if has_code:

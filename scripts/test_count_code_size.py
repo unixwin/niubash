@@ -28,6 +28,46 @@ class CountCodeSizeTests(unittest.TestCase):
         self.assertEqual(counts.physical, 7)
         self.assertEqual(counts.net, 3)
 
+    def test_count_rust_lines_ignores_comment_markers_inside_string_literals(self) -> None:
+        # A `/*` inside a string literal used to open a phantom block comment
+        # that swallowed the rest of the file (doctor.rs `/dev/*` lost 533
+        # lines this way).
+        sample = [
+            'let rules = "/dev/* are path-converted";\n',
+            "fn live() -> i32 {\n",
+            "    42\n",
+            "}\n",
+        ]
+        counts = ccs.count_rust_lines(sample)
+        self.assertEqual(counts.physical, 4)
+        self.assertEqual(counts.net, 4)
+
+    def test_count_rust_lines_handles_raw_strings_and_nested_block_comments(self) -> None:
+        sample = [
+            'let script = r#"for f in "$DIR"/*; do :; done"#;\n',
+            "fn live() {}\n",
+            "/* outer /* inner */ still comment */\n",
+            "fn after_comment() {}\n",
+            "/* back to comment\n",
+            "   fn hidden() {}\n",
+            "*/\n",
+            "fn tail() {}\n",
+        ]
+        counts = ccs.count_rust_lines(sample)
+        self.assertEqual(counts.physical, 8)
+        self.assertEqual(counts.net, 4)
+
+    def test_count_rust_lines_char_literals_and_lifetimes_do_not_shift_state(self) -> None:
+        sample = [
+            "fn quote(c: char) -> char { '\"' }\n",
+            "fn slash(c: char) -> bool { c == '/' || c == '\\'' }\n",
+            "fn first<'a>(s: &'a str) -> &'a str { s }\n",
+            "fn live() {}\n",
+        ]
+        counts = ccs.count_rust_lines(sample)
+        self.assertEqual(counts.physical, 4)
+        self.assertEqual(counts.net, 4)
+
     def test_split_inline_test_block_ignores_external_path_mod(self) -> None:
         lines = [
             "pub fn a() {}\n",
