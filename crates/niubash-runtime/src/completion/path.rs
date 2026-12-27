@@ -71,6 +71,14 @@ impl PathCompleter {
             .get_command_name()
             .as_deref()
             .is_some_and(is_directory_only_command);
+        // niubash#1449: handle bare `~` and `~name` (no path separator) before
+        // PathQuery treats them as literal entries in the current directory.
+        if quote.is_none() {
+            if let Some(result) = bare_tilde_candidates(word, context) {
+                return Ok(Some(result));
+            }
+        }
+
         let query = PathQuery::from_word(&context.current_dir, word, quote, &context.tmp_base);
 
         // niubash#627: the /dev and /proc namespaces are simulated by
@@ -712,6 +720,41 @@ fn dev_namespace_candidates(
         "/dev/tcp" | "/dev/udp" => Some(Vec::new()),
         _ => None,
     }
+}
+
+/// Complete bare `~` -> `~/` and `~name` -> matching `~user/` entries
+/// (niubash#1449), mirroring GNU readline's tilde expansion before directory
+/// walking.
+fn bare_tilde_candidates(word: &str, context: &CompletionContext) -> Option<CompletionResult> {
+    let rest = word.strip_prefix('~')?;
+    if rest.contains(['/', '\\']) {
+        return None;
+    }
+    let file_colors = context.file_colors.as_ref();
+    if rest.is_empty() {
+        let candidate = PathCandidate::new(
+            ListedKind::Directory,
+            "",
+            "~",
+            None,
+            kind_style(file_colors, true, "~"),
+        );
+        return Some(candidates_result(vec![candidate]));
+    }
+    let mut candidates: Vec<PathCandidate> = super::sources::default_usernames()
+        .into_iter()
+        .filter(|user| user.starts_with(rest))
+        .map(|user| {
+            let name = format!("~{user}");
+            let style = kind_style(file_colors, true, &name);
+            PathCandidate::new(ListedKind::Directory, "", &name, None, style)
+        })
+        .collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    candidates.sort();
+    Some(candidates_result(candidates))
 }
 
 /// The directory portion of the word as typed, in logical

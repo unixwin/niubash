@@ -796,3 +796,46 @@ mod issue747_tests {
         }
     }
 }
+
+/// Regression pin for niubash#1449: bare `~` and `~name` (no path separator)
+/// complete to `~/` and matching `~user/` entries instead of returning empty.
+mod bare_tilde_completion_tests {
+    use super::super::*;
+
+    fn complete_values(dir: &Path, input: &str) -> Vec<String> {
+        let context = CompletionContext::new(dir.to_path_buf(), input.to_string(), input.len());
+        PathCompleter::complete(&context)
+            .unwrap()
+            .map(|result| result.completions)
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn bare_tilde_completes_to_home_slash() {
+        let dir = std::env::temp_dir();
+        assert_eq!(complete_values(&dir, "ls ~"), vec!["~/".to_string()]);
+        assert_eq!(complete_values(&dir, "cd ~"), vec!["~/".to_string()]);
+    }
+
+    #[test]
+    fn quoted_tilde_does_not_expand() {
+        let dir = std::env::temp_dir();
+        let values = complete_values(&dir, "ls \"~\"");
+        assert!(!values.contains(&"~/".to_string()), "{values:?}");
+    }
+
+    #[test]
+    fn tilde_username_prefix_matches_known_user() {
+        let Some(user) = crate::completion::sources::default_usernames()
+            .into_iter()
+            .next()
+        else {
+            return;
+        };
+        let dir = std::env::temp_dir();
+        let prefix = user.chars().take(1).collect::<String>();
+        let values = complete_values(&dir, &format!("ls ~{prefix}"));
+        let expected = format!("~{user}/");
+        assert!(values.contains(&expected), "{values:?}");
+    }
+}
