@@ -88,9 +88,8 @@ SENT_PROMPT = "@@NIU-PERF-PROMPT@@"
 SENT_PROMPT_START = "@@NIU-PERF-PROMPT-START@@"
 SENT_T0 = "@@NIU-PERF-T0@@"
 SENT_SRC = "@@NIU-PERF-SRC@@"
-# Once PROMPT_COMMAND has dispatched, a healthy render closes the window
-# with the trailing sentinel well inside this grace; anything longer means
-# the prompt aborted (or hung) rather than rendered slowly.
+# Give the pipes phase this long before sending its exit probe. Both
+# transports still accept a delayed END until the phase deadline.
 PROMPT_END_GRACE_S = 1.0
 
 PHASES = ("source_wall", "first_prompt", "rerender")
@@ -525,37 +524,40 @@ class ConptySession:
             # already mark a dead session's measurement error/timeout.
             pass
 
-    def probe_live(self, grace_s: float) -> bool:
-        """Liveness probe for a screen-frozen session — the ConPTY
-        equivalent of measure_source_wall's exit probe. ConPTY only
-        sees the screen: a shell back at its line editor echoes a
-        typed byte. A repaint alone could just be a delayed END. The
-        probe byte is always followed by DEL so the pair reads as a
-        no-op even when it was queued behind a still-running render;
-        the edit buffer stays empty for the next phase."""
+    def probe_live(self, deadline: float) -> bool:
+        """Require a reversible edit before treating a missing END as an abort.
+
+        A slow render can print text ending in x, and even the terminal
+        can echo queued input. A real END wins until the phase deadline.
+        Always pair x with DEL so the next command starts with an empty line.
+        """
         with self.lock:
             if self.marker != SENT_PROMPT_START:
                 return False
             before = self.display
         self.write("x")
-        deadline = time.monotonic() + grace_s
-        live = False
+        deleted = False
         while time.monotonic() < deadline:
             with self.lock:
-                # An echo can precede the real END, including when the
-                # terminal itself echoes input. Give END the full grace
-                # window before classifying a prompt as aborted.
                 if self.marker == SENT_PROMPT:
                     break
-                if any(old != new and new.rstrip().endswith("x")
-                       for old, new in zip(before, self.display)):
-                    live = True
+                current = self.display
+            if not deleted and current is not before:
+                changed = [(old.rstrip(), new.rstrip())
+                           for old, new in zip(before, current) if old != new]
+                if len(changed) == 1:
+                    old, new = changed[0]
+                    if new.endswith("x") and new[:-1].rstrip() == old:
+                        self.write("\x7f")
+                        deleted = True
             if not self.proc.isalive():
-                break
+                return False
             time.sleep(0.005)
-        self.write("\x7f")
+        if not deleted:
+            self.write("\x7f")
         with self.lock:
-            return live and self.marker == SENT_PROMPT_START
+            return (deleted and self.display == before
+                    and self.marker == SENT_PROMPT_START)
 
     def close(self):
         self.alive = False
@@ -638,17 +640,14 @@ def measure_conpty(niu: Path, rc: Path, cwd: Path, env: dict, cols: int, rows: i
                 # probe liveness directly (niubash#879 audit F1: the
                 # sentinel-swallow read START as completion and made
                 # a real render hang report ok).
-                if sess.probe_live(PROMPT_END_GRACE_S):
+                if sess.probe_live(deadline):
                     first_ms = (last_change - t0_at) * 1000.0
                     fp_status = "ok"
                     detail = ("prompt sentinel not re-emitted (prompt "
                               "command aborted mid-render); window "
                               "measured to dispatch")
                     break
-                # Not live — but a slow render may still land END, so
-                # keep watching until `deadline` instead of judging
-                # timeout here (same (grace, timeout_s) recovery as
-                # the pipes phase).
+                # If END arrived during the probe, let it settle above.
                 probed_dead = True
             if not sess.proc.isalive():
                 fp_status = "error"
@@ -678,7 +677,7 @@ def measure_conpty(niu: Path, rc: Path, cwd: Path, env: dict, cols: int, rows: i
             if (not rr_probed_dead and changed and marker == SENT_PROMPT_START
                     and (now - last_change) >= settle_s):
                 # Same START-only discrimination as first_prompt.
-                if sess.probe_live(PROMPT_END_GRACE_S):
+                if sess.probe_live(deadline):
                     rerender_ms = (last_change - enter_at) * 1000.0
                     rr_status = "ok"
                     detail = detail or (

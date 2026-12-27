@@ -38,6 +38,8 @@ class Replay:
             self.events.extend((self.ms + dt, text) for dt, text in self.second)
         elif data == "x" and self.echo:
             self.events.insert(0, (self.ms + 5, "x"))
+        elif data == "\x7f" and self.echo:
+            self.events.insert(0, (self.ms + 5, "\b \b"))
         elif data == "exit\r":
             self.running = False
 
@@ -89,6 +91,18 @@ class PromptMarkers(unittest.TestCase):
         result = measure([(10, START)], echo=True)
         self.assertEqual((round(result[1]), result[3]), (10, "ok"))
         self.assertIn("aborted", result[4])
+
+    def test_output_ending_in_x_is_not_a_reversible_echo(self):
+        for text in ("prefix", "x"):
+            with self.subTest(text=text):
+                result = measure([(10, START), (250, text)])
+                self.assertEqual(result[1:4], (None, "ok", "timeout"))
+
+    def test_end_after_probe_grace_still_closes_each_phase(self):
+        result = measure([(10, START), (1350, END)],
+                         [(20, START), (1350, END)], echo=True)
+        self.assertEqual((round(result[0]), round(result[1]), result[2:5]),
+                         (1345, 1350, ("ok", "ok", "")))
 
 
 if __name__ == "__main__":
