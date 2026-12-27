@@ -29,10 +29,8 @@ jobs:
         with:
           ref: main
 
-      - uses: actions/setup-node@v4
-
       - name: Regenerate contributors table + badge
-        run: npx --yes all-contributors-cli@7.0.0 generate
+        run: python3 scripts/contributors_wall.py .
 
       - name: Open/update PR with regenerated table
         env:

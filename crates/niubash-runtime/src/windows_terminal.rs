@@ -57,6 +57,21 @@ fn forward_slashes(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+/// Resolve the installation's `winuxcmd/bin/bash.exe` entry point for the
+/// Windows Terminal fragment (niubash#1333, `scripts/package-release.ps1`,
+/// `shell_links::PATH_DIRECTORIES`).
+pub fn bash_exe_commandline(current_exe: &Path) -> PathBuf {
+    if current_exe
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.eq_ignore_ascii_case("bash.exe"))
+    {
+        return current_exe.to_path_buf();
+    }
+    let root = crate::shell_links::find_installation_root(current_exe);
+    root.join("winuxcmd").join("bin").join("bash.exe")
+}
+
 /// The fragment document (design §7.2): paths in forward-slash form, the
 /// commandline quoted, the `.ico` icon, `%USERPROFILE%` start directory.
 pub fn fragment_json(commandline: &Path, icon: Option<&Path>) -> Value {
@@ -86,6 +101,39 @@ pub fn install_niubash_fragment(
     icon: Option<&Path>,
     scope: FragmentScope,
 ) -> Result<PathBuf> {
+    install_niubash_fragment_with_legacy(commandline, icon, scope, commandline)
+}
+
+/// Resolve the launch target for a real installation, preferring the
+/// packaged `winuxcmd/bin/bash.exe` when present on disk and falling back to
+/// `current_exe` for local development builds without a bundled `winuxcmd`
+/// tree.
+pub fn resolve_launch_commandline(current_exe: &Path) -> PathBuf {
+    let candidate = bash_exe_commandline(current_exe);
+    if candidate.is_file() {
+        return candidate;
+    }
+    if current_exe.is_file() {
+        return current_exe.to_path_buf();
+    }
+    candidate
+}
+
+pub fn install_niubash_fragment_for_exe(
+    current_exe: &Path,
+    icon: Option<&Path>,
+    scope: FragmentScope,
+) -> Result<PathBuf> {
+    let commandline = resolve_launch_commandline(current_exe);
+    install_niubash_fragment_with_legacy(&commandline, icon, scope, current_exe)
+}
+
+fn install_niubash_fragment_with_legacy(
+    commandline: &Path,
+    icon: Option<&Path>,
+    scope: FragmentScope,
+    legacy_commandline: &Path,
+) -> Result<PathBuf> {
     let Some(local_app_data) = dirs::data_local_dir() else {
         anyhow::bail!("no local application-data directory");
     };
@@ -99,9 +147,9 @@ pub fn install_niubash_fragment(
         // selection, not the fragment's `.ico`: reconstruct the
         // comparison profile with that selection, or the exact match
         // in `remove_legacy_inline_profiles` never fires.
-        let legacy_icon = legacy_icon_path(commandline);
+        let legacy_icon = legacy_icon_path(legacy_commandline);
         let _ = remove_legacy_inline_profiles(
-            commandline,
+            legacy_commandline,
             legacy_icon.as_deref(),
             candidate_settings_paths(),
         );

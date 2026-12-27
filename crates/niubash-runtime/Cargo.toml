@@ -1,6 +1,6 @@
 [package]
 name = "niubash-runtime"
-version = "1.5.7"
+version = "1.5.9"
 edition = "2021"
 rust-version = "1.95"
 license = "MIT"
@@ -22,7 +22,7 @@ default = ["internals"]
 internals = []
 
 [dependencies]
-rubash = { version = "1.5.7", git = "https://github.com/unixwin/rubash.git", branch = "main" }
+rubash = { version = "1.5.9", git = "https://github.com/unixwin/rubash.git", branch = "main" }
 # niubash#775: the REPL bridges its live Reedline buffer/point and plugin key
 # registrations to the process-wide GNU readline ABI (`rl_line_buffer`,
 # `rl_point`, the exported keymaps). Same pinned rev as the `niu` binary's
@@ -93,6 +93,12 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage
 # simply has no system clipboard behind it on android.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 ruline = { version = "=0.1.0", features = ["system_clipboard"] }
+
+[build-dependencies]
+# build.rs parses the embedded WinuxCmd completion TOMLs at compile time
+# (src/completion/winuxcmd_assets.rs). Same crate and version line as the
+# runtime dependency above, so Cargo.lock gains no package.
+toml = "0.8"
 
 [dev-dependencies]
 tempfile = "3"

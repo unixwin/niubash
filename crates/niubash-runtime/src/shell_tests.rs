@@ -284,7 +284,7 @@ fn issue661_in_session_histfile_assignment_redirects_the_stream() {
             .unwrap()
             .contains("after-redirect-marker"),
         "recording is memory-only (niubash#773): the save must not \
-         land in the new file before a write face"
+             land in the new file before a write face"
     );
     assert_eq!(std::fs::read_to_string(&a).unwrap(), "seedA\n");
 
@@ -1174,7 +1174,7 @@ fn extglob_flip_later_in_script_does_not_open_parse_gate_for_earlier_case() {
     let code = shell
         .execute_script(
             "R=none; case abc in +([a-z])) R=m1;; *) R=no;; esac; \
-             shopt -s extglob; case abc in +([a-z])) R=m2;; *) R=no2;; esac",
+                 shopt -s extglob; case abc in +([a-z])) R=m2;; *) R=no2;; esac",
         )
         .unwrap();
 
@@ -1207,9 +1207,9 @@ fn extglob_flip_on_earlier_line_opens_gate_for_later_lines() {
     let code = shell
         .execute_script(
             "shopt -s extglob\n\
-             case abc in +([a-z])) R=m1;; *) R=no;; esac\n\
-             shopt -u extglob\n\
-             case abc in +([a-z])) R=m2;; *) R=no2;; esac",
+                 case abc in +([a-z])) R=m1;; *) R=no;; esac\n\
+                 shopt -u extglob\n\
+                 case abc in +([a-z])) R=m2;; *) R=no2;; esac",
         )
         .unwrap();
 
@@ -1334,7 +1334,7 @@ NIU_BINDKEYS="Ctrl+X:niu_fzf_file
 Alt+G:niu_git_status"
 
 niu_fzf_file() {
-NIU_WIDGET_RESULT="picked:${#NIU_WIDGET_BUFFER}"
+    NIU_WIDGET_RESULT="picked:${#NIU_WIDGET_BUFFER}"
 }
 "#,
     )
@@ -1388,12 +1388,12 @@ fn engine_bind_x_registered_via_rc_runs_with_readline_protocol() {
         r#"
 bind -x '"\C-r": __fzf_history_stub'
 __fzf_history_stub() {
-if [ -n "$READLINE_LINE" ]; then
-    READLINE_LINE="picked:$READLINE_LINE"
-else
-    READLINE_LINE="picked-empty"
-fi
-READLINE_POINT=${#READLINE_LINE}
+    if [ -n "$READLINE_LINE" ]; then
+        READLINE_LINE="picked:$READLINE_LINE"
+    else
+        READLINE_LINE="picked-empty"
+    fi
+    READLINE_POINT=${#READLINE_LINE}
 }
 "#,
     )
@@ -1631,7 +1631,7 @@ fn user_compdefs_load_from_rc_and_run_in_engine() {
 NIU_COMPDEFS="git:niu_git_comp"
 
 niu_git_comp() {
-NIU_COMP_RESULT="w:${NIU_COMP_WORDS}|c:${NIU_COMP_CWORD}"
+    NIU_COMP_RESULT="w:${NIU_COMP_WORDS}|c:${NIU_COMP_CWORD}"
 }
 "#,
     )
@@ -1711,17 +1711,17 @@ description = "declared in the completion dir"
     std::fs::write(
         defs.join("bashtool.bash"),
         r#"_bashtool() {
-local opts
-opts="-h -V --verbose --output"
-case "${prev}" in
-    --output|-o)
-        COMPREPLY=($(compgen -f "${cur}"))
-        return 0
-        ;;
-    *)
-        COMPREPLY=()
-        ;;
-esac
+    local opts
+    opts="-h -V --verbose --output"
+    case "${prev}" in
+        --output|-o)
+            COMPREPLY=($(compgen -f "${cur}"))
+            return 0
+            ;;
+        *)
+            COMPREPLY=()
+            ;;
+    esac
 }
 complete -F _bashtool bashtool
 "#,
@@ -1736,7 +1736,7 @@ complete -F _bashtool bashtool
 NIU_COMPDEFS="{defs_forward}"
 
 niu_fixture_comp() {{
-NIU_COMP_RESULT="alpha"
+    NIU_COMP_RESULT="alpha"
 }}
 NIU_COMPDEFS="$NIU_COMPDEFS
 mytool2:niu_fixture_comp"
@@ -1789,7 +1789,7 @@ fn niu_env_compspecs_reach_the_completion_surface() {
         r#"
 complete -W 'status switch merge rebase' envtool
 _envtooldyn_hook() {
-COMPREPLY=()
+    COMPREPLY=()
 }
 complete -F _envtooldyn_hook envtooldyn
 "#,
@@ -1845,10 +1845,10 @@ fn run_startup_rc_syncs_process_path_from_executor() {
     {
         let normalized_extra = forward.to_uppercase().replace('/', "\\");
         assert!(
-            process_path.to_uppercase().contains(&normalized_extra),
-            "std::env PATH should contain the new directory after run_startup_rc;              got: {}",
-            process_path
-        );
+                process_path.to_uppercase().contains(&normalized_extra),
+                "std::env PATH should contain the new directory after run_startup_rc;              got: {}",
+                process_path
+            );
     }
     #[cfg(not(windows))]
     assert!(
@@ -3132,8 +3132,8 @@ fn native_windows_path_literals_survive_rubash_tokenize() {
 #[test]
 fn winuxcmd_slash_drive_args_are_translated_for_path_commands() {
     let tokens = tokenize(
-        "ls /c/Users; mktemp /c/Users/test.XXXXXX.tmp; echo /c/Users; RealPath.Exe /c/Users; sha256sum /c/Users/file; ln /c/Users/a /c/Users/b; printf /c/Users; mkdir -p /c/Users/tmp && mktemp /c/Users/tmp/test.XXXXXX.tmp",
-    );
+            "ls /c/Users; mktemp /c/Users/test.XXXXXX.tmp; echo /c/Users; RealPath.Exe /c/Users; sha256sum /c/Users/file; ln /c/Users/a /c/Users/b; printf /c/Users; mkdir -p /c/Users/tmp && mktemp /c/Users/tmp/test.XXXXXX.tmp",
+        );
     let mut ast = parse(&tokens);
     normalize_winuxcmd_slash_drive_args(&mut ast);
 
@@ -3173,8 +3173,8 @@ fn winuxcmd_slash_drive_args_are_translated_for_path_commands() {
 #[test]
 fn winuxcmd_pattern_operands_are_not_slash_drive_translated() {
     let tokens = tokenize(
-        "grep -F \"/h/\" /c/Users/file; grep /h/ /c/Users/file; grep -e /h/ /c/Users/file; grep -f /c/patfile /c/Users/file; grep -A 2 /h/ /c/Users/file; sed /h/d /c/Users/file; awk /h/ /c/Users/file; find /c/Users -name /h/ -print; find /e/ -maxdepth 1",
-    );
+            "grep -F \"/h/\" /c/Users/file; grep /h/ /c/Users/file; grep -e /h/ /c/Users/file; grep -f /c/patfile /c/Users/file; grep -A 2 /h/ /c/Users/file; sed /h/d /c/Users/file; awk /h/ /c/Users/file; find /c/Users -name /h/ -print; find /e/ -maxdepth 1",
+        );
     let mut ast = parse(&tokens);
     normalize_winuxcmd_slash_drive_args(&mut ast);
 
@@ -3366,8 +3366,8 @@ fn file_commands_are_not_rewritten_or_claimed_as_niubash_builtins() {
 #[test]
 fn source_and_file_commands_are_not_claimed_as_niubash_builtins() {
     let mut tokens = tokenize(
-        "cat file; chmod +w file; cp src dst; kill -l; mkdir -p dir; mkfifo pipe; pwd; rm -rf dir; rmdir dir; self-update --check; source file; touch file",
-    );
+            "cat file; chmod +w file; cp src dst; kill -l; mkdir -p dir; mkfifo pipe; pwd; rm -rf dir; rmdir dir; self-update --check; source file; touch file",
+        );
     rewrite_winuxcmd_command_shims(&mut tokens, false);
     let ast = parse(&tokens);
 
@@ -4183,7 +4183,7 @@ fn write_shim_state(branch: &str) {
             state,
             format!(
                 "# branch.oid 1111111111111111111111111111111111111111\n\
-                 # branch.head {branch}\n"
+                     # branch.head {branch}\n"
             ),
         );
     }
@@ -4382,8 +4382,8 @@ fn issue947_rc_export_selects_the_segments_floor_prompt() {
     std::fs::write(
         home.join(NIU_RC_FILE),
         "export NIU_PROMPT_STYLE=segments\n\
-         export NIU_PROMPT_SEGMENT_PRESET=lean\n\
-         export NIU_PROMPT_LEFT_ELEMENTS='backgroundjobs promptchar'\n",
+             export NIU_PROMPT_SEGMENT_PRESET=lean\n\
+             export NIU_PROMPT_LEFT_ELEMENTS='backgroundjobs promptchar'\n",
     )
     .unwrap();
 
@@ -4661,7 +4661,7 @@ fn issue592_probe_hook_change_visible_next_pass() {
         let state = std::env::var("NIU592_GIT_STATE").unwrap();
         format!(
             "printf '# branch.oid 1111111111111111111111111111111111111111\\n\
-             # branch.head hooked\\n' > \"{state}\""
+                 # branch.head hooked\\n' > \"{state}\""
         )
     } else {
         "git checkout --quiet -b hooked".to_string()
@@ -4798,7 +4798,7 @@ fn issue592_subdir_matches_root_and_cd_recomputes_next_pass() {
     let after_sub = crate::git_prompt::read_status_call_count(&key_a);
     eprintln!(
         "issue592 probe cell4 (#685): root_spawns={after_root} subdir_spawns={after_sub} \
-         identical={}",
+             identical={}",
         at_root == at_sub
     );
     assert_eq!(after_root, 1);

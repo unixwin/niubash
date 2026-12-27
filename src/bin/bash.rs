@@ -92,7 +92,8 @@ fn main() {
     // host's stdio is unchanged.
     #[cfg(windows)]
     clear_std_handle_inheritance();
-    let mut command = Command::new(&shell);
+    let launch_shell = resolve_launch_path(&shell);
+    let mut command = Command::new(&launch_shell);
     niubash_runtime::console_guard::suppress_orphan_console(&mut command);
     match forwarded_invocation_name(env::args_os().next().as_deref()) {
         Some(invoked_as) => {
@@ -102,20 +103,43 @@ fn main() {
             command.env_remove("NIU_INVOKED_AS");
         }
     }
-    let status = command
+    command
         .args(env::args_os().skip(1))
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
+        .stderr(Stdio::inherit());
 
+    // POSIX hosts replace the shim with the shell instead of spawning a
+    // child and relaying its status. GNU bash is the process its caller
+    // started: `$$` is the pid the caller sees in `$!`, signals sent to
+    // that pid reach the shell, and a shell killed by a signal reports
+    // 128+N to `wait` (the spawn-and-relay shape reported 1 and kept a
+    // second process alive for every `bash`/`sh` invocation). `exec`
+    // only returns on failure.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        let error = command.exec();
+        let _ = writeln!(
+            io::stderr(),
+            "bash shim: failed to start {}: {error}",
+            launch_shell.display()
+        );
+        std::process::exit(126);
+    }
+
+    // Windows has no exec: spawn the host and relay its exit status.
+    #[cfg(not(unix))]
+    let status = command.status();
+
+    #[cfg(not(unix))]
     match status {
         Ok(status) => std::process::exit(status.code().unwrap_or(1)),
         Err(error) => {
             let _ = writeln!(
                 io::stderr(),
                 "bash shim: failed to start {}: {error}",
-                shell.display()
+                launch_shell.display()
             );
             std::process::exit(126);
         }
@@ -159,6 +183,18 @@ fn interactive_launch_wanted() -> bool {
     false
 }
 
+/// Resolve a bare executable filename (empty lexical parent, e.g. `NIU_SHELL=niu`)
+/// against the current working directory before `Command::new`, so launching an
+/// accepted same-installation bare `NIU_SHELL` does not fall back to `PATH` (#1353).
+fn resolve_launch_path(shell: &Path) -> PathBuf {
+    if !shell.is_absolute() && shell.parent().is_none_or(|p| p.as_os_str().is_empty()) {
+        if let Ok(cwd) = env::current_dir() {
+            return cwd.join(shell);
+        }
+    }
+    shell.to_path_buf()
+}
+
 /// The shell executable names the locate chain looks for.
 #[cfg(windows)]
 const SHELL_EXE_NAMES: [&str; 1] = ["niu.exe"];
@@ -166,18 +202,65 @@ const SHELL_EXE_NAMES: [&str; 1] = ["niu.exe"];
 const SHELL_EXE_NAMES: [&str; 1] = ["niu"];
 
 fn locate_shell() -> Option<PathBuf> {
-    if let Some(path) = env::var_os("NIU_SHELL").map(PathBuf::from) {
-        if is_executable_file(&path) && !same_as_current_exe(&path) {
-            return Some(path);
+    let current = env::current_exe().ok();
+    let niu_shell = env::var_os("NIU_SHELL").map(PathBuf::from);
+    let shell_env = env::var_os("SHELL").map(PathBuf::from);
+    let path_env = env::var_os("PATH");
+    locate_shell_with(
+        niu_shell.as_deref(),
+        current.as_deref(),
+        shell_env.as_deref(),
+        path_env.as_deref(),
+    )
+}
+
+/// Reject an inherited `NIU_SHELL` that points to a *different* packaged
+/// Niubash installation than the one owning this shim (for example, when
+/// Windows Terminal is launched from installation A and opens installation B's
+/// `winuxcmd/bin/bash.exe` profile), while keeping same-installation nested
+/// runs and unpackaged dev layouts working.
+fn inherited_niu_shell_matches_installation(candidate: &Path, current_exe: Option<&Path>) -> bool {
+    let Some(current) = current_exe else {
+        return true;
+    };
+    let current_root = niubash_runtime::shell_links::find_installation_root(current);
+    let current_is_packaged = SHELL_EXE_NAMES
+        .iter()
+        .any(|name| current_root.join(name).is_file())
+        && current_root.join("winuxcmd").is_dir();
+    if !current_is_packaged {
+        return true;
+    }
+    // Canonicalize relative NIU_SHELL paths before resolving their installation
+    // root; otherwise a bare relative path like `niu` has an empty parent and
+    // fails to match the packaged shim's installation root (#1353).
+    let norm = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let resolved_candidate = norm(candidate);
+    let candidate_root = niubash_runtime::shell_links::find_installation_root(&resolved_candidate);
+    norm(&candidate_root) == norm(&current_root)
+}
+
+fn locate_shell_with(
+    niu_shell: Option<&Path>,
+    current_exe: Option<&Path>,
+    shell_env: Option<&Path>,
+    path_env: Option<&std::ffi::OsStr>,
+) -> Option<PathBuf> {
+    if let Some(path) = niu_shell {
+        if is_executable_file(path)
+            && !same_as_exe(path, current_exe)
+            && inherited_niu_shell_matches_installation(path, current_exe)
+        {
+            return Some(path.to_path_buf());
         }
     }
 
-    if let Ok(current) = env::current_exe() {
+    if let Some(current) = current_exe {
         let mut directory = current.parent().map(Path::to_path_buf);
         while let Some(path) = directory {
             for name in SHELL_EXE_NAMES {
                 let candidate = path.join(name);
-                if is_executable_file(&candidate) && !same_as_current_exe(&candidate) {
+                if is_executable_file(&candidate) && !same_as_exe(&candidate, current_exe) {
                     return Some(candidate);
                 }
             }
@@ -185,13 +268,15 @@ fn locate_shell() -> Option<PathBuf> {
         }
     }
 
-    if let Some(path) = env::var_os("SHELL").map(PathBuf::from) {
-        if is_executable_file(&path) && !same_as_current_exe(&path) {
-            return Some(path);
+    if let Some(path) = shell_env {
+        if is_executable_file(path) && !same_as_exe(path, current_exe) {
+            return Some(path.to_path_buf());
         }
     }
 
-    SHELL_EXE_NAMES.iter().find_map(|name| find_on_path(name))
+    SHELL_EXE_NAMES
+        .iter()
+        .find_map(|name| find_on_path_in(name, path_env, current_exe))
 }
 
 /// The invocation name worth forwarding to the host shell, if any.
@@ -222,11 +307,15 @@ fn forwarded_invocation_name(argv0: Option<&std::ffi::OsStr>) -> Option<String> 
     }
 }
 
-fn find_on_path(name: &str) -> Option<PathBuf> {
-    env::var_os("PATH").and_then(|path| {
-        env::split_paths(&path)
+fn find_on_path_in(
+    name: &str,
+    path_env: Option<&std::ffi::OsStr>,
+    current_exe: Option<&Path>,
+) -> Option<PathBuf> {
+    path_env.and_then(|path| {
+        env::split_paths(path)
             .map(|directory| directory.join(name))
-            .find(|candidate| is_executable_file(candidate) && !same_as_current_exe(candidate))
+            .find(|candidate| is_executable_file(candidate) && !same_as_exe(candidate, current_exe))
     })
 }
 
@@ -234,8 +323,8 @@ fn is_executable_file(path: &Path) -> bool {
     path.is_file()
 }
 
-fn same_as_current_exe(path: &Path) -> bool {
-    let Ok(current) = env::current_exe() else {
+fn same_as_exe(path: &Path, current_exe: Option<&Path>) -> bool {
+    let Some(current) = current_exe else {
         return false;
     };
     let Ok(candidate) = path.canonicalize() else {
@@ -248,84 +337,5 @@ fn same_as_current_exe(path: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::forwarded_invocation_name;
-
-    #[test]
-    fn sh_and_ash_names_forward_the_invocation_name() {
-        assert_eq!(
-            forwarded_invocation_name(Some("sh".as_ref())),
-            Some("sh".to_string())
-        );
-        assert_eq!(
-            forwarded_invocation_name(Some("ash".as_ref())),
-            Some("ash".to_string())
-        );
-        // Windows spellings: the installed shims are sh.exe under both
-        // winuxcmd\bin and winuxcmd\usr\bin.
-        assert_eq!(
-            forwarded_invocation_name(Some("C:/x/winuxcmd/bin/sh.exe".as_ref())),
-            Some("sh".to_string())
-        );
-        assert_eq!(
-            forwarded_invocation_name(Some("\\usr\\bin\\ASH.EXE".as_ref())),
-            Some("ASH".to_string())
-        );
-    }
-
-    #[test]
-    fn login_marker_is_preserved_in_the_forwarded_name() {
-        // GNU shell.c set_shell_name: a leading `-' marks a login shell
-        // and must survive the forward so the host can honor it.
-        assert_eq!(
-            forwarded_invocation_name(Some("-sh".as_ref())),
-            Some("-sh".to_string())
-        );
-        assert_eq!(
-            forwarded_invocation_name(Some("-SH.exe".as_ref())),
-            Some("-SH".to_string())
-        );
-    }
-
-    #[test]
-    fn other_names_forward_nothing() {
-        // Non-shell names stay scrubbed: they carry no GNU contract the
-        // host could reproduce (the shim's own dev name included).
-        assert_eq!(forwarded_invocation_name(Some("shd".as_ref())), None);
-        assert_eq!(forwarded_invocation_name(Some("niu".as_ref())), None);
-        assert_eq!(forwarded_invocation_name(Some("bashsh".as_ref())), None);
-        assert_eq!(forwarded_invocation_name(None), None);
-    }
-
-    #[test]
-    fn bash_and_rbash_faces_forward_the_invocation_name() {
-        // rubash#590: `$0` must read the invocation face — GNU
-        // set_shell_name (shell.c:1797-1799) binds dollar_vars[0] to
-        // argv[0], which this forward erases, so the bash/rbash faces
-        // travel in NIU_INVOKED_AS the same way sh/ash already do.
-        assert_eq!(
-            forwarded_invocation_name(Some("bash".as_ref())),
-            Some("bash".to_string())
-        );
-        assert_eq!(
-            forwarded_invocation_name(Some("C:/x/winuxcmd/usr/bin/bash.exe".as_ref())),
-            Some("bash".to_string())
-        );
-        assert_eq!(
-            forwarded_invocation_name(Some("rbash".as_ref())),
-            Some("rbash".to_string())
-        );
-        // GNU shell.c:1258-1299 (shell_is_restricted /
-        // maybe_make_restricted) keys the restricted shell off the same
-        // basename, and shell.c:1787 keeps a leading `-' (login marker)
-        // on the name.
-        assert_eq!(
-            forwarded_invocation_name(Some("-rbash.exe".as_ref())),
-            Some("-rbash".to_string())
-        );
-        assert_eq!(
-            forwarded_invocation_name(Some("\\usr\\bin\\BASH.EXE".as_ref())),
-            Some("BASH".to_string())
-        );
-    }
-}
+#[path = "../bash_shim_tests.rs"]
+mod tests;

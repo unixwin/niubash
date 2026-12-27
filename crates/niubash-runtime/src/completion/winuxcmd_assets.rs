@@ -729,54 +729,143 @@ pub static WINUXCMD_COMPLETION_TOMLS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Parse every embedded definition. Files that fail to parse are
-/// skipped with a warning; a broken asset is a build/CI problem (the
-/// golden test regenerates and diffs these files), not a runtime one.
-///
-/// The parse fans out over the available cores (niubash#755: the 180
-/// tables cost ~166 ms single-threaded in a debug build on an idle
-/// VM, all of it on the interactive startup path). Each worker
-/// parses a contiguous chunk and the chunk results are concatenated
-/// in table order, so the yielded sequence — and therefore every
-/// downstream merge — is identical to the sequential parse. A worker
-/// that somehow panics falls back to parsing its chunk inline.
-pub fn definitions() -> impl Iterator<Item = crate::completion::external::CommandDef> {
-    fn parse_one(
-        (command, toml): &(&str, &str),
-    ) -> Option<crate::completion::external::CommandDef> {
-        match toml::from_str(toml) {
-            Ok(def) => Some(def),
-            Err(e) => {
-                log::warn!("embedded winuxcmd completion {command} failed to parse: {e}");
-                None
-            }
-        }
-    }
+// Build-time form of the tables above. build.rs parses every TOML file in
+// `WINUXCMD_COMPLETION_TOMLS` order and emits the result as plain integer
+// tables over one shared text blob (no pointers, so no load-time
+// relocations); `definitions()` only copies strings out of it.
+//
+// Parsing those 180 tables with serde/toml at every interactive start was
+// 56% of its instructions (51.6M of 91.8M, callgrind), all of it ahead of
+// the first prompt. A table whose shape build.rs does not model exactly (an
+// unknown key, a `values_from_command` source, a TOML syntax error) is
+// emitted with its TOML text instead and parsed here exactly as before, so
+// every table yields the same `CommandDef` either way.
 
-    let tables = WINUXCMD_COMPLETION_TOMLS;
-    let workers = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .min(tables.len().max(1));
-    let parsed: Vec<crate::completion::external::CommandDef> = if workers <= 1 {
-        tables.iter().filter_map(parse_one).collect()
-    } else {
-        let chunk_len = tables.len().div_ceil(workers);
-        let chunks: Vec<&[(&str, &str)]> = tables.chunks(chunk_len).collect();
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = chunks
+/// A byte range of `WINUXCMD_EMBEDDED_TEXT`.
+#[derive(Clone, Copy)]
+struct Span {
+    start: u32,
+    len: u32,
+}
+
+/// One table: either its TOML text (`toml`, parsed at runtime) or its
+/// pre-parsed fields.
+struct EmbeddedDef {
+    toml: Option<Span>,
+    command: Span,
+    description: Option<Span>,
+    /// `WINUXCMD_EMBEDDED_FLAGS[flags.0..flags.0 + flags.1]`
+    flags: (u32, u32),
+    /// `WINUXCMD_EMBEDDED_SUBCOMMANDS[subcommands.0..subcommands.0 + subcommands.1]`
+    subcommands: (u32, u32),
+}
+
+struct EmbeddedFlag {
+    short: Option<Span>,
+    long: Option<Span>,
+    description: Option<Span>,
+    takes_value: bool,
+    values: EmbeddedValues,
+}
+
+/// A flag's `values_source`.
+enum EmbeddedValues {
+    /// Neither `values` nor `values_from`: `None`.
+    Opaque,
+    /// `values = [...]`: `ValuesSource::Static` with
+    /// `WINUXCMD_EMBEDDED_VALUES[start..start + count]`.
+    List { start: u32, count: u32 },
+    /// `values_from = "path"`: `ValuesSource::Path`.
+    Path,
+}
+
+/// Generated tables carry no subcommand flags; a table that does is
+/// emitted as TOML text.
+struct EmbeddedSubcommand {
+    name: Span,
+    description: Option<Span>,
+}
+
+// WINUXCMD_EMBEDDED_TEXT, WINUXCMD_EMBEDDED_DEFS, WINUXCMD_EMBEDDED_FLAGS,
+// WINUXCMD_EMBEDDED_VALUES, WINUXCMD_EMBEDDED_SUBCOMMANDS (build.rs).
+include!(concat!(env!("OUT_DIR"), "/winuxcmd_embedded_defs.rs"));
+
+fn text(span: Span) -> &'static str {
+    let start = span.start as usize;
+    &WINUXCMD_EMBEDDED_TEXT[start..start + span.len as usize]
+}
+
+fn owned(span: Option<Span>) -> Option<String> {
+    span.map(|span| text(span).to_owned())
+}
+
+fn range<T>(table: &'static [T], (start, count): (u32, u32)) -> &'static [T] {
+    &table[start as usize..(start + count) as usize]
+}
+
+impl EmbeddedDef {
+    /// The `CommandDef` that `toml::from_str` yields for this table, or
+    /// `None` (with a warning) when its TOML text does not parse.
+    fn to_command_def(&self) -> Option<crate::completion::external::CommandDef> {
+        use crate::completion::external::{
+            CommandDef, FlagDef, PathLiteral, SubcommandDef, ValuesSource,
+        };
+        if let Some(toml) = self.toml {
+            return match toml::from_str(text(toml)) {
+                Ok(def) => Some(def),
+                Err(e) => {
+                    log::warn!(
+                        "embedded winuxcmd completion {} failed to parse: {e}",
+                        text(self.command)
+                    );
+                    None
+                }
+            };
+        }
+        Some(CommandDef {
+            command: text(self.command).to_owned(),
+            description: owned(self.description),
+            flags: range(&WINUXCMD_EMBEDDED_FLAGS, self.flags)
                 .iter()
-                .map(|chunk| scope.spawn(|| chunk.iter().filter_map(parse_one).collect::<Vec<_>>()))
-                .collect();
-            handles
-                .into_iter()
-                .zip(chunks.iter())
-                .flat_map(|(handle, chunk)| match handle.join() {
-                    Ok(defs) => defs,
-                    Err(_) => chunk.iter().filter_map(parse_one).collect(),
+                .map(|flag| FlagDef {
+                    short: owned(flag.short),
+                    long: owned(flag.long),
+                    description: owned(flag.description),
+                    takes_value: flag.takes_value,
+                    values_source: match flag.values {
+                        EmbeddedValues::Opaque => None,
+                        EmbeddedValues::List { start, count } => Some(ValuesSource::Static {
+                            values: range(&WINUXCMD_EMBEDDED_VALUES, (start, count))
+                                .iter()
+                                .map(|value| text(*value).to_owned())
+                                .collect(),
+                        }),
+                        EmbeddedValues::Path => Some(ValuesSource::Path {
+                            values_from: PathLiteral,
+                        }),
+                    },
                 })
-                .collect()
+                .collect(),
+            subcommands: range(&WINUXCMD_EMBEDDED_SUBCOMMANDS, self.subcommands)
+                .iter()
+                .map(|subcommand| SubcommandDef {
+                    name: text(subcommand.name).to_owned(),
+                    description: owned(subcommand.description),
+                    flags: Vec::new(),
+                })
+                .collect(),
         })
-    };
-    parsed.into_iter()
+    }
+}
+
+/// Every embedded definition, in `WINUXCMD_COMPLETION_TOMLS` order.
+/// Pre-parsed tables are copied out of static data; a table left as TOML
+/// is parsed here, and one that fails to parse is skipped with a warning
+/// (a broken asset is a build/CI problem: the golden test regenerates and
+/// diffs these files, and `tests/winuxcmd_completions.rs` pins this
+/// sequence against the plain TOML parse).
+pub fn definitions() -> impl Iterator<Item = crate::completion::external::CommandDef> {
+    WINUXCMD_EMBEDDED_DEFS
+        .iter()
+        .filter_map(EmbeddedDef::to_command_def)
 }

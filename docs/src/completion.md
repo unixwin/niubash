@@ -167,3 +167,7 @@ function — still produces a startup warning, with a per-item fix. Example:
 `redraw-current-line` binding and `"\C-z"` mode toggles for its fallback
 macros); both now apply, and the rest of the integration works in full:
 Ctrl+T (file widget), Ctrl+R (history widget) and Alt+C (cd widget).
+
+## Module ownership ledger
+
+For the per-file host vs. engine ownership ruling across `crates/niubash-runtime/src/completion/` (including the presentation-only menu modules), see [`docs/audit/completion-ownership.md`](https://github.com/unixwin/niubash/blob/main/docs/audit/completion-ownership.md).

@@ -170,14 +170,6 @@ impl EditorShellHandle {
         self.assert_home_thread();
         f(&mut self.shell.borrow_mut())
     }
-
-    /// Borrow the shell mutably for one attempt-scoped read (the
-    /// highlighter's live-view read opens a short attempt on this
-    /// borrow).
-    pub(crate) fn borrow_mut(&self) -> std::cell::RefMut<'_, Shell> {
-        self.assert_home_thread();
-        self.shell.borrow_mut()
-    }
 }
 
 /// Top-level shell state.
@@ -7371,12 +7363,6 @@ fn normalize_shell_visible_path(value: &str) -> String {
 /// redirected pipelines observe GNU's stream shape (unixwin/niubash#190).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ShellChannel {
-    /// Reserved stdout-side half of the GNU stream-shape contract; every
-    /// live shell emitter is stderr-only today (PS0, eval.c:164-176), so
-    /// no constructor exists yet. The channel-capture tests assert that
-    /// stderr-only shape against this two-variant enum.
-    #[allow(dead_code)]
-    Stdout,
     Stderr,
 }
 
@@ -7411,10 +7397,6 @@ fn shell_channel_write(channel: ShellChannel, bytes: &[u8]) {
     }
     use std::io::Write as _;
     match channel {
-        ShellChannel::Stdout => {
-            let _ = std::io::stdout().write_all(bytes);
-            let _ = std::io::stdout().flush();
-        }
         ShellChannel::Stderr => {
             let _ = std::io::stderr().write_all(bytes);
             let _ = std::io::stderr().flush();

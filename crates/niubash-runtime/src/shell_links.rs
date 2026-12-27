@@ -185,12 +185,38 @@ fn hard_link(source: &Path, link: &Path) -> std::io::Result<()> {
 /// The worker behind [`link_shell_faces`], with the link operation
 /// injected so tests can drive the niubash#464 fallback paths on a
 /// filesystem that would otherwise happily hardlink.
+/// File name of the install-level advisory lock used to serialize relinking
+/// and orphan recovery across concurrent processes (niubash#1359).
+const RELINK_LOCK_NAME: &str = ".niu-relink.lock";
+
+/// Acquire an exclusive install-level lock under `root` before staging,
+/// parking, publishing, or sweeping shell-face siblings (niubash#1359).
+///
+/// Uses `std::fs::File::lock`, which the OS releases automatically on drop
+/// or hard crash. Returns `None` if `root` does not exist or cannot host
+/// the lock file so callers on read-only/portable layouts degrade gracefully.
+fn acquire_relink_lock(root: &Path) -> Option<std::fs::File> {
+    if !root.is_dir() {
+        return None;
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(root.join(RELINK_LOCK_NAME))
+        .ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
 fn link_shell_faces_with_linker(
     root: &Path,
     niu: &Path,
     force: bool,
     hard_link: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
 ) -> ShellLinkReport {
+    let _lock = acquire_relink_lock(root);
     let payload = shim_payload_path(root);
     let mut report = ShellLinkReport::default();
     for link in planned_shell_links(root, niu) {
@@ -203,6 +229,10 @@ fn link_shell_faces_with_linker(
                 .push((link, "directory is not present".to_string()));
             continue;
         }
+        // niubash#1355: heal any face left parked as `<face>.niu-old-<pid>` by
+        // a hard kill / power loss during an earlier relink window, and sweep
+        // stale staging/parked siblings once the face exists.
+        recover_orphaned_parked_face(&link);
         if link.is_dir() {
             report
                 .failed
@@ -315,18 +345,103 @@ fn park_existing(link: &Path) -> Result<PathBuf> {
 /// so a shell running from the old face is not disturbed.
 fn replace_with_shim_copy(payload: &Path, link: &Path) -> Result<()> {
     let bytes = read_shim_payload(payload)?;
-    let parked = park_existing(link)?;
-    match write_new_face(&bytes, link) {
+    // niubash#1355: stage the full replacement bytes into a sibling file BEFORE
+    // parking the live face, shrinking the missing-name window from a full
+    // create+write down to a single same-directory rename.
+    let staged = sibling_temp_path(link, ".niu-new-");
+    let _ = std::fs::remove_file(&staged);
+    if let Err(error) = write_new_face(&bytes, &staged) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(error).with_context(|| format!("could not stage '{}'", staged.display()));
+    }
+    let parked = match park_existing(link) {
+        Ok(parked) => parked,
+        Err(error) => {
+            let _ = std::fs::remove_file(&staged);
+            return Err(error);
+        }
+    };
+    match std::fs::rename(&staged, link) {
         Ok(()) => {
             let _ = std::fs::remove_file(&parked);
             Ok(())
         }
         Err(error) => {
+            let _ = std::fs::remove_file(&staged);
             // Put the original back rather than leaving the name missing.
             let _ = std::fs::rename(&parked, link);
-            Err(error).with_context(|| format!("could not write '{}'", link.display()))
+            Err(error).with_context(|| format!("could not publish '{}'", link.display()))
         }
     }
+}
+
+fn sibling_temp_path(link: &Path, tag: &str) -> PathBuf {
+    let mut temp_name = link
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
+    temp_name.push(format!("{tag}{}", std::process::id()));
+    link.with_file_name(temp_name)
+}
+
+/// Self-heal any face left missing after a hard kill / power loss in the
+/// park-then-publish window (niubash#1355): if `link` is absent and a sibling
+/// `<face>.niu-old-<pid>` exists, rename the parked file back into place.
+/// Also sweeps leftover `.niu-new-*` staging files and stale `.niu-old-*`
+/// siblings once `link` is present. Returns `true` when `link` was restored.
+pub fn recover_orphaned_parked_face(link: &Path) -> bool {
+    let (Some(directory), Some(base_name)) = (
+        link.parent(),
+        link.file_name().and_then(|name| name.to_str()),
+    ) else {
+        return false;
+    };
+    let old_prefix = format!("{base_name}.niu-old-");
+    let new_prefix = format!("{base_name}.niu-new-");
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return false;
+    };
+    let mut parked_candidates: Vec<PathBuf> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        if name.starts_with(&new_prefix) {
+            let _ = std::fs::remove_file(&path);
+        } else if name.starts_with(&old_prefix) {
+            parked_candidates.push(path);
+        }
+    }
+    if parked_candidates.is_empty() {
+        return false;
+    }
+    parked_candidates.sort();
+    let mut restored = false;
+    let mut present = std::fs::symlink_metadata(link).is_ok();
+    for candidate in parked_candidates {
+        if !present {
+            if std::fs::rename(&candidate, link).is_ok() {
+                present = true;
+                restored = true;
+                continue;
+            }
+        } else {
+            let _ = std::fs::remove_file(&candidate);
+        }
+    }
+    restored
+}
+
+/// Scan all planned shell link locations under `root` and restore any face
+/// stranded as `<face>.niu-old-<pid>` (niubash#1355). Returns how many faces
+/// were recovered.
+pub fn heal_orphaned_shell_links(root: &Path, niu: &Path) -> usize {
+    let _lock = acquire_relink_lock(root);
+    planned_shell_links(root, niu)
+        .iter()
+        .filter(|link| recover_orphaned_parked_face(link))
+        .count()
 }
 
 /// Lay the staged shim payload's bytes down as a new face at `link`
@@ -445,17 +560,59 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
 /// lays every bundled name down as a copy, and the niubash#464 relink
 /// fallback lays faces down as shim copies). Sizes first so the common
 /// "different image" answer costs two stats instead of two full reads.
+///
+/// The comparison streams both files in fixed chunks and stops at the
+/// first differing chunk: the activation gate runs it on every shell
+/// start (an MSIX install compares its materialized winuxcmd.exe copy
+/// against the package image each time), and reading both multi-MB
+/// images whole held two full copies in memory just to learn they differ
+/// in the first page.
 pub(crate) fn same_file_bytes(a: &Path, b: &Path) -> bool {
+    use std::io::Read as _;
+    const CHUNK: usize = 64 * 1024;
+
     let (Ok(a_meta), Ok(b_meta)) = (a.metadata(), b.metadata()) else {
         return false;
     };
     if a_meta.len() != b_meta.len() {
         return false;
     }
-    let (Ok(a_bytes), Ok(b_bytes)) = (std::fs::read(a), std::fs::read(b)) else {
+    let (Ok(mut a_file), Ok(mut b_file)) = (std::fs::File::open(a), std::fs::File::open(b)) else {
         return false;
     };
-    a_bytes == b_bytes
+    let mut a_buf = vec![0u8; CHUNK];
+    let mut b_buf = vec![0u8; CHUNK];
+    loop {
+        let a_len = match read_full(&mut a_file, &mut a_buf) {
+            Ok(len) => len,
+            Err(_) => return false,
+        };
+        let b_len = match read_full(&mut b_file, &mut b_buf) {
+            Ok(len) => len,
+            Err(_) => return false,
+        };
+        if a_len != b_len || a_buf[..a_len] != b_buf[..b_len] {
+            return false;
+        }
+        if a_len == 0 {
+            return true;
+        }
+    }
+
+    /// Fill `buf` unless EOF comes first; returns the bytes read.
+    fn read_full(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
+        let mut filled = 0;
+        while filled < buf.len() {
+            match file.read(&mut buf[filled..]) {
+                Ok(0) => break,
+                Ok(read) => filled += read,
+                // `std::fs::read` retries an interrupted read; so does this.
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(err) => return Err(err),
+            }
+        }
+        Ok(filled)
+    }
 }
 
 #[cfg(test)]

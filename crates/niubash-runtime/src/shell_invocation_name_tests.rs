@@ -394,9 +394,9 @@ fn gap7_nested_completion_inside_compspec_attempt_reads_live() {
         .execute_script(
             r#"
 gap7_outer() {
-gap7_inner_fn() { true; }
-GAP7_NESTED_VAR=present
-COMPREPLY=(seed)
+    gap7_inner_fn() { true; }
+    GAP7_NESTED_VAR=present
+    COMPREPLY=(seed)
 }
 complete -F gap7_outer gap7cmd
 "#,
@@ -461,9 +461,9 @@ fn gap7_nested_completion_inside_widget_callback_reads_live() {
         .execute_script(
             r#"
 gap7_widget() {
-gap7_widget_fn() { true; }
-GAP7_WIDGET_VAR=present
-NIU_WIDGET_RESULT=""
+    gap7_widget_fn() { true; }
+    GAP7_WIDGET_VAR=present
+    NIU_WIDGET_RESULT=""
 }
 "#,
         )
