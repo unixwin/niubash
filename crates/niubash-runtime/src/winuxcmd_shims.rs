@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, Result};
 
 use super::{materialize_link, ShimImages};
 
@@ -207,11 +207,14 @@ fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Optio
         materialize_link(image, target)?;
         return Ok(None);
     }
-    let backup = move_aside_for_backup(target).with_context(|| {
-        format!(
+    let backup = move_aside_for_backup(target).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::Unsupported {
+            return anyhow::Error::new(err);
+        }
+        anyhow::Error::new(err).context(format!(
             "could not move '{}' aside for backup; close programs running from it and retry",
             target.display()
-        )
+        ))
     })?;
     match materialize_link(image, target) {
         Ok(()) => Ok(Some(backup)),
@@ -315,7 +318,7 @@ fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
 /// Attempt a kernel-atomic no-overwrite rename (`renameat2(RENAME_NOREPLACE)`
 /// on Linux/Android, `renamex_np(RENAME_EXCL)` on macOS). Returns `Ok(true)`
 /// if renamed, `Ok(false)` if the kernel/filesystem does not support atomic
-/// no-overwrite rename and the caller should fall back, or `Err` on a real
+/// no-overwrite rename and the caller must leave both paths alone, or `Err` on an
 /// error (including `AlreadyExists`).
 #[cfg(any(target_os = "linux", target_os = "android"))]
 fn try_atomic_rename_noreplace(src: &Path, dst: &Path) -> std::io::Result<bool> {
@@ -375,79 +378,30 @@ fn try_atomic_rename_noreplace(_src: &Path, _dst: &Path) -> std::io::Result<bool
     Ok(false)
 }
 
-/// Move `src` to `dst` without overwriting an existing `dst`.
-///
-/// Prefers kernel-atomic no-overwrite rename (`renameat2(RENAME_NOREPLACE)` /
-/// `renamex_np(RENAME_EXCL)`) so neither `src` nor `dst` can race. On platforms
-/// or filesystems that do not support it, falls back to `hard_link(src, dst)`
-/// and then exclusive creation + copy/symlink preservation before unlinking
-/// `src`.
+/// Both backup and restore require a single no-overwrite move. A separate
+/// link or copy followed by unlink cannot provide that guarantee.
 #[cfg(not(windows))]
 fn rename_without_overwrite(src: &Path, dst: &Path) -> std::io::Result<()> {
-    if try_atomic_rename_noreplace(src, dst)? {
-        return Ok(());
-    }
-    match std::fs::hard_link(src, dst) {
-        Ok(()) => {
-            if let Err(err) = std::fs::remove_file(src) {
-                let _ = std::fs::remove_file(dst);
-                return Err(err);
-            }
-            Ok(())
-        }
-        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Err(err),
-        Err(err) if is_hard_link_unsupported(&err) => copy_to_new_file_and_remove(src, dst),
-        Err(err) => Err(err),
-    }
+    require_atomic_rename(src, dst, try_atomic_rename_noreplace)
 }
 
 #[cfg(not(windows))]
-fn is_hard_link_unsupported(err: &std::io::Error) -> bool {
-    matches!(
-        err.kind(),
-        std::io::ErrorKind::Unsupported
-            | std::io::ErrorKind::PermissionDenied
-            | std::io::ErrorKind::CrossesDevices
-            | std::io::ErrorKind::InvalidInput
-    )
-}
-
-#[cfg(not(windows))]
-fn copy_to_new_file_and_remove(src: &Path, dst: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-
-    let src_sym_meta = std::fs::symlink_metadata(src)?;
-    if src_sym_meta.file_type().is_symlink() {
-        let link_target = std::fs::read_link(src)?;
-        std::os::unix::fs::symlink(&link_target, dst)?;
-        if let Err(err) = std::fs::remove_file(src) {
-            let _ = std::fs::remove_file(dst);
-            return Err(err);
-        }
+fn require_atomic_rename(
+    src: &Path,
+    dst: &Path,
+    rename: impl FnOnce(&Path, &Path) -> std::io::Result<bool>,
+) -> std::io::Result<()> {
+    if rename(src, dst)? {
         return Ok(());
     }
-
-    let mut reader = std::fs::File::open(src)?;
-    let src_meta = reader.metadata()?;
-    let mode = src_meta.permissions().mode() & 0o777;
-    let mut writer = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(mode)
-        .open(dst)?;
-    if let Err(err) = std::io::copy(&mut reader, &mut writer) {
-        drop(writer);
-        let _ = std::fs::remove_file(dst);
-        return Err(err);
-    }
-    let _ = writer.set_permissions(src_meta.permissions());
-    drop(writer);
-    drop(reader);
-    if let Err(err) = std::fs::remove_file(src) {
-        let _ = std::fs::remove_file(dst);
-        return Err(err);
-    }
-    Ok(())
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        format!(
+            "atomic rename without overwriting is unsupported from '{}' to '{}'; source left in place",
+            src.display(),
+            dst.display()
+        ),
+    ))
 }
 
 fn backup_candidate(target: &Path, date: &str, index: u32) -> PathBuf {
@@ -550,6 +504,25 @@ mod tests {
     fn unique_test_dir(prefix: &str) -> PathBuf {
         let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!("{prefix}-{}-{id}", std::process::id()))
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn unsupported_atomic_rename_preserves_source_and_leaves_destination_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("awk.exe");
+        let dst = next_backup_path(&src);
+        std::fs::write(&src, b"standalone").unwrap();
+
+        let err = require_atomic_rename(&src, &dst, |_, _| Ok(false)).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
+        assert!(err.to_string().contains("atomic rename"));
+        assert!(err.to_string().contains("awk.exe"));
+        assert_eq!(std::fs::read(&src).unwrap(), b"standalone");
+        assert_eq!(
+            dst.symlink_metadata().unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
     }
 
     #[test]
