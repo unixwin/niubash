@@ -63,6 +63,16 @@ Passed: 86
 Failed: 0
 ```
 
+> **Reconciling `83/83` vs `86` (Refs #1452):** `README.md`, `README-zh.md`, and
+> `docs/src/rubash-bash-compat-matrix.md` quote the historical **83/83** GNU Bash
+> upstream suite count from `rubash`'s upstream ledger snapshot (`2026-10-12`,
+> `rubash master 764b9dde`). This local gate script (`scripts/run-bash-upstream-with-niubash.sh`)
+> instead discovers every `run-*` file in `BASH_TEST_DIR` excluding `run-all`,
+> `run-minimal`, and `run-gprof`, which yields **86** individual runners in the
+> external Bash test tree. Both figures refer to passing the full upstream corpus
+> under their respective counting rules; use **86/86** when verifying this local
+> gate script.
+
 Results are written under:
 
 ```text
