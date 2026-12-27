@@ -201,11 +201,28 @@ pub fn reconcile_env_faces(root: &Path, force: bool) -> crate::shell_links::Shel
 /// bundled-shim name — an old bundle's direct payload, a flat wpm receipt —
 /// is user-visible state; the swap must stay reversible). Returns the
 /// backup path, or `None` when there was nothing to displace. On link
-/// failure the original file is restored under its own name.
+/// failure restore the old file only if its name is still free. Otherwise
+/// leave the original in the backup and report both paths.
 fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Option<PathBuf>> {
-    if target.symlink_metadata().is_err() {
-        materialize_link(image, target)?;
-        return Ok(None);
+    replace_keeping_backup(target, |path| materialize_link(image, path))
+}
+
+fn replace_keeping_backup(
+    target: &Path,
+    materialize: impl FnOnce(&Path) -> Result<()>,
+) -> Result<Option<PathBuf>> {
+    match target.symlink_metadata() {
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            materialize(target)?;
+            return Ok(None);
+        }
+        Err(err) => {
+            return Err(anyhow::Error::new(err).context(format!(
+                "could not inspect '{}' for backup",
+                target.display()
+            )));
+        }
     }
     let backup = move_aside_for_backup(target).map_err(|err| {
         if err.kind() == std::io::ErrorKind::Unsupported {
@@ -216,7 +233,7 @@ fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Optio
             target.display()
         ))
     })?;
-    match materialize_link(image, target) {
+    match materialize(target) {
         Ok(()) => Ok(Some(backup)),
         Err(error) => match rename_without_overwrite(&backup, target) {
             // Put the original back rather than leaving the name missing.
@@ -525,6 +542,80 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn metadata_failure_must_not_start_a_replacement() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("not-a-directory");
+        std::fs::write(&file, b"original").unwrap();
+        let target = file.join("awk.exe");
+        let err = replace_keeping_backup(&target, |_| panic!("unexpected write")).unwrap_err();
+        assert_eq!(
+            err.downcast_ref::<std::io::Error>().unwrap().kind(),
+            std::io::ErrorKind::NotADirectory
+        );
+        assert_eq!(std::fs::read(file).unwrap(), b"original");
+    }
+
+    #[test]
+    fn missing_target_needs_no_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("awk.exe");
+        let image = dir.path().join("winuxcmd.exe");
+        std::fs::write(&image, b"image").unwrap();
+        assert_eq!(
+            replace_with_link_keeping_backup(&image, &target).unwrap(),
+            None
+        );
+        assert_eq!(std::fs::read(target).unwrap(), b"image");
+    }
+
+    #[test]
+    fn failed_restore_keeps_the_backup_and_reports_both_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("awk.exe");
+        std::fs::write(&target, b"standalone").unwrap();
+        let err = replace_keeping_backup(&target, |path| {
+            std::fs::write(path, b"occupied")?;
+            Err(anyhow!("replacement failed"))
+        })
+        .unwrap_err();
+        if !HAS_ATOMIC_RENAME {
+            assert_eq!(
+                err.downcast_ref::<std::io::Error>().unwrap().kind(),
+                std::io::ErrorKind::Unsupported
+            );
+            assert_eq!(std::fs::read(target).unwrap(), b"standalone");
+            assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+            return;
+        }
+        let backup = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path != &target)
+            .unwrap();
+        let message = err.to_string();
+        assert!(message.contains("replacement failed"), "{message}");
+        assert!(message.contains("failed to restore"), "{message}");
+        assert!(message.contains(&target.display().to_string()), "{message}");
+        assert!(message.contains(&backup.display().to_string()), "{message}");
+        assert_eq!(std::fs::read(target).unwrap(), b"occupied");
+        assert_eq!(std::fs::read(backup).unwrap(), b"standalone");
+    }
+
+    const HAS_ATOMIC_RENAME: bool = cfg!(any(
+        windows,
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos"
+    ));
+
+    const OCCUPIED_DESTINATION: std::io::ErrorKind = if HAS_ATOMIC_RENAME {
+        std::io::ErrorKind::AlreadyExists
+    } else {
+        std::io::ErrorKind::Unsupported
+    };
+
     #[test]
     fn rename_without_overwrite_refuses_to_clobber_existing_file() {
         // niubash#1394: claiming a backup name must fail with AlreadyExists
@@ -538,7 +629,7 @@ mod tests {
 
         let err = rename_without_overwrite(&src, &dst)
             .expect_err("must refuse to overwrite existing destination");
-        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists, "{err:?}");
+        assert_eq!(err.kind(), OCCUPIED_DESTINATION, "{err:?}");
         assert_eq!(std::fs::read(&dst).unwrap(), b"precious-existing-backup");
         assert_eq!(std::fs::read(&src).unwrap(), b"displaced-bytes");
 
@@ -569,8 +660,14 @@ mod tests {
         // rename_without_overwrite must also refuse to overwrite the dangling symlink.
         let err = rename_without_overwrite(&target, &first)
             .expect_err("must not overwrite dangling symlink");
-        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists, "{err:?}");
+        assert_eq!(err.kind(), OCCUPIED_DESTINATION, "{err:?}");
         assert!(first.symlink_metadata().unwrap().file_type().is_symlink());
+
+        if !HAS_ATOMIC_RENAME {
+            assert_eq!(std::fs::read(&target).unwrap(), b"original-standalone-awk");
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
 
         // Full swap advances to `second` and leaves the dangling symlink intact.
         let backup = replace_with_link_keeping_backup(&image, &target)
@@ -598,9 +695,19 @@ mod tests {
         let first = next_backup_path(&target);
         std::fs::write(&first, b"older-backup").unwrap();
 
-        let backup = replace_with_link_keeping_backup(&image, &target)
-            .unwrap()
-            .expect("should return claimed backup path");
+        let result = replace_with_link_keeping_backup(&image, &target);
+        if !HAS_ATOMIC_RENAME {
+            let err = result.unwrap_err();
+            assert_eq!(
+                err.downcast_ref::<std::io::Error>().unwrap().kind(),
+                std::io::ErrorKind::Unsupported
+            );
+            assert_eq!(std::fs::read(&first).unwrap(), b"older-backup");
+            assert_eq!(std::fs::read(&target).unwrap(), b"standalone-v1");
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        let backup = result.unwrap().expect("should return claimed backup path");
         assert_ne!(backup, first);
         assert_eq!(std::fs::read(&first).unwrap(), b"older-backup");
         assert_eq!(std::fs::read(&backup).unwrap(), b"standalone-v1");
