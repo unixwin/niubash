@@ -240,6 +240,41 @@ fn pty_gate_s2_completion_unique_file_takes_trailing_space() {
     s.expect_prompt();
 }
 
+// #1434: an empty completion reply falls back to a filename. Check the
+// executed argument vector, not just a candidate string or terminal echo.
+#[test]
+fn pty_gate_s2_default_fallback_preserves_filename_argument() {
+    if !require_pty_or_skip("pty_gate_s2_default_fallback_preserves_filename_argument") {
+        return;
+    }
+    for (registration, expected) in [
+        ("complete -F _empty -o default probe", "1|alpha beta.txt|"),
+        (
+            "complete -F _empty -o default -o noquote probe",
+            "2|alpha|beta.txt",
+        ),
+        ("", "1|alpha beta.txt|"),
+    ] {
+        let rc = format!(
+            r#"
+probe() {{ printf '%s|%s|%s' "$#" "$1" "$2" >args.txt; }}
+_empty() {{ COMPREPLY=(); }}
+{registration}
+"#
+        );
+        let mut s = spawn_gate("s2-fallback", &rc);
+        std::fs::write(s.start().join("alpha beta.txt"), "").unwrap();
+        s.wait_ready();
+        s.send("probe alph");
+        s.send(TAB);
+        s.press_enter();
+        s.expect_prompt();
+        let args = std::fs::read_to_string(s.start().join("args.txt")).unwrap();
+        assert_eq!(args, expected, "registration: {registration:?}");
+        eprintln!("Tab+Enter {registration:?} -> {args}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // S3 — completion of a unique DIRECTORY commits the name plus a slash
 // and NO trailing space (GNU/readline marks directories with `/`).
