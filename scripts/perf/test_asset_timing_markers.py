@@ -79,6 +79,12 @@ class PromptMarkers(unittest.TestCase):
     def test_first_end_without_start_times_out(self):
         self.assertEqual(measure([], first=[(20, END)])[:3], (None, None, "timeout"))
 
+    def test_delayed_end_takes_priority_over_probe_echo(self):
+        fp, rr, *rest = measure([(10, START), (800, END)],
+                               [(20, START), (700, END)], echo=True)
+        self.assertEqual((round(fp), round(rr), rest[:3]),
+                         (695, 800, ["ok", "ok", ""]))
+
     def test_aborted_prompt_can_still_echo(self):
         result = measure([(10, START)], echo=True)
         self.assertEqual((round(result[1]), result[3]), (10, "ok"))

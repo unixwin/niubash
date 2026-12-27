@@ -542,19 +542,20 @@ class ConptySession:
         live = False
         while time.monotonic() < deadline:
             with self.lock:
-                # A slow END (even a fragment) also repaints. Only a new
-                # echo of the typed byte is evidence of a live editor.
+                # An echo can precede the real END, including when the
+                # terminal itself echoes input. Give END the full grace
+                # window before classifying a prompt as aborted.
                 if self.marker == SENT_PROMPT:
                     break
                 if any(old != new and new.rstrip().endswith("x")
                        for old, new in zip(before, self.display)):
                     live = True
-                    break
             if not self.proc.isalive():
                 break
             time.sleep(0.005)
         self.write("\x7f")
-        return live
+        with self.lock:
+            return live and self.marker == SENT_PROMPT_START
 
     def close(self):
         self.alive = False
