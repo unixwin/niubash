@@ -73,7 +73,13 @@ impl PathCompleter {
             .is_some_and(is_directory_only_command);
         // niubash#1449: handle bare `~` and `~name` (no path separator) before
         // PathQuery treats them as literal entries in the current directory.
-        if quote.is_none() {
+        // The token value has lost a leading escape. Keep a literal \~
+        // on the ordinary directory walk, even when it names a user.
+        let escaped_tilde = shell_word
+            .as_ref()
+            .is_some_and(|w| w.raw.starts_with(r"\~"))
+            && !word.contains(['/', '\\']);
+        if quote.is_none() && !escaped_tilde {
             if let Some(result) = bare_tilde_candidates(word, context) {
                 return Ok(Some(result));
             }
@@ -105,7 +111,14 @@ impl PathCompleter {
         }
 
         let virtual_tree = is_virtual_tree(word, &base_dir);
-        Self::complete_directory(&base_dir, &query, directories_only, context, virtual_tree)
+        Self::complete_directory(
+            &base_dir,
+            &query,
+            directories_only,
+            context,
+            virtual_tree,
+            escaped_tilde,
+        )
     }
 
     /// Complete entries in a directory, from the session's cached
@@ -116,6 +129,7 @@ impl PathCompleter {
         directories_only: bool,
         context: &CompletionContext,
         virtual_tree: bool,
+        escaped_tilde: bool,
     ) -> Result<Option<CompletionResult>> {
         let listing = match &context.dir_cache {
             Some(handle) => handle.listing(base_dir),
@@ -170,6 +184,11 @@ impl PathCompleter {
             );
             if is_dir && entry.kind == ListedKind::Symlink {
                 candidate.mark_directory(&query.display_prefix, query.quote);
+            }
+            // The editor replaces the whole word. Preserve the escape so
+            // accepting a file named ~root cannot expand it on Enter.
+            if escaped_tilde && candidate.completion.starts_with('~') {
+                candidate.completion.insert(0, '\\');
             }
             completions.push(candidate);
         }

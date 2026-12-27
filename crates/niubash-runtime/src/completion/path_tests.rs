@@ -818,6 +818,21 @@ mod bare_tilde_completion_tests {
     }
 
     #[test]
+    fn escaped_tilde_completes_literal_files_without_expanding_on_accept() {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        assert!(complete_values(cwd, r"ls \~").is_empty());
+        std::fs::write(cwd.join("~literal.txt"), "").unwrap();
+        assert_eq!(complete_values(cwd, r"ls \~"), [r"\~literal.txt"]);
+        assert_eq!(complete_values(cwd, "ls ~"), ["~/"]);
+        assert_eq!(complete_values(cwd, "ls '~'"), ["'~literal.txt'"]);
+        std::fs::write(cwd.join("~root"), "").unwrap();
+        assert_eq!(complete_values(cwd, r"ls \~roo"), [r"\~root"]);
+        std::fs::write(cwd.join("~two words"), "").unwrap();
+        assert_eq!(complete_values(cwd, r"ls \~tw"), [r"\~two\ words"]);
+    }
+
+    #[test]
     fn quoted_tilde_does_not_expand() {
         let dir = std::env::temp_dir();
         let values = complete_values(&dir, "ls \"~\"");
