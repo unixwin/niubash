@@ -22,6 +22,7 @@ from typing import Iterable
 OVERSIZED_THRESHOLD = 3000
 RATIFIED_ROLLBACK_ZONE_FILES = {
     "crates/niubash-runtime/src/plugins/assets.rs",
+    "crates/niubash-runtime/src/plugins/assets_rc_blocks.rs",
 }
 
 CFG_TEST_RE = re.compile(r"^\s*#\[cfg\(test\)\]")

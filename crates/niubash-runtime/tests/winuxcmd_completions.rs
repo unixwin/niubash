@@ -254,3 +254,70 @@ description = "user override marker"
 
     let _ = std::fs::remove_dir_all(&temp);
 }
+
+/// Guard for the build-time parse (build.rs renders every embedded table as
+/// static data): what startup gets from `winuxcmd_assets::definitions()` must
+/// be, entry for entry and field for field, what serde/toml makes of the same
+/// TOML text. Passes before and after the change; it is the proof that moving
+/// the parse to compile time changed no completion.
+#[test]
+fn startup_definitions_equal_the_toml_parse_entry_for_entry() {
+    let from_startup: Vec<serde_json::Value> =
+        niubash_runtime::completion::winuxcmd_assets::definitions()
+            .map(|def| serde_json::to_value(def).expect("CommandDef serializes"))
+            .collect();
+    let from_toml: Vec<serde_json::Value> = embedded_defs()
+        .into_iter()
+        .map(|def| serde_json::to_value(def).expect("CommandDef serializes"))
+        .collect();
+    assert_eq!(
+        from_startup.len(),
+        from_toml.len(),
+        "startup must yield one definition per embedded table"
+    );
+    for (startup, toml) in from_startup.iter().zip(&from_toml) {
+        assert_eq!(
+            startup, toml,
+            "{}: startup definition differs from the TOML parse",
+            toml["command"]
+        );
+    }
+}
+
+/// Guard: the value sources that the generated tables use survive the
+/// build-time parse with their exact variant (a static list stays a list,
+/// `values_from = "path"` stays a path source, an opaque value stays opaque).
+#[test]
+fn startup_definitions_keep_value_source_variants() {
+    use niubash_runtime::completion::external::ValuesSource;
+    let defs: Vec<CommandDef> =
+        niubash_runtime::completion::winuxcmd_assets::definitions().collect();
+    let flag = |command: &str, long: &str| {
+        defs.iter()
+            .find(|def| def.command == command)
+            .unwrap_or_else(|| panic!("{command} must be embedded"))
+            .flags
+            .iter()
+            .find(|flag| flag.long.as_deref() == Some(long))
+            .unwrap_or_else(|| panic!("{command} {long} must be embedded"))
+            .clone()
+    };
+    match flag("ls", "--color").values_source {
+        Some(ValuesSource::Static { values }) => {
+            assert_eq!(values, ["always", "auto", "never"]);
+        }
+        other => panic!("ls --color must keep its static list, got {other:?}"),
+    }
+    let path_flags = defs
+        .iter()
+        .flat_map(|def| &def.flags)
+        .filter(|flag| matches!(flag.values_source, Some(ValuesSource::Path { .. })))
+        .count();
+    assert!(path_flags > 0, "path value sources must survive");
+    let opaque_flags = defs
+        .iter()
+        .flat_map(|def| &def.flags)
+        .filter(|flag| flag.values_source.is_none())
+        .count();
+    assert!(opaque_flags > 0, "opaque flags must stay opaque");
+}

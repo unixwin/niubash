@@ -1,0 +1,37 @@
+# Informational segmented formatting check (niubash#894 Rule 5).
+# Report-only (continue-on-error: true) until toolchain pinning promotes it to a hard gate.
+
+name: Segmented Format Check (Advisory)
+
+on:
+  pull_request:
+    paths:
+      - '**.rs'
+      - 'scripts/fmt-segmented.sh'
+      - 'scripts/test_fmt_segmented.py'
+      - '.github/workflows/fmt-segmented.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fmt-segmented:
+    name: fmt-segmented (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Run fmt-segmented wrapper unit tests
+        run: python3 -m unittest scripts/test_fmt_segmented.py
+
+      - name: Check changed Rust files (segmented, read-only)
+        run: bash scripts/fmt-segmented.sh --check --base "origin/${{ github.base_ref }}"

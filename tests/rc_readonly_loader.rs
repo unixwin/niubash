@@ -781,7 +781,11 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
     const ZONE_ALLOWED: [usize; 5] = [2, 3, 1, 2, 1];
 
     let assets_path = manifest.join("crates/niubash-runtime/src/plugins/assets.rs");
+    let assets_rc_blocks_path =
+        manifest.join("crates/niubash-runtime/src/plugins/assets_rc_blocks.rs");
     let assets_tests_path = manifest.join("crates/niubash-runtime/src/plugins/assets_tests.rs");
+    let mut zone_production = String::new();
+    let mut zone_files_seen = 0usize;
     for path in &sources {
         if path == &assets_tests_path {
             // Sibling #[cfg(test)] module extracted from assets.rs (#894);
@@ -790,23 +794,14 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
         }
         let raw = fs::read_to_string(path).unwrap();
         let display = path.strip_prefix(&manifest).unwrap_or(path).display();
-        if path == &assets_path {
-            // The zone itself: the writers EXIST (small-diff rollback
-            // contract) and are referenced ONLY by the zone-internal
+        if path == &assets_path || path == &assets_rc_blocks_path {
+            // The rollback zone spans assets.rs and its included managed-RC-block
+            // slice assets_rc_blocks.rs (#894): the writers EXIST (small-diff
+            // rollback contract) and are referenced ONLY by the zone-internal
             // shape above, with in-crate tests stripped.
-            let production = strip_test_modules(&raw);
-            for (symbol, allowed) in RETIRED.iter().zip(ZONE_ALLOWED.iter()) {
-                assert!(
-                    production.contains(&format!("fn {symbol}")),
-                    "rollback zone violated: fn {symbol} was deleted (design §4.3 keeps it)"
-                );
-                let count = production.matches(symbol).count();
-                assert_eq!(
-                    count, *allowed,
-                    "{symbol} appears {count} times in assets.rs (allowed: {allowed}) — a \
-                     call site re-attached the retired rc writer (niubash#359 ratchet)"
-                );
-            }
+            zone_production.push_str(&strip_test_modules(&raw));
+            zone_production.push('\n');
+            zone_files_seen += 1;
         } else {
             // EVERY other production file — including its #[cfg(test)]
             // modules: the integration surface must not exercise the
@@ -820,6 +815,22 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
                 );
             }
         }
+    }
+    assert_eq!(
+        zone_files_seen, 2,
+        "expected both assets.rs and assets_rc_blocks.rs in rollback zone walk"
+    );
+    for (symbol, allowed) in RETIRED.iter().zip(ZONE_ALLOWED.iter()) {
+        assert!(
+            zone_production.contains(&format!("fn {symbol}")),
+            "rollback zone violated: fn {symbol} was deleted (design §4.3 keeps it)"
+        );
+        let count = zone_production.matches(symbol).count();
+        assert_eq!(
+            count, *allowed,
+            "{symbol} appears {count} times in assets.rs + assets_rc_blocks.rs (allowed: {allowed}) — a \
+             call site re-attached the retired rc writer (niubash#359 ratchet)"
+        );
     }
 
     // The setup wizard's whole-file writer stays (1.4.3 converges it to

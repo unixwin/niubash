@@ -210,9 +210,15 @@ Interpreting the result:
   `gitbash` mode is implemented as "use `$SHELL`". No config field; the V2 CLI
   settings and core config have no shell key.
 - **Set it to niu:** launch from niu, or persist `SHELL` to the user
-  environment (`[Environment]::SetEnvironmentVariable('SHELL',
-  "$env:LOCALAPPDATA\Programs\Niubash\niu.exe", 'User')` in PowerShell) to
-  cover every launch path. Nothing else is read.
+  environment in PowerShell to cover every launch path. Nothing else is read.
+
+  ```powershell
+  [Environment]::SetEnvironmentVariable('SHELL',
+      "$env:LOCALAPPDATA\Programs\Niubash\winuxcmd\bin\bash.exe", 'User')
+  ```
+
+  For an all-users install, use
+  `"$env:ProgramFiles\Niubash\winuxcmd\bin\bash.exe"` instead.
 - **Failure mode:** falls to `which("bash")` -> `System32\bash.exe` -> **Linux**.
 - **Separate code path:** the self-updater resolves
   `git --exec-path` up three levels plus `bin\bash.exe` and refuses to update
@@ -276,7 +282,9 @@ Interpreting the result:
 
 - **Mechanism:** explicit. `terminal.shell.program` names the shell, and the
   agent uses that terminal.
-- **Set it to niu:** point `terminal.shell.program` at `niu.exe`.
+- **Set it to niu:** point `terminal.shell.program` at
+  `%LOCALAPPDATA%\Programs\Niubash\winuxcmd\bin\bash.exe` (or
+  `%ProgramFiles%\Niubash\winuxcmd\bin\bash.exe` for an all-users install).
 - **Source:** settings in use on this machine.
 
 #### Goose
@@ -285,10 +293,9 @@ Interpreting the result:
   `GOOSE_SHELL`, defaults to `cmd`, and dispatches argument style by file
   name: `pwsh`/`powershell` get `-Command`, `cmd` gets `/C`, and **every other
   name gets `-c`** — which is exactly niu's one-shot syntax.
-- **Set it to niu:** persist `GOOSE_SHELL` to the niu path (same
-  `[Environment]::SetEnvironmentVariable` pattern as `$SHELL` above), open a
-  new terminal, run `goose`, and have it execute any command — the output is
-  bash dialect, not cmd.
+- **Set it to niu:** persist `GOOSE_SHELL` to the same `bash.exe` path as
+  in the `$SHELL` example above, open a new terminal, run `goose`, and have it
+  execute any command — the output is bash dialect, not cmd.
 - **Source:** source-verified (2026-10-21 HEAD):
   `block/goose` `crates/goose/src/agents/platform_extensions/developer/shell.rs`,
   `windows_shell()` and the argument dispatch. Not yet run per-machine; the
@@ -321,10 +328,18 @@ var HX = ["C:\\Program Files\\Git\\bin\\bash.exe",
 - **Set it to niu:** the hardcoded candidates stay unclaimed (the #398 ruling
   again), so today the `which("git")` arm is the one that lands on niu's
   `winuxcmd\bin\bash.exe` — fix the entry directory once and the whole family
-  follows. For explicit control, point the automation profile at niu:
-  `terminal.integrated.automationProfile.windows` =
-  `{"path": "<niubash>\\niu.exe", "args": []}`. Agents that shell out through
-  the automation profile inherit it.
+  follows. For explicit control in `settings.json`, point a named profile under
+  `terminal.integrated.profiles.windows` (paired with
+  `terminal.integrated.defaultProfile.windows`) or
+  `terminal.integrated.automationProfile.windows` at the absolute `bash.exe`
+  path (never bare `bash`, which System32's WSL launcher or Git for Windows
+  can preempt):
+  `{"terminal.integrated.profiles.windows": {"Niubash": {"path": "${env:LOCALAPPDATA}\\Programs\\Niubash\\winuxcmd\\bin\\bash.exe", "args": []}}, "terminal.integrated.defaultProfile.windows": "Niubash"}`
+  or
+  `"terminal.integrated.automationProfile.windows": {"path": "${env:LOCALAPPDATA}\\Programs\\Niubash\\winuxcmd\\bin\\bash.exe", "args": []}`
+  (use `${env:ProgramFiles}\\Niubash\\winuxcmd\\bin\\bash.exe` for an
+  all-users install). Agents that shell out through the automation profile
+  inherit it.
 - **Failure mode:** PowerShell, or cmd if neither is configured.
 - **Source:** the probe sequence above was read out of ZCode's `app.asar`
   locally — ZCode is the family's verified member; the rest share the
@@ -436,8 +451,10 @@ beyond the generic guidance: no per-machine run and no read selector yet.
 OpenHands typically executes inside a container/sandbox, and Junie runs
 inside JetBrains IDEs — whether the host terminal's shell configuration
 reaches their command execution is exactly the open question (for Junie, a
-first probe is pointing the IDE's built-in terminal at `niu.exe` and running
-the verify command through it). The four-mechanism table and the verify
+first probe is pointing the IDE's built-in terminal at
+`%LOCALAPPDATA%\Programs\Niubash\winuxcmd\bin\bash.exe` — or
+`%ProgramFiles%\Niubash\winuxcmd\bin\bash.exe` for an all-users install — and
+running the verify command through it). The four-mechanism table and the verify
 command above are the self-serve route; field reports welcome.
 
 ## What niu provides, and what is still open

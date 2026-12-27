@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (16 source files)
+## Per-File Ownership Ledger (19 source files)
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |
@@ -30,14 +30,20 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
 | `column_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Multi-column grid menu wrapper over reedline `ColumnarMenu` with two-step stop rule and `menu_open` flag. |
 | `command.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (command-position fallback) | Collects PATH/builtin command names and cache invalidation for interactive command-position TAB & `CommandProbe`; yields to engine compspecs. |
 | `completer.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | Delegates to `rubash` (with `$VAR` early path) | Top-level reedline `Completer`: for `$VAR` words `complete_input` may return early via `VariableCompleter::complete` before checking `has_compspec`; otherwise queries `rubash` (`NIU_COMPDEFS` -> GNU compspec) authoritatively and falls back to host tables/paths only when no compspec owns the command. |
-| `cycle_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | `select` (zsh menu-select) and `cycle` menu interaction state machine, frozen snapshot, and 2D grid navigation. |
+| `completer_helpers.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | No | Compdef parsing, quoting, and path escaping helpers extracted from `completer.rs`; does not synthesize candidates. |
+| `cycle_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | `select` (zsh menu-select) and `cycle` menu interaction state machine, frozen snapshot, and menu rendering. |
+| `cycle_menu_grid.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Pure 2D grid geometry and zsh `domenuselect` cursor movement math extracted from `cycle_menu.rs`; never produces candidates. |
+| `cycle_menu_render.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Menu rendering helpers (`render_vertical_cells`) and `impl Menu for CycleMenu` extracted from `cycle_menu.rs`; never produces candidates. |
 | `external.rs` | 宿主专属产品面 (Host-only product surface) | niubash | Yes (host TOML tables only) | Loads bundle/user TOML completion definitions (`CommandCompletionPlugin`); strictly subordinate to GNU `complete` compspecs. |
+| `external_cache.rs` | 宿主专属产品面 (Host-only product surface) | niubash | No | Disk/memory cache key, TTL/mtime freshness, and parsed-cache path helpers extracted from `external.rs`; never produces candidates. |
 | `file_colors.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Parses `LS_COLORS` and applies ANSI styling to already-produced filesystem candidates. |
 | `gnu_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Opt-in literal GNU readline transcript-list menu (`NIU_COMPLETION_STYLE=gnu`): columnar layout and repaint only. |
 | `insert_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | First-TAB longest-common-prefix stop wrapper for `NIU_COMPLETION_INTERACTION=insert`. |
 | `menu_open.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Shared `AtomicBool` menu-open adapter so ghost-text autosuggest stands down while any menu is open. |
 | `mod.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | No | Shared module wiring, `CompletionMatchMode`, `CompletionBehavior`, `CompletionContext`, and `ShellWord` helpers. |
 | `path.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (cached path fallback) | Session-keyed `DirListing` cache and interactive filesystem completion (drive letters, menu labels) used when no compspec owns the argument. |
+| `path_cache.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Session-keyed `DirListing` cache, `ExecFingerprint` revalidation, and `entry_is_executable` helpers extracted from `path.rs`; never produces candidates. |
+| `path_glob.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Pure glob/extglob pattern matching helpers (`*`, `?`, `[...]`, `@/?/*/+/!()`) extracted from `path.rs` for interactive filename filtering. |
 | `sources.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (readline widgets `M-~`/`M-@`) | Host-owned sources for GNU readline's explicit `complete-username` (`M-~`) and `complete-hostname` (`M-@`) widgets. |
 | `variables.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (variable completion) | Interactive `$VAR` completion called from `complete_input` (`completer.rs:781-787`) before `has_compspec` / `complete_detailed`; matching variables return early even when the command has an engine compspec (documented current exception). |
 | `winuxcmd_assets.rs` | 宿主专属产品面 (Host-only product surface) | niubash | Yes (embedded applet tables) | Compiled `include_str!` fallback definitions for bundled WinuxCmd applets; never overrides GNU `complete`. |

@@ -92,7 +92,8 @@ fn main() {
     // host's stdio is unchanged.
     #[cfg(windows)]
     clear_std_handle_inheritance();
-    let mut command = Command::new(&shell);
+    let launch_shell = resolve_launch_path(&shell);
+    let mut command = Command::new(&launch_shell);
     niubash_runtime::console_guard::suppress_orphan_console(&mut command);
     match forwarded_invocation_name(env::args_os().next().as_deref()) {
         Some(invoked_as) => {
@@ -102,20 +103,43 @@ fn main() {
             command.env_remove("NIU_INVOKED_AS");
         }
     }
-    let status = command
+    command
         .args(env::args_os().skip(1))
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
+        .stderr(Stdio::inherit());
 
+    // POSIX hosts replace the shim with the shell instead of spawning a
+    // child and relaying its status. GNU bash is the process its caller
+    // started: `$$` is the pid the caller sees in `$!`, signals sent to
+    // that pid reach the shell, and a shell killed by a signal reports
+    // 128+N to `wait` (the spawn-and-relay shape reported 1 and kept a
+    // second process alive for every `bash`/`sh` invocation). `exec`
+    // only returns on failure.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        let error = command.exec();
+        let _ = writeln!(
+            io::stderr(),
+            "bash shim: failed to start {}: {error}",
+            launch_shell.display()
+        );
+        std::process::exit(126);
+    }
+
+    // Windows has no exec: spawn the host and relay its exit status.
+    #[cfg(not(unix))]
+    let status = command.status();
+
+    #[cfg(not(unix))]
     match status {
         Ok(status) => std::process::exit(status.code().unwrap_or(1)),
         Err(error) => {
             let _ = writeln!(
                 io::stderr(),
                 "bash shim: failed to start {}: {error}",
-                shell.display()
+                launch_shell.display()
             );
             std::process::exit(126);
         }
@@ -159,6 +183,18 @@ fn interactive_launch_wanted() -> bool {
     false
 }
 
+/// Resolve a bare executable filename (empty lexical parent, e.g. `NIU_SHELL=niu`)
+/// against the current working directory before `Command::new`, so launching an
+/// accepted same-installation bare `NIU_SHELL` does not fall back to `PATH` (#1353).
+fn resolve_launch_path(shell: &Path) -> PathBuf {
+    if !shell.is_absolute() && shell.parent().is_none_or(|p| p.as_os_str().is_empty()) {
+        if let Ok(cwd) = env::current_dir() {
+            return cwd.join(shell);
+        }
+    }
+    shell.to_path_buf()
+}
+
 /// The shell executable names the locate chain looks for.
 #[cfg(windows)]
 const SHELL_EXE_NAMES: [&str; 1] = ["niu.exe"];
@@ -195,8 +231,12 @@ fn inherited_niu_shell_matches_installation(candidate: &Path, current_exe: Optio
     if !current_is_packaged {
         return true;
     }
-    let candidate_root = niubash_runtime::shell_links::find_installation_root(candidate);
+    // Canonicalize relative NIU_SHELL paths before resolving their installation
+    // root; otherwise a bare relative path like `niu` has an empty parent and
+    // fails to match the packaged shim's installation root (#1353).
     let norm = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let resolved_candidate = norm(candidate);
+    let candidate_root = niubash_runtime::shell_links::find_installation_root(&resolved_candidate);
     norm(&candidate_root) == norm(&current_root)
 }
 

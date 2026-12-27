@@ -1,4 +1,4 @@
-use super::{forwarded_invocation_name, locate_shell_with, SHELL_EXE_NAMES};
+use super::{forwarded_invocation_name, locate_shell_with, resolve_launch_path, SHELL_EXE_NAMES};
 use std::fs;
 
 #[test]
@@ -110,8 +110,33 @@ fn locate_shell_rejects_cross_installation_niu_shell_and_keeps_same_installation
     assert_eq!(resolved, Some(niu_b.clone()));
 
     // Same-installation NIU_SHELL stays honored for nested shells.
-    let resolved_same = locate_shell_with(Some(&niu_b), Some(&shim_b), None, None);
-    assert_eq!(resolved_same, Some(niu_b));
+    // Use a distinct filename inside installation B so the assertion proves
+    // NIU_SHELL itself was accepted rather than falling back to root_b/niu (#1353).
+    let custom_niu_b = root_b.join("niu-nested-custom");
+    fs::write(&custom_niu_b, b"").unwrap();
+    let resolved_same = locate_shell_with(Some(&custom_niu_b), Some(&shim_b), None, None);
+    assert_eq!(resolved_same, Some(custom_niu_b));
+
+    // Relative NIU_SHELL pointing into the same installation must not be
+    // rejected just because its lexical parent is empty/relative (#1353).
+    let rel_base = std::env::current_dir()
+        .unwrap()
+        .join(format!("target/.tmp-bash-shim-rel-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&rel_base);
+    let rel_niu = rel_base.join(shell_name);
+    let rel_custom = rel_base.join("niu-rel-custom");
+    let rel_shim = rel_base.join("winuxcmd").join("bin").join("bash.exe");
+    fs::create_dir_all(rel_shim.parent().unwrap()).unwrap();
+    fs::write(&rel_niu, b"").unwrap();
+    fs::write(&rel_custom, b"").unwrap();
+    fs::write(&rel_shim, b"").unwrap();
+    let rel_arg = std::path::PathBuf::from(format!(
+        "target/.tmp-bash-shim-rel-{}/niu-rel-custom",
+        std::process::id()
+    ));
+    let resolved_rel = locate_shell_with(Some(&rel_arg), Some(&rel_shim), None, None);
+    let _ = fs::remove_dir_all(&rel_base);
+    assert_eq!(resolved_rel, Some(rel_arg));
 
     // Unpackaged dev layout without a sibling winuxcmd/ tree still honors NIU_SHELL.
     let dev_root = base.join("dev_target");
@@ -121,4 +146,17 @@ fn locate_shell_rejects_cross_installation_niu_shell_and_keeps_same_installation
     let resolved_dev = locate_shell_with(Some(&niu_a), Some(&dev_shim), None, None);
     assert_eq!(resolved_dev, Some(niu_a));
     let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn resolve_launch_path_qualifies_bare_name_against_cwd() {
+    let cwd = std::env::current_dir().unwrap();
+    let bare = std::path::Path::new("niu-bare-custom");
+    assert_eq!(resolve_launch_path(bare), cwd.join(bare));
+
+    let rel_with_dir = std::path::Path::new("./niu-bare-custom");
+    assert_eq!(resolve_launch_path(rel_with_dir), rel_with_dir);
+
+    let abs = cwd.join("niu-bare-custom");
+    assert_eq!(resolve_launch_path(&abs), abs);
 }
