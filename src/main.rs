@@ -2062,7 +2062,9 @@ fn run_plugin_command(args: &[String]) -> anyhow::Result<()> {
     };
 
     match subcommand.as_str() {
-        "-h" | "--help" => {
+        // `help` is accepted as a word like the sibling families do
+        // (`niu config help`, `niu skill help`, `niu plugin recipe help`).
+        "-h" | "--help" | "help" => {
             print_plugin_usage();
             Ok(())
         }
@@ -2284,7 +2286,7 @@ fn run_plugin_source_command(args: &[String]) -> anyhow::Result<()> {
         return Ok(());
     };
     match verb.as_str() {
-        "-h" | "--help" => {
+        "-h" | "--help" | "help" => {
             print_plugin_source_usage();
             Ok(())
         }
@@ -2676,6 +2678,15 @@ fn run_plugin_source_remove_command(args: &[String]) -> anyhow::Result<()> {
 }
 
 fn run_plugin_source_update_command(args: &[String]) -> anyhow::Result<()> {
+    // `niu plugin update --help` / `-h` answers the usage instead of
+    // falling into the option parser's "unknown plugin source option".
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "-h" | "--help"))
+    {
+        print_plugin_source_usage();
+        return Ok(());
+    }
     let parsed = parse_plugin_source_args(args)?;
     let Some(id) = parsed.target.clone() else {
         // No id: update every git-origin source to its ref's tip (the
@@ -3697,7 +3708,7 @@ fn print_config_usage() {
     println!();
     println!("Settings:");
     println!("  {COMPLETION_STYLE_KEY}       NIU_COMPLETION_STYLE (gnu|ide|column|list|inline)");
-    println!("  {COMPLETION_INTERACTION_KEY} NIU_COMPLETION_INTERACTION (insert|cycle)");
+    println!("  {COMPLETION_INTERACTION_KEY} NIU_COMPLETION_INTERACTION (insert|cycle|select)");
     println!("  command-not-found-hint      NIU_COMMAND_NOT_FOUND_HINT (off|wpm)");
     println!("  {RC_POLICY_KEY}     NIU_RC_POLICY (primary-only|bashrc-fallback)");
     println!("  {EDITOR_MODE_KEY}           $INPUTRC/~/.inputrc `set editing-mode vi|emacs`");
@@ -4233,6 +4244,15 @@ fn parse_timeout_seconds(raw: &str) -> anyhow::Result<std::time::Duration> {
 /// mutating sync path or turn it into an error at every shell launch.
 fn run_plugin_sync_command(args: &[String]) -> anyhow::Result<()> {
     if args.iter().any(|arg| arg == "--bootstrap") {
+        return Ok(());
+    }
+    // `niu plugin sync --help` / `-h` answers the usage instead of
+    // falling into the option parser's "unknown plugin sync option".
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "-h" | "--help"))
+    {
+        print_plugin_usage();
         return Ok(());
     }
     let mut prune = false;
