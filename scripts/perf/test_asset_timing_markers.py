@@ -104,6 +104,13 @@ class PromptMarkers(unittest.TestCase):
         self.assertEqual((round(result[0]), round(result[1]), result[2:5]),
                          (1345, 1350, ("ok", "ok", "")))
 
+    def test_background_output_after_undo_keeps_live_editor_evidence(self):
+        result = measure([(10, START), (500, "status")],
+                         [(20, START), (500, "status")], echo=True)
+        self.assertEqual(result[2:4], ("ok", "ok"))
+        self.assertEqual((round(result[0]), round(result[1])), (15, 10))
+        self.assertIn("aborted", result[4])
+
 
 if __name__ == "__main__":
     unittest.main()

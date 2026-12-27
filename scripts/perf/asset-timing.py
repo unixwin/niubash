@@ -537,12 +537,17 @@ class ConptySession:
             before = self.display
         self.write("x")
         deleted = False
+        restored = False
         while time.monotonic() < deadline:
             with self.lock:
                 if self.marker == SENT_PROMPT:
                     break
                 current = self.display
-            if not deleted and current is not before:
+            if deleted:
+                # Background output may follow a completed edit and undo.
+                # Keep that evidence while waiting for a possible late END.
+                restored = restored or current == before
+            elif current is not before:
                 changed = [(old.rstrip(), new.rstrip())
                            for old, new in zip(before, current) if old != new]
                 if len(changed) == 1:
@@ -556,7 +561,7 @@ class ConptySession:
         if not deleted:
             self.write("\x7f")
         with self.lock:
-            return (deleted and self.display == before
+            return (deleted and (restored or self.display == before)
                     and self.marker == SENT_PROMPT_START)
 
     def close(self):
