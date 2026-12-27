@@ -287,7 +287,7 @@ pub(super) fn claude_shell_is_shim_face(path: &Path, shim_payload: Option<&Path>
 }
 
 /// Whether `path` runs niu (niubash#1031): execute it with `-c` printing
-/// `$NIU_SHELL` and see whether it answers with a niu path. Only used
+/// `$NIU_SHELL` and check for a tagged, existing niu path. Only used
 /// when the static identity checks already failed, so a foreign bash is
 /// probed at most once per doctor run — a shim face from another build
 /// (bytes unlike both niu.exe and the staged payload) is still niu by
@@ -296,9 +296,11 @@ pub(super) fn claude_shell_is_shim_face(path: &Path, shim_payload: Option<&Path>
 /// timeout.
 pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
     const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+    const TAG: &str = "__NIU_DOCTOR_SHELL__=";
     let mut child = match std::process::Command::new(path)
         .arg("-c")
-        .arg("printf '%s\\n' \"$NIU_SHELL\"")
+        // Start a fresh line even if the startup file left a partial banner.
+        .arg(format!("printf '\\n{TAG}%s\\n' \"$NIU_SHELL\""))
         .env_remove("NIU_SHELL")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
@@ -319,16 +321,16 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
             use std::io::BufRead;
             let mut reader = std::io::BufReader::new(out);
             let mut line = Vec::new();
-            // Skip leading whitespace-only lines (e.g. from an inherited NIU_ENV)
-            // and publish the first non-empty line immediately without waiting for EOF,
-            // then keep draining stdout so trailing wrapper output never triggers SIGPIPE.
+            // Ignore blank lines and other startup output from NIU_ENV.
+            // Publish the tagged response before EOF, then drain trailing
+            // output so the wrapper can finish writing without SIGPIPE.
             loop {
                 line.clear();
                 match reader.read_until(b'\n', &mut line) {
                     Ok(0) | Err(_) => break,
                     Ok(_) => {
-                        if !String::from_utf8_lossy(&line).trim().is_empty() {
-                            let _ = tx.send(std::mem::take(&mut line));
+                        if line.starts_with(TAG.as_bytes()) {
+                            let _ = tx.send(line.split_off(TAG.len()));
                             sent = true;
                             let _ = std::io::copy(&mut reader, &mut std::io::sink());
                             break;
@@ -363,11 +365,11 @@ pub(super) fn probe_shell_reports_niu(path: &Path) -> bool {
         return false;
     };
     let text = String::from_utf8_lossy(&output);
-    let text = text.trim();
-    !text.is_empty()
-        && std::path::Path::new(text)
-            .file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case("niu.exe") || n.eq_ignore_ascii_case("niu"))
+    let reported = Path::new(text.trim_end_matches(['\r', '\n']));
+    reported
+        .file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case("niu.exe") || n.eq_ignore_ascii_case("niu"))
+        && reported.is_file()
 }
 
 /// The niu `bash.exe` to suggest (niubash#1031): `bin\bash.exe` beside

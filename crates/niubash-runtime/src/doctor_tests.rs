@@ -456,9 +456,22 @@ while IFS= read -r line; do printf '%s\n' "$line"; done < "${0%/*}/answer.txt"
         std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
     let answer = dir.path().join("answer.txt");
-    std::fs::write(&answer, format!("\n  \t\r\n{}\r\n", niu.display())).unwrap();
+    let response = format!("__NIU_DOCTOR_SHELL__={}\r\n", niu.display());
+    std::fs::write(&answer, format!("\n  \t\r\n{response}")).unwrap();
     assert!(probe_shell_reports_niu(&probe));
     std::fs::write(&answer, "\n  \t\r\n").unwrap();
+    assert!(!probe_shell_reports_niu(&probe));
+
+    // An NIU_ENV banner must not replace the actual answer. Startup
+    // output alone must not count, even if it names a real executable.
+    std::fs::write(&answer, format!("ready\n{response}")).unwrap();
+    assert!(probe_shell_reports_niu(&probe));
+    std::fs::write(&answer, format!("{}\n", niu.display())).unwrap();
+    assert!(!probe_shell_reports_niu(&probe));
+
+    // A stale setting can still have the right basename.
+    std::fs::remove_file(&niu).unwrap();
+    std::fs::write(&answer, response).unwrap();
     assert!(!probe_shell_reports_niu(&probe));
 }
 
