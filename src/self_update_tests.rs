@@ -1120,3 +1120,51 @@ fn busy_check_keeps_real_shell_and_uncertain_parent() {
     assert_eq!(holders(), 1, "ambiguous payload");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// Refs #1354. The snapshot deliberately omits images for both hand-off PIDs.
+/// Parent identity must still work in arbitrary enumeration order.
+/// Run with cargo test --bin niu busy_snapshot_with_unqueried_handoff_images
+#[test]
+fn busy_snapshot_with_unqueried_handoff_images() {
+    let install = temp_installer_path("busy-snapshot");
+    let root = install.as_path();
+    let payload = niubash_runtime::shell_links::shim_payload_path(root);
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::write(root.join("niu.exe"), b"shell").unwrap();
+    std::fs::write(&payload, b"forwarder").unwrap();
+    for dir in ["winuxcmd/bin", "winuxcmd/usr/bin"] {
+        for face in ["bash.exe", "sh.exe"] {
+            let shim = root.join(dir).join(face);
+            std::fs::create_dir_all(shim.parent().unwrap()).unwrap();
+            std::fs::copy(&payload, &shim).unwrap();
+            let mut entries = vec![
+                ProcessImageEntry {
+                    pid: 30,
+                    parent_pid: 20,
+                    image: None,
+                },
+                ProcessImageEntry {
+                    pid: 10,
+                    parent_pid: 1,
+                    image: Some(shim.clone()),
+                },
+                ProcessImageEntry {
+                    pid: 20,
+                    parent_pid: 10,
+                    image: None,
+                },
+            ];
+            let count =
+                |rows: &[ProcessImageEntry]| count_holding_install_images(root, rows, &[30, 20]);
+            assert_eq!(count(&entries), 0, "{shim:?}");
+            entries.push(ProcessImageEntry {
+                pid: 40,
+                parent_pid: 1,
+                image: Some(shim),
+            });
+            entries.reverse();
+            assert_eq!(count(&entries), 1);
+        }
+    }
+    std::fs::remove_dir_all(install).unwrap();
+}

@@ -813,10 +813,6 @@ fn run_installer_and_wait(program: &Path, parameters: &str) -> Result<i32> {
     }
 }
 
-/// The executable names inside `install_dir` that the installer payload
-/// replaces and a running session can hold mapped: the shell itself
-/// (`niu.exe`) and the bash/sh faces the relinker hardlinks onto it, in the
-/// two directories the payload stages them in.
 /// The forwarding shim faces inside `install_dir` that the installer payload
 /// replaces (`winuxcmd\bin` and `winuxcmd\usr\bin`, `bash.exe` and `sh.exe`).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -834,6 +830,10 @@ fn forwarding_shim_paths(install_dir: &Path) -> Vec<PathBuf> {
     names
 }
 
+/// The executable names inside `install_dir` that the installer payload
+/// replaces and a running session can hold mapped: the shell itself
+/// (`niu.exe`) and the bash/sh faces the relinker hardlinks onto it, in the
+/// two directories the payload stages them in.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn install_executable_paths(install_dir: &Path) -> Vec<PathBuf> {
     let mut names = vec![install_dir.join("niu.exe")];
@@ -992,10 +992,6 @@ fn copy_file(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
-/// How many processes outside `exclude` run one of `install_dir`'s
-/// payload-replaced executables (`None` when the process table cannot be
-/// read). A holder keeps its image's file object mapped, which blocks the
-/// installer's DeleteFile of that name and rolls the update back.
 /// One live process observed during the busy-install pre-flight scan.
 #[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Clone)]
@@ -1082,6 +1078,10 @@ fn count_holding_install_images(
         .count()
 }
 
+/// How many processes outside `exclude` run one of `install_dir`'s
+/// payload-replaced executables (`None` when the process table cannot be
+/// read). A holder keeps its image's file object mapped, which blocks the
+/// installer's DeleteFile of that name and rolls the update back.
 #[cfg(windows)]
 fn sessions_holding_install_images(install_dir: &Path, exclude: &[u32]) -> Option<usize> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
