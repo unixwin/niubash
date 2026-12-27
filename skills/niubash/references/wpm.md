@@ -20,6 +20,7 @@ When the commands resolve, compare the active installation and package state.
 winuxcmd --version
 winuxcmd --list-all
 wpm --version
+wpm --help
 wpm installed
 wpm links list
 wpm index status
@@ -27,8 +28,9 @@ wpm index status
 
 `winuxcmd --list-all` lists registered commands. A registered command can
 lack a link, and a shell built-in or another installation can take precedence.
-`wpm installed` can merge user and machine entries. Use `--scope user` or
-`--scope machine` to narrow it, and `--root <dir>` to select a specific root.
+`wpm installed` can merge user and machine entries. If local help lists
+`--scope`, select `--scope user` or `--scope machine` to narrow the results.
+Use `--root <dir>` to select a specific root.
 
 ## Locate and install a package
 
@@ -67,5 +69,5 @@ is missing, compare scopes, PATH order, package entries and links.
 | --- | --- |
 | Niubash host | `niu update` (alias `niu --self-update`) |
 | WinuxCmd core | `wpm update winuxcmd`. A machine-wide core can require `--scope machine` and elevation |
-| Additional package | Check `wpm outdated`, then `wpm update <package>` for the selected scope |
+| Additional package | Check `wpm outdated`. Use `wpm update <package>` only if local help supports it. Some versions list only `wpm update winuxcmd` |
 | Package index | `wpm index update` |
