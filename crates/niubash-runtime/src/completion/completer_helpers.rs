@@ -26,10 +26,13 @@ fn colon_completion_prefix<'a>(typed: &'a str, env: &HashMap<String, String>) ->
 }
 
 fn should_append_completion_whitespace(completion: &str) -> bool {
-    let value = completion
-        .trim_end_matches('"')
-        .trim_end_matches('\'')
-        .trim_end();
+    let unquoted = completion.trim_end_matches('"').trim_end_matches('\'');
+    let value = unquoted.trim_end();
+    // A backslash escaping a trailing blank is part of the filename,
+    // not a directory separator. Paired backslashes escape each other.
+    if value.ends_with('\\') && unquoted[value.len()..].starts_with([' ', '\t']) {
+        return value.bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 1;
+    }
     !(value.ends_with('/') || value.ends_with('\\'))
 }
 
