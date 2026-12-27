@@ -257,7 +257,7 @@ fn pty_gate_s2_default_fallback_preserves_filename_argument() {
     ] {
         let rc = format!(
             r#"
-probe() {{ printf '%s|%s|%s' "$#" "$1" "$2" >args.txt; }}
+probe() {{ printf '%s|%s|%s' "$#" "$1" "$2" >args.txt && echo ARGS_WRITTEN_1434; }}
 _empty() {{ COMPREPLY=(); }}
 {registration}
 "#
@@ -268,7 +268,8 @@ _empty() {{ COMPREPLY=(); }}
         s.send("probe alph");
         s.send(TAB);
         s.press_enter();
-        s.expect_prompt();
+        // A prompt repaint can arrive before the command writes its arguments.
+        s.expect("ARGS_WRITTEN_1434");
         let args = std::fs::read_to_string(s.start().join("args.txt")).unwrap();
         assert_eq!(args, expected, "registration: {registration:?}");
         eprintln!("Tab+Enter {registration:?} -> {args}");
