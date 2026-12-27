@@ -17,6 +17,28 @@ Keep a sibling rubash checkout with its existing Bash upstream fixture:
 The runner can be pointed at another Bash upstream checkout with
 `BASH_UPSTREAM_DIR`, but it must stay external to the niubash repository.
 
+## Why the counts are 83 and 86
+
+The [compatibility matrix](../src/rubash-bash-compat-matrix.md) records a
+historical Rubash run over 83 GNU Bash `*.tests` files. The Niubash gate
+counts `run-*` scripts instead. By default it excludes `run-all`,
+`run-minimal` and `run-gprof`.
+
+On the GNU Bash 5.3.20 fixture (`9c465866`), 81 runners each cover one
+`*.tests` file. `run-dirstack` covers two, `dstack.tests` and
+`dstack2.tests`. Four more runners use other inputs.
+
+| Runner | Input |
+| --- | --- |
+| `run-array2` | `array-at-star` |
+| `run-dollars` | `dollar-at-star` |
+| `run-execscript` | `execscript` |
+| `run-input-test` | `input-line.sh` |
+
+That gives 83 test files (81 + 2) and 86 runners (81 + 1 + 4). Use the
+86-runner result below to assess the Niubash binary under test. The historical
+Rubash count alone cannot establish that result.
+
 ## Run command
 
 Run through the installed Niubash command runner:
