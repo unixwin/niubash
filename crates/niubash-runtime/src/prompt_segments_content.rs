@@ -222,7 +222,7 @@ pub(super) fn short_dir(path: &Path) -> String {
     let path_str = path.to_string_lossy();
     if let Some(home) = home {
         let home_str = home.to_string_lossy();
-        if let Some(rest) = path_str.strip_prefix(&*home_str) {
+        if let Some(rest) = strip_home_prefix(&path_str, &home_str) {
             if rest.is_empty() {
                 return "~".to_string();
             }
@@ -236,6 +236,36 @@ pub(super) fn short_dir(path: &Path) -> String {
         }
     }
     path_str.to_string()
+}
+
+/// Strip the home directory prefix from `path` under the platform's path
+/// comparison rules. Windows compares paths case-insensitively and accepts
+/// either separator, and `SetCurrentDirectory` keeps the spelling the user
+/// typed (`cd c:/users/me` leaves `c:\users\me` as the process cwd), so the
+/// old byte-exact prefix test missed the home directory there and the Dir
+/// segment printed the full path instead of `~`. A match must end on a
+/// component boundary, so `C:\Users\me` never swallows `C:\Users\me2`.
+fn strip_home_prefix<'a>(path: &'a str, home: &str) -> Option<&'a str> {
+    if let Some(rest) = path.strip_prefix(home) {
+        return Some(rest);
+    }
+    if !cfg!(windows) {
+        return None;
+    }
+    let fold = |value: &str| value.replace('/', "\\").to_ascii_lowercase();
+    let folded_path = fold(path);
+    let folded_home = fold(home);
+    let folded_home = folded_home.trim_end_matches('\\');
+    if folded_home.is_empty() {
+        return None;
+    }
+    let rest = folded_path.strip_prefix(folded_home)?;
+    if !(rest.is_empty() || rest.starts_with('\\')) {
+        return None;
+    }
+    // ASCII case folding and `/`→`\` both preserve byte length, so the
+    // folded prefix length indexes the original string.
+    path.get(folded_home.len()..)
 }
 
 /// The Vcs segment body: `branch` / `branch*` (dirty) / short SHA (detached),
