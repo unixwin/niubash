@@ -4221,6 +4221,7 @@ fn render_left_of(prompt: &PromptBackend) -> String {
 /// by the r70 slice-4 PTY pins); a disowned job leaves.
 #[test]
 fn issue2859_background_jobs_segment_follows_session_jobs() {
+    let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut shell = test_shell(HookConfig::default());
     shell.prompt = PromptBackend::Segments(SegmentPromptAdapter::new(SegmentPrompt::new(
         SegmentPromptConfig {
