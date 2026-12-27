@@ -4,6 +4,33 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.9] - 2026-12-26
+
+### Highlights
+
+- Ships with rubash 1.5.9 and WinuxCmd 1.2.10 — see each project's own changelog for their changes.
+- Engine rollup (rubash 1.5.9): 338 PRs merged since rubash v1.5.8 — a 70-PR performance wave (zero-allocation fast paths across expansion, printf/echo, declare, arithmetic, pattern matching and the executor core), 62 fixes, and a 197-PR structural split wave.
+- The README's first screen was redesigned around the Niuling mascot (#1400), and the official Scoop bucket is now the primary documented install path (#1421).
+- 60 niubash PRs merged since the v1.5.8 tag, dominated by the #894 module-extraction split wave below.
+
+### Fixed
+
+- Shim and shell links: the bash shim rejects a cross-installation inherited `NIU_SHELL` (#1352) and canonicalizes a relative `NIU_SHELL` before the root check (#1357); shim copies are staged before parking and orphaned `.niu-old` faces self-heal (#1358); relink and the orphan sweep are serialized with an install-level lock (#1366).
+- Interactive entrypoints point at bash.exe: the Windows Terminal fragment commandline (#1348) and the installer/docs shell entrypoints (#1346).
+- Syntax highlighting indexes PATH commands exposed through symlinks (#1332).
+- Build: `find_in_path` probes Windows PATHEXT/.exe and honors WINDRES (#1350).
+- CI: the console_window_gate is serialized under the nextest ci profile (#1337), and Cargo.lock records rubash-token-str so locked CI resolves again (#1378).
+- Completion: scp completion preserves the remote host (#1329).
+
+### Changed
+
+- Module-extraction split wave (#894 code governance, 33 PRs): #1334, #1335, #1336, #1338, #1340, #1343, #1344, #1351, #1370, #1371, #1372, #1373, #1374, #1375, #1376, #1377, #1380, #1383, #1384, #1385, #1386, #1387, #1388, #1389, #1390, #1392, #1395, #1396, #1413, #1414, #1415, #1416, #1417
+- Highlighting and completion no longer rescan PATH per keystroke; the WinuxCmd applet tables are built at compile time (#1379).
+- README follow-ups to the redesign: the 1/25 comparison and all expiring numbers removed (#1404), the star-card line shortened to fit (#1409) and the card then replaced with a WinuxCmd card (#1410), the VHS-source placeholder link dropped (#1411), and the code-size / commit-count tables dropped with the contributor wall refreshed (#1412).
+- Release chores: the Scoop manifest was bumped to 1.5.8 (#1328), gawk is pinned to the native UCRT build 5.4.2-unixwin1 (#1326), and the automated version bump gained version-gate coverage (#1327).
+- Tests: the SHELLOPTS edit-mode assertion is aligned with the engine (#1399), `niu -s -- x y` option-terminator semantics are pinned (#1367), and the remote-path completion host test is aligned with the engine's literal-backslash ruling (#1341).
+- Docs snapshots refreshed (#1364, #1365).
+
 ## [1.5.8] - 2026-12-18
 
 ### Highlights
