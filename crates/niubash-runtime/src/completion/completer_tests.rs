@@ -404,6 +404,33 @@ fn issue837_engine_nospace_policy_reaches_suggestions() {
 }
 
 #[test]
+fn fallback_escaped_trailing_blank_keeps_argument_separator() {
+    let state = Arc::new(Mutex::new(CompletionState::new(PathBuf::from("."))));
+    let completer = NiubashCompleter::new(state);
+    let context = CompletionContext::new(PathBuf::new(), "cmd al".to_string(), 6);
+    for (path, append) in [
+        ("alpha ", true),
+        ("alpha\t", true),
+        ("alpha  ", true),
+        ("alpha /", false),
+    ] {
+        let text = crate::completion::path::format_shell_path(path, None);
+        for suppress in [false, true] {
+            let mut result = CompletionResult::with_descriptions(vec![text.clone()], vec![None]);
+            result.suppress_append = suppress;
+            let suggestions = completer.format_completions_for(result, &context);
+            assert_eq!(
+                suggestions[0].append_whitespace,
+                append && !suppress,
+                "{text:?}"
+            );
+        }
+    }
+    assert!(!should_append_completion_whitespace("alpha\\"));
+    assert!(!should_append_completion_whitespace("alpha\\\\ "));
+}
+
+#[test]
 fn issue837_format_completions_carries_descriptions_and_suppress_append() {
     // The shaping half of the contract: a CompletionResult
     // built the way the engine leg now builds it (descriptions

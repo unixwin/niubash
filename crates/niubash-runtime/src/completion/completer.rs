@@ -845,12 +845,19 @@ impl NiubashCompleter {
                         // keep the old behavior — the GNU-faithful
                         // display-side fallback, never a fabricated
                         // class.
+                        use crate::completion::CandidateKind::{Directory, File, Symlink};
                         let mut texts = Vec::new();
                         let mut descriptions = Vec::new();
                         let mut styles = Vec::new();
+                        let quote_paths = outcome.policy.filenames_intent
+                            && outcome.policy.filename_quoting_desired;
+                        let quote = quote_paths
+                            .then(|| context.get_current_shell_word())
+                            .flatten()
+                            .and_then(|word| word.quote);
                         for candidate in outcome.candidates {
                             let mut text = candidate.text;
-                            if candidate.kind == Some(crate::completion::CandidateKind::Directory)
+                            if candidate.kind == Some(Directory)
                                 && !text.ends_with('/')
                                 && !text.ends_with('\\')
                             {
@@ -862,6 +869,15 @@ impl NiubashCompleter {
                                     .as_ref()
                                     .and_then(|colors| colors.style_for(kind, &text))
                             }));
+                            // A default fallback supplies raw paths. Quote only
+                            // classified filenames, leaving mixed COMPREPLY text
+                            // and explicit -o noquote registrations untouched.
+                            if quote_paths
+                                && matches!(candidate.kind, Some(File | Directory | Symlink))
+                                && text.contains([' ', '\t'])
+                            {
+                                text = super::path::format_shell_path(&text, quote);
+                            }
                             texts.push(text);
                             descriptions.push(candidate.description);
                         }

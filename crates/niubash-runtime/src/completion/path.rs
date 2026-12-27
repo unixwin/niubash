@@ -457,7 +457,7 @@ fn shell_escape_path(value: &str) -> String {
     escaped
 }
 
-fn format_shell_path(value: &str, quote: Option<char>) -> String {
+pub(super) fn format_shell_path(value: &str, quote: Option<char>) -> String {
     match quote {
         Some('\'') => format!("'{}'", value.replace('\'', "'\\''")),
         Some('"') => format!("\"{}\"", escape_double_quoted_path(value)),
