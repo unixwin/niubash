@@ -5057,6 +5057,30 @@ fn run_bound_macro_or_widget(
     SentinelOutcome::Resumed
 }
 
+// The host resumes after the widget, outside the editor's Enter handler.
+// Apply the same validator and the configured history policy before handing
+// a completed line to the normal Signal::Success path.
+fn prepare_macro_accept(shell: &Rc<RefCell<Shell>>, editor: &mut Reedline, line: &str) -> bool {
+    if matches!(
+        ReplValidator::new(shell.clone()).validate(line),
+        ValidationResult::Incomplete
+    ) {
+        editor.run_edit_commands(&[EditCommand::InsertNewline]);
+        return false;
+    }
+    let excluded = history_exclusion_prefix(shell.borrow().history_ignore_space_prefixed)
+        .is_some_and(|prefix| line.starts_with(&prefix));
+    if !line.is_empty() && !excluded {
+        let mut entry = ruline::HistoryItem::from_command_line(line);
+        entry.session_id = editor.get_history_session_id();
+        if let Err(err) = editor.history_mut().save(entry) {
+            eprintln!("niu: cannot save history: {err}");
+        }
+    }
+    editor.run_edit_commands(&[EditCommand::Clear]);
+    true
+}
+
 /// Decode an engine macro's stored byte text into reedline key
 /// combinations for [`ReedlineEvent::KeySequence`] replay (K3).
 ///
@@ -8186,7 +8210,7 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // when this iteration ends. Windows-only effect.
         let _foreground_ctrl_c_watch = crate::ctrl_c::ForegroundWatch::arm();
 
-        match signal {
+        let signal = match signal {
             Ok(Signal::HostCommand(payload)) => {
                 // reedline 0.50 delivers ReedlineEvent::ExecuteHostCommand
                 // as Signal::HostCommand (enums.rs:38-42 "passthrough
@@ -8197,10 +8221,16 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                 // signal, so a pending multi-line continuation stays
                 // intact around the widget run.
                 match run_bound_macro_or_widget(&shell, &mut line_editor, &payload) {
-                    SentinelOutcome::Resumed => flush_repl_output(),
+                    SentinelOutcome::Resumed => {
+                        flush_repl_output();
+                        continue;
+                    }
                     // niubash#834: the drop was already surfaced by
                     // the runner; just redraw like a resumed widget.
-                    SentinelOutcome::DeadWidget => flush_repl_output(),
+                    SentinelOutcome::DeadWidget => {
+                        flush_repl_output();
+                        continue;
+                    }
                     // niubash#977: the bind -x widget was unwound by
                     // an untrapped SIGINT while the tty was in cooked
                     // mode (read_line had returned, raw mode off) —
@@ -8234,6 +8264,15 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                         }
                         continue;
                     }
+                    SentinelOutcome::Accept(Some(buffer))
+                        if payload.starts_with(CONDITIONAL_ACCEPT_PREFIX) =>
+                    {
+                        flush_repl_output();
+                        if !prepare_macro_accept(&shell, &mut line_editor, &buffer) {
+                            continue;
+                        }
+                        Ok(Signal::Success(buffer))
+                    }
                     SentinelOutcome::Accept(Some(buffer)) => {
                         // A widget that accepts from a host-command
                         // keypress submits its buffer as ordinary input.
@@ -8258,11 +8297,14 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                         if let Some(status) = jump {
                             end_editor_session_for_jump(&shell, status);
                         }
+                        continue;
                     }
-                    SentinelOutcome::Accept(None) => {}
-                    SentinelOutcome::NotSentinel => {}
+                    SentinelOutcome::Accept(None) | SentinelOutcome::NotSentinel => continue,
                 }
             }
+            other => other,
+        };
+        match signal {
             Ok(Signal::Success(buffer)) => {
                 let mut line = buffer.trim_end_matches(['\r', '\n']).to_string();
                 // niubash#775: GNU keeps the accepted line in rl_line_buffer

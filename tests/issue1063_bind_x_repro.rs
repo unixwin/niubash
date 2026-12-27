@@ -93,3 +93,51 @@ bind -m emacs -x '"\C-x\C-_A1\a": pick_line'
     session.send_line("exit");
     assert_eq!(session.wait_exit(), 0, "{}", session.transcript());
 }
+
+fn spawn_macro_accept(label: &str) -> NiuSession {
+    let mut rc = driver::default_rc();
+    rc.push_str(
+        r#"
+bind -m emacs '"\C-x\C-_A0\a": accept-line'
+bind -m emacs '"\C-r": "\C-x\C-_A1\a\C-x\C-_A0\a"'
+bind -m emacs -x '"\C-x\C-_A1\a": :'
+"#,
+    );
+    let mut session = NiuSession::spawn_custom(label, &rc, &[], (100, 30), DEFAULT_TIMEOUT);
+    session.wait_ready();
+    session
+}
+
+#[test]
+fn bind_x_macro_accept_keeps_incomplete_input_editable() {
+    if !require_pty_or_skip("bind_x_macro_accept_keeps_incomplete_input_editable") {
+        return;
+    }
+    let mut session = spawn_macro_accept("macro-continue");
+    session.send("echo \"unfinished_$((680+682))");
+    session.send("\u{12}");
+    session.expect_continuation();
+    session.send_line("done\"");
+    session.expect("unfinished_1362");
+    session.expect_prompt();
+    session.send_line("exit");
+    assert_eq!(session.wait_exit(), 0, "{}", session.transcript());
+}
+
+#[test]
+fn bind_x_macro_accept_records_the_command_for_recall() {
+    if !require_pty_or_skip("bind_x_macro_accept_records_the_command_for_recall") {
+        return;
+    }
+    let mut session = spawn_macro_accept("macro-history");
+    session.send("echo recalled_$((680+682))");
+    session.send("\u{12}");
+    session.expect("recalled_1362");
+    session.expect_prompt();
+    session.send("\u{1b}[A");
+    session.send_line("_again");
+    session.expect("recalled_1362_again");
+    session.expect_prompt();
+    session.send_line("exit");
+    assert_eq!(session.wait_exit(), 0, "{}", session.transcript());
+}

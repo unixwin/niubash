@@ -167,7 +167,8 @@ with tempfile.TemporaryDirectory() as tmp:
         after = log.read_bytes()
         print("after selection", after)
         send("\r", 2)
-        print("after second Enter", log.read_bytes())
+        second = log.read_bytes()
+        print("after second Enter", second)
         send("ATUIN_SHELL=bash atuin search -i 2>picked.txt\r", 1.5)
         send("AGAIN1362", 1)
         send("\r", 2)
@@ -177,7 +178,7 @@ with tempfile.TemporaryDirectory() as tmp:
         print("shell exit", p.exitstatus)
         assert control == b"__atuin_accept__:echo AGAIN1362 >> replay.log\n"
         assert p.exitstatus == 0
-        if after != b"AGAIN1362\n" * 2:
+        if after != b"AGAIN1362\n" * 2 or second != after:
             sys.exit("Ctrl+R did not replay the selected command exactly once")
     finally:
         p.close(force=True)
