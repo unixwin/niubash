@@ -44,11 +44,17 @@ impl VariableCompleter {
         for key in env_vars.keys() {
             all_vars.push(key.clone());
         }
+        // Every exported variable lives in both tables, so the merged list
+        // carries duplicates; one variable must appear once in the menu.
+        all_vars.sort();
+        all_vars.dedup();
 
-        // Filter variables that start with the name
+        // Filter variables that start with the name. GNU's
+        // `all_variables_matching_prefix` is a case-sensitive prefix test
+        // (variables.c), the same rule `complete_names` applies below.
         let matches: Vec<String> = all_vars
             .into_iter()
-            .filter(|var| var.to_lowercase().starts_with(&var_name.to_lowercase()))
+            .filter(|var| var.starts_with(var_name))
             .map(|var| {
                 // Preserve the $ prefix in the completion
                 if word.starts_with("${") {
