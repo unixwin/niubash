@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (19 source files)
+## Per-File Ownership Ledger (23 source files)
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |
@@ -44,6 +44,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
 | `path.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (cached path fallback) | Session-keyed `DirListing` cache and interactive filesystem completion (drive letters, menu labels) used when no compspec owns the argument. |
 | `path_cache.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Session-keyed `DirListing` cache, `ExecFingerprint` revalidation, and `entry_is_executable` helpers extracted from `path.rs`; never produces candidates. |
 | `path_glob.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Pure glob/extglob pattern matching helpers (`*`, `?`, `[...]`, `@/?/*/+/!()`) extracted from `path.rs` for interactive filename filtering. |
+| `path_simulated.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Simulated `/dev` and `/proc` namespace completion helpers extracted from `path.rs` (Refs #627 / #894); delegates to the engine's special-path registry. |
 | `sources.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (readline widgets `M-~`/`M-@`) | Host-owned sources for GNU readline's explicit `complete-username` (`M-~`) and `complete-hostname` (`M-@`) widgets. |
 | `variables.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (variable completion) | Interactive `$VAR` completion called from `complete_input` (`completer.rs:781-787`) before `has_compspec` / `complete_detailed`; matching variables return early even when the command has an engine compspec (documented current exception). |
 | `winuxcmd_assets.rs` | 宿主专属产品面 (Host-only product surface) | niubash | Yes (embedded applet tables) | Compiled `include_str!` fallback definitions for bundled WinuxCmd applets; never overrides GNU `complete`. |
