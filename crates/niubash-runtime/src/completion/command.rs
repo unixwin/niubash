@@ -412,19 +412,24 @@ fn executable_command_name(entry: &std::fs::DirEntry) -> Option<String> {
 
     let file_name = entry.file_name().to_string_lossy().to_string();
 
-    // Recognise Windows executables and shell scripts.
+    // Recognise Windows executables and shell scripts. Extension matching
+    // is case-insensitive: Windows resolves `arp` to System32's `ARP.EXE`
+    // regardless of case, so a case-sensitive suffix test dropped every
+    // upper-case executable (ARP.EXE, HOSTNAME.EXE, ROUTE.EXE, PING.EXE, …)
+    // from command completion.
     // Extensionless files in PATH are skipped because
     // Windows PATH dirs commonly contain LICENSE, README,
     // etc. Extensionless tools like dsh are covered by
     // the common-commands list.
-    let is_executable = file_name.ends_with(".exe")
-        || file_name.ends_with(".bat")
-        || file_name.ends_with(".cmd")
-        || file_name.ends_with(".ps1")
-        || file_name.ends_with(".sh")
-        || file_name.ends_with(".bash")
-        || file_name.ends_with(".zsh")
-        || file_name.ends_with(".niubash");
+    let lower_name = file_name.to_ascii_lowercase();
+    let is_executable = lower_name.ends_with(".exe")
+        || lower_name.ends_with(".bat")
+        || lower_name.ends_with(".cmd")
+        || lower_name.ends_with(".ps1")
+        || lower_name.ends_with(".sh")
+        || lower_name.ends_with(".bash")
+        || lower_name.ends_with(".zsh")
+        || lower_name.ends_with(".niubash");
 
     if !is_executable {
         return None;
