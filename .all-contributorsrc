@@ -652,6 +652,33 @@
         "code",
         "bug"
       ]
+    },
+    {
+      "login": "LarrySha",
+      "name": "LarrySha",
+      "avatar_url": "https://avatars.githubusercontent.com/u/28479738?v=4",
+      "profile": "https://github.com/LarrySha",
+      "contributions": [
+        "bug"
+      ]
+    },
+    {
+      "login": "rlin-flex",
+      "name": "rlin-flex",
+      "avatar_url": "https://avatars.githubusercontent.com/u/184341679?v=4",
+      "profile": "https://github.com/rlin-flex",
+      "contributions": [
+        "bug"
+      ]
+    },
+    {
+      "login": "zxc1114095097-maker",
+      "name": "zxc1114095097-maker",
+      "avatar_url": "https://avatars.githubusercontent.com/u/332352869?v=4",
+      "profile": "https://github.com/zxc1114095097-maker",
+      "contributions": [
+        "bug"
+      ]
     }
   ]
 }
