@@ -783,6 +783,8 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
     let assets_path = manifest.join("crates/niubash-runtime/src/plugins/assets.rs");
     let assets_rc_blocks_path =
         manifest.join("crates/niubash-runtime/src/plugins/assets_rc_blocks.rs");
+    let assets_rc_blocks_remove_path =
+        manifest.join("crates/niubash-runtime/src/plugins/assets_rc_blocks_remove.rs");
     let assets_tests_path = manifest.join("crates/niubash-runtime/src/plugins/assets_tests.rs");
     let mut zone_production = String::new();
     let mut zone_files_seen = 0usize;
@@ -794,7 +796,10 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
         }
         let raw = fs::read_to_string(path).unwrap();
         let display = path.strip_prefix(&manifest).unwrap_or(path).display();
-        if path == &assets_path || path == &assets_rc_blocks_path {
+        if path == &assets_path
+            || path == &assets_rc_blocks_path
+            || path == &assets_rc_blocks_remove_path
+        {
             // The rollback zone spans assets.rs and its included managed-RC-block
             // slice assets_rc_blocks.rs (#894): the writers EXIST (small-diff
             // rollback contract) and are referenced ONLY by the zone-internal
@@ -817,8 +822,8 @@ fn case_359_12_retired_writers_have_no_verb_call_sites() {
         }
     }
     assert_eq!(
-        zone_files_seen, 2,
-        "expected both assets.rs and assets_rc_blocks.rs in rollback zone walk"
+        zone_files_seen, 3,
+        "expected assets.rs, assets_rc_blocks.rs, and assets_rc_blocks_remove.rs in rollback zone walk"
     );
     for (symbol, allowed) in RETIRED.iter().zip(ZONE_ALLOWED.iter()) {
         assert!(
