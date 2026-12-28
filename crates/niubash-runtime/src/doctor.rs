@@ -496,7 +496,7 @@ pub fn run_doctor(skill_files: &[crate::skill::SkillFile]) -> anyhow::Result<()>
     writeln!(
         out,
         "  {info} completion interact {}{interaction_origin} — change with: \
-         `export NIU_COMPLETION_INTERACTION=insert|cycle` \
+         `export NIU_COMPLETION_INTERACTION=insert|cycle|select` \
          in the environment or ~/.niubashrc",
         interaction.as_str()
     )?;
