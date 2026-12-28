@@ -797,6 +797,162 @@ mod issue747_tests {
     }
 }
 
+/// Slash-drive completion: `/c/...` is a first-class spelling in the shell
+/// (command operands are normalized through `shell_path_to_host_path`), so
+/// completion must walk the directory the same spelling opens.
+#[cfg(windows)]
+mod slash_drive_completion_tests {
+    use super::super::*;
+
+    fn ctx(dir: &Path, input: &str) -> CompletionContext {
+        CompletionContext::new(dir.to_path_buf(), input.to_string(), input.len())
+    }
+
+    fn complete_values(dir: &Path, input: &str) -> Vec<String> {
+        let context = ctx(dir, input);
+        PathCompleter::complete(&context)
+            .unwrap()
+            .map(|result| result.completions)
+            .unwrap_or_default()
+    }
+
+    fn seed_dir() -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "niubash-slash-drive-completion-{}-{}",
+            std::process::id(),
+            nanos
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("alpha.txt"), "x").unwrap();
+        std::fs::write(dir.join("beta.txt"), "x").unwrap();
+        dir
+    }
+
+    /// The `/c/Users/...` spelling of a host path, on the drive it lives on.
+    fn slash_drive(path: &Path) -> Option<String> {
+        let text = path.to_string_lossy().replace('\\', "/");
+        let bytes = text.as_bytes();
+        if bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && bytes[2] == b'/'
+        {
+            Some(format!(
+                "/{}{}",
+                (bytes[0] as char).to_ascii_lowercase(),
+                &text[2..]
+            ))
+        } else {
+            None
+        }
+    }
+
+    #[test]
+    fn slash_drive_directory_resolves_to_its_drive_path() {
+        let query =
+            PathQuery::from_word(Path::new("C:/"), "/c/Users/", None, &std::env::temp_dir());
+        assert_eq!(query.base_dir, PathBuf::from("C:/Users"));
+        assert_eq!(query.display_prefix, "/c/Users/");
+        assert_eq!(query.prefix, "");
+
+        let query =
+            PathQuery::from_word(Path::new("C:/"), "/c/Users/me", None, &std::env::temp_dir());
+        assert_eq!(query.base_dir, PathBuf::from("C:/Users"));
+        assert_eq!(query.prefix, "me");
+    }
+
+    #[test]
+    fn slash_drive_prefix_lists_entries_under_the_typed_spelling() {
+        let dir = seed_dir();
+        let Some(slash) = slash_drive(&dir) else {
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
+        };
+        let values = complete_values(
+            &dir,
+            &format!("ls {}", shell_escape_path(&format!("{slash}/al"))),
+        );
+        let expected = shell_escape_path(&format!("{slash}/alpha.txt"));
+        assert_eq!(values, vec![expected]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn slash_drive_directory_word_lists_children() {
+        let dir = seed_dir();
+        let Some(slash) = slash_drive(&dir) else {
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
+        };
+        let mut values = complete_values(
+            &dir,
+            &format!("ls {}", shell_escape_path(&format!("{slash}/"))),
+        );
+        values.sort();
+        let mut expected = vec![
+            shell_escape_path(&format!("{slash}/alpha.txt")),
+            shell_escape_path(&format!("{slash}/beta.txt")),
+        ];
+        expected.sort();
+        assert_eq!(values, expected);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn bare_slash_drive_word_completes_to_the_drive_root() {
+        let dir = seed_dir();
+        let Some(slash) = slash_drive(&dir) else {
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
+        };
+        let letter = slash.chars().nth(1).unwrap();
+        let values = complete_values(&dir, &format!("ls /{letter}"));
+        assert_eq!(values, vec![format!("/{letter}/")]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn bare_drive_spec_word_completes_to_the_drive_root() {
+        let dir = seed_dir();
+        let Some(slash) = slash_drive(&dir) else {
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
+        };
+        let letter = slash.chars().nth(1).unwrap().to_ascii_uppercase();
+        let values = complete_values(&dir, &format!("ls {letter}:"));
+        assert_eq!(values, vec![format!("{letter}:/")]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 /// Regression pin for niubash#1449: bare `~` and `~name` (no path separator)
 /// complete to `~/` and matching `~user/` entries instead of returning empty.
 mod bare_tilde_completion_tests {

@@ -22,6 +22,74 @@ mod tests {
     }
 
     #[test]
+    fn dollar_completion_dedupes_and_matches_case_sensitively() {
+        // Mutates the process env: serialize with every other env-touching
+        // test (Windows env races — wt61).
+        let _env_lock = crate::test_support::PROCESS_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("NIU_TEST_DUP_VAR", "1");
+        let mut env_vars = HashMap::new();
+        // An exported variable sits in both the process environment and the
+        // session table; the old merge pushed it twice.
+        env_vars.insert("NIU_TEST_DUP_VAR".to_string(), "1".to_string());
+        env_vars.insert("NIU_TEST_DUP_VAR_EXTRA".to_string(), "2".to_string());
+
+        let input = "echo $NIU_TEST_DUP_VAR";
+        let context = crate::completion::CompletionContext::new(
+            std::path::PathBuf::from("."),
+            input.to_string(),
+            input.len(),
+        );
+        let result = VariableCompleter::complete(&context, &env_vars)
+            .unwrap()
+            .expect("a $-prefixed prefix completes");
+        assert_eq!(
+            result.completions,
+            vec![
+                "$NIU_TEST_DUP_VAR".to_string(),
+                "$NIU_TEST_DUP_VAR_EXTRA".to_string(),
+            ],
+            "one variable is offered once, whatever tables it lives in"
+        );
+
+        // The `${` spelling is preserved, same as `complete_names`.
+        let braced_input = "echo ${NIU_TEST_DUP_VAR";
+        let braced_context = crate::completion::CompletionContext::new(
+            std::path::PathBuf::from("."),
+            braced_input.to_string(),
+            braced_input.len(),
+        );
+        let braced = VariableCompleter::complete(&braced_context, &env_vars)
+            .unwrap()
+            .expect("a ${-prefixed prefix completes");
+        assert_eq!(
+            braced.completions,
+            vec![
+                "${NIU_TEST_DUP_VAR}".to_string(),
+                "${NIU_TEST_DUP_VAR_EXTRA}".to_string(),
+            ]
+        );
+
+        // Case-sensitive, like GNU's all_variables_matching_prefix: `$ho`
+        // does not match `$HOME`.
+        let lower_input = "echo $niu_test_dup_var";
+        let lower_context = crate::completion::CompletionContext::new(
+            std::path::PathBuf::from("."),
+            lower_input.to_string(),
+            lower_input.len(),
+        );
+        assert!(
+            VariableCompleter::complete(&lower_context, &env_vars)
+                .unwrap()
+                .is_none(),
+            "a lowercase prefix must not match uppercase variables"
+        );
+
+        std::env::remove_var("NIU_TEST_DUP_VAR");
+    }
+
+    #[test]
     fn burndown_complete_variable_names_follow_variable_completion_function() {
         // bashline.c:2568 variable_completion_function: a bare name
         // completes bare names; `$`/`${` prefixes are preserved.

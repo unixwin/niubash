@@ -243,16 +243,27 @@ pub fn migrate_legacy_mirrors() -> anyhow::Result<Option<MirrorMigrationReport>>
 /// `/` so `git` replaces the full `https://github.com/` prefix cleanly
 /// (the "paste it and it works" bar, §14.8).
 fn normalize_git_base(url: &str) -> anyhow::Result<String> {
-    let url = url.trim().trim_end_matches('/');
-    if !url.starts_with("https://") && !url.starts_with("http://") {
+    let trimmed = url.trim();
+    let Some((scheme, rest)) = trimmed.split_once("://") else {
         anyhow::bail!(
-            "mirror url must start with https:// (or http:// for a local proxy): '{url}'"
+            "mirror url must start with https:// (or http:// for a local proxy): '{trimmed}'"
+        );
+    };
+    if !scheme.eq_ignore_ascii_case("https") && !scheme.eq_ignore_ascii_case("http") {
+        anyhow::bail!(
+            "mirror url must start with https:// (or http:// for a local proxy): '{trimmed}'"
         );
     }
-    if url == "https://" || url == "http://" {
-        anyhow::bail!("mirror url has no host");
+    let rest = rest.trim_end_matches('/');
+    // A scheme with no authority (`https://`, `https:///path`) names no
+    // host. The old check compared against "https://" after the trailing
+    // slashes had already been stripped, so it could never fire: the bare
+    // scheme fell into the "must start with https://" arm and the error
+    // echoed the mangled `'https:'`.
+    if rest.is_empty() || rest.starts_with('/') {
+        anyhow::bail!("mirror url has no host: '{trimmed}'");
     }
-    Ok(format!("{url}/"))
+    Ok(format!("{}://{rest}/", scheme.to_ascii_lowercase()))
 }
 
 /// Switch to direct connection (`niu plugin mirror set none`). Preserves

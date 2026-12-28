@@ -182,6 +182,39 @@ mod tests {
             .unwrap_or(false));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn windows_path_scan_accepts_upper_case_executable_extensions() {
+        // System32 ships ARP.EXE, HOSTNAME.EXE, ROUTE.EXE, PING.EXE, … with
+        // upper-case extensions; Windows resolves `arp` to `ARP.EXE`
+        // regardless of case, so completion must offer it too.
+        let _process_lock = crate::test_support::PROCESS_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        for name in [
+            "NIU-UPPER-PROBE.EXE",
+            "niu-mixed-probe.Bat",
+            "niu-lower-probe.cmd",
+        ] {
+            std::fs::write(dir.path().join(name), "@echo off\r\n").unwrap();
+        }
+        let _path = PathEnvGuard::prepend(dir.path());
+        let commands = CommandCompleter::get_all_commands();
+        assert!(
+            commands.contains(&"NIU-UPPER-PROBE".to_string()),
+            "upper-case .EXE must complete: {commands:?}"
+        );
+        assert!(
+            commands.contains(&"niu-mixed-probe".to_string()),
+            "mixed-case .Bat must complete: {commands:?}"
+        );
+        assert!(
+            commands.contains(&"niu-lower-probe".to_string()),
+            "lower-case .cmd must complete: {commands:?}"
+        );
+    }
+
     #[test]
     fn command_completion_respects_case_sensitivity_and_result_cap() {
         let ctx = CompletionContext::with_behavior(

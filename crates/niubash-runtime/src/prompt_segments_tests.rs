@@ -114,6 +114,40 @@ fn short_dir_preserves_non_home_paths() {
     assert_eq!(s, "C:\\");
 }
 
+#[cfg(windows)]
+#[test]
+fn short_dir_abbreviates_home_spelled_with_other_case_or_separators() {
+    // Windows keeps the spelling a `cd` used in the process cwd
+    // (`cd c:/users/me` leaves `c:\users\me`), so the home abbreviation
+    // must compare case-insensitively and accept either separator.
+    let _process_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let home = unique_temp_dir("niubash-segment-case-home");
+    std::fs::create_dir_all(home.join("proj")).unwrap();
+    let _home = EnvGuard::set("HOME", &home.to_string_lossy());
+    let canonical = shell_home_dir().unwrap();
+    let sep = std::path::MAIN_SEPARATOR;
+    let canonical_text = canonical.to_string_lossy().into_owned();
+
+    let lower_forward = format!("{}/proj", canonical_text.to_lowercase().replace('\\', "/"));
+    assert_eq!(
+        short_dir(Path::new(&lower_forward)),
+        format!("~{sep}proj"),
+        "a lower-case forward-slash spelling still abbreviates"
+    );
+
+    let upper = canonical_text.to_uppercase();
+    assert_eq!(
+        short_dir(&Path::new(&upper).join("proj")),
+        format!("~{sep}proj"),
+        "an upper-case spelling still abbreviates"
+    );
+
+    // A sibling that merely shares the home prefix stays absolute.
+    let sibling = format!("{canonical_text}-sibling");
+    assert_eq!(short_dir(Path::new(&sibling)), sibling);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 #[test]
 fn lean_preset_has_correct_elements() {
     let cfg = SegmentPromptConfig::from_preset(SegmentPreset::Lean, "\u{276f}");

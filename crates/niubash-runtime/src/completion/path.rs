@@ -85,6 +85,14 @@ impl PathCompleter {
             }
         }
 
+        // A bare drive-root word (`/c`, the compatibility spelling of the
+        // `C:/` root, or `C:` itself) names no entry of `/` or of the
+        // current directory for the walk below: answer the drive root itself
+        // with its trailing slash, like any directory word.
+        #[cfg(windows)]
+        if let Some(completed) = bare_drive_root_completion(word, quote) {
+            return Ok(Some(CompletionResult::new(vec![completed])));
+        }
         let query = PathQuery::from_word(&context.current_dir, word, quote, &context.tmp_base);
 
         // niubash#627: the /dev and /proc namespaces are simulated by
@@ -443,8 +451,45 @@ impl PartialOrd for PathCandidate {
     }
 }
 
+/// A bare drive-root word completes to the drive root with its trailing
+/// slash: `/c` (the compatibility slash-drive spelling) and `C:` (the native
+/// drive spec) both name `C:/`, and neither is an entry of `/` or of the
+/// current directory for the directory walk to find.
+#[cfg(windows)]
+fn bare_drive_root_completion(word: &str, quote: Option<char>) -> Option<String> {
+    let bytes = word.as_bytes();
+    let slash_drive = bytes.len() == 2 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic();
+    if slash_drive || is_windows_drive_only(word) {
+        return Some(format_shell_path(&format!("{word}/"), quote));
+    }
+    None
+}
+
+/// A compatibility slash-drive directory (`/c`, `/c/Users`) names the same
+/// directory as its native form (`C:/`, `C:/Users`): the host's command
+/// normalizer translates `/c/...` operands the same way
+/// (`shell_path_to_host_path`), so completion must walk the directory the
+/// command would actually open.
+#[cfg(windows)]
+fn resolve_slash_drive_dir(dir_part: &str) -> Option<PathBuf> {
+    let normalized = dir_part.replace('\\', "/");
+    let bytes = normalized.as_bytes();
+    let drive_only = bytes.len() == 2 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic();
+    let drive_rooted =
+        bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b'/';
+    if drive_only || drive_rooted {
+        Some(PathBuf::from(shell_path_to_host_path(&normalized)))
+    } else {
+        None
+    }
+}
+
 fn resolve_base_dir(current_dir: &Path, dir_part: &str, tmp_base: &Path) -> PathBuf {
     if let Some(path) = resolve_logical_shell_path(dir_part, tmp_base) {
+        return path;
+    }
+    #[cfg(windows)]
+    if let Some(path) = resolve_slash_drive_dir(dir_part) {
         return path;
     }
     if let Some(path) = expand_tilde_path(dir_part) {
