@@ -130,7 +130,10 @@ impl AssociationStatus {
         };
         lines.push(format!(".sh   handler candidates : {sh_list}"));
         lines.push(format!(".bash handler candidates : {bash_list}"));
-        lines.push(format!(".sh   user default       : {default_display}"));
+        // Scope-neutral label: the same render() prints under both the user
+        // and the machine scope header, and only the user scope has a
+        // per-user UserChoice value (the value itself names the source).
+        lines.push(format!(".sh   default            : {default_display}"));
         lines.push(format!("this install registered  : {reg_display}"));
         lines.join("\n")
     }
