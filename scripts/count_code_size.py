@@ -74,8 +74,8 @@ def _char_literal_end(line: str, start: int) -> int | None:
             if end != -1 and end + 1 < n and line[end + 1] == "'":
                 return end + 2
             return None
-        if j + 2 < n and line[j] == "x" and line[j + 2] == "'":
-            return j + 3
+        if j + 3 < n and line[j] == "x" and line[j + 3] == "'":
+            return j + 4
         if j + 1 < n and line[j + 1] == "'":
             return j + 2
     return None

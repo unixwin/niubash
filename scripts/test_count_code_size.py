@@ -68,6 +68,21 @@ class CountCodeSizeTests(unittest.TestCase):
         self.assertEqual(counts.physical, 4)
         self.assertEqual(counts.net, 4)
 
+    def test_count_rust_lines_hex_char_literal_keeps_quote_state(self) -> None:
+        # Regression (CodeRabbit review): the `\x` arm checked the closing
+        # quote one digit early, so `'\x41'` never consumed its closing
+        # tick; the tick paired with the next literal's opening tick and
+        # the `"` became a persistent string opener, counting the
+        # comment-only line as code (3 net instead of 2).
+        sample = [
+            "fn main() { let _ = ['\\x41','\"'];\n",
+            "    // comment only\n",
+            "}\n",
+        ]
+        counts = ccs.count_rust_lines(sample)
+        self.assertEqual(counts.physical, 3)
+        self.assertEqual(counts.net, 2)
+
     def test_split_inline_test_block_ignores_external_path_mod(self) -> None:
         lines = [
             "pub fn a() {}\n",
