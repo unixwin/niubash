@@ -878,7 +878,10 @@ mod slash_drive_completion_tests {
                 dir.display()
             );
         };
-        let values = complete_values(&dir, &format!("ls {}", shell_escape_path(&format!("{slash}/al"))));
+        let values = complete_values(
+            &dir,
+            &format!("ls {}", shell_escape_path(&format!("{slash}/al"))),
+        );
         let expected = shell_escape_path(&format!("{slash}/alpha.txt"));
         assert_eq!(values, vec![expected]);
         let _ = std::fs::remove_dir_all(dir);
