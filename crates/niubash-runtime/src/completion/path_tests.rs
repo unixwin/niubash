@@ -869,9 +869,16 @@ mod slash_drive_completion_tests {
     fn slash_drive_prefix_lists_entries_under_the_typed_spelling() {
         let dir = seed_dir();
         let Some(slash) = slash_drive(&dir) else {
-            return;
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
         };
-        let values = complete_values(&dir, &format!("ls {slash}/al"));
+        let values = complete_values(&dir, &format!("ls {}", shell_escape_path(&format!("{slash}/al"))));
         let expected = shell_escape_path(&format!("{slash}/alpha.txt"));
         assert_eq!(values, vec![expected]);
         let _ = std::fs::remove_dir_all(dir);
@@ -881,9 +888,19 @@ mod slash_drive_completion_tests {
     fn slash_drive_directory_word_lists_children() {
         let dir = seed_dir();
         let Some(slash) = slash_drive(&dir) else {
-            return;
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
         };
-        let mut values = complete_values(&dir, &format!("ls {slash}/"));
+        let mut values = complete_values(
+            &dir,
+            &format!("ls {}", shell_escape_path(&format!("{slash}/"))),
+        );
         values.sort();
         let mut expected = vec![
             shell_escape_path(&format!("{slash}/alpha.txt")),
@@ -898,7 +915,14 @@ mod slash_drive_completion_tests {
     fn bare_slash_drive_word_completes_to_the_drive_root() {
         let dir = seed_dir();
         let Some(slash) = slash_drive(&dir) else {
-            return;
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
         };
         let letter = slash.chars().nth(1).unwrap();
         let values = complete_values(&dir, &format!("ls /{letter}"));
@@ -910,7 +934,14 @@ mod slash_drive_completion_tests {
     fn bare_drive_spec_word_completes_to_the_drive_root() {
         let dir = seed_dir();
         let Some(slash) = slash_drive(&dir) else {
-            return;
+            // Fail loudly instead of silently passing: without a drive
+            // prefix these tests cannot exercise slash-drive completion
+            // at all (CodeRabbit review on #1454).
+            let _ = std::fs::remove_dir_all(&dir);
+            panic!(
+                "slash-drive completion tests need a drive-backed temp dir, got {}",
+                dir.display()
+            );
         };
         let letter = slash.chars().nth(1).unwrap().to_ascii_uppercase();
         let values = complete_values(&dir, &format!("ls {letter}:"));
