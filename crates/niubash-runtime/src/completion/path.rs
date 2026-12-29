@@ -55,6 +55,38 @@ fn is_virtual_host_path(_path: &Path) -> bool {
     false
 }
 
+fn bare_tilde_candidates(word: &str, context: &CompletionContext) -> Option<CompletionResult> {
+    let rest = word.strip_prefix('~')?;
+    if rest.contains(['/', '\\']) {
+        return None;
+    }
+    let file_colors = context.file_colors.as_ref();
+    if rest.is_empty() {
+        let candidate = PathCandidate::new(
+            ListedKind::Directory,
+            "",
+            "~",
+            None,
+            kind_style(file_colors, true, "~"),
+        );
+        return Some(candidates_result(vec![candidate]));
+    }
+    let mut candidates: Vec<PathCandidate> = super::sources::default_usernames()
+        .into_iter()
+        .filter(|user| user.starts_with(rest))
+        .map(|user| {
+            let name = format!("~{user}");
+            let style = kind_style(file_colors, true, &name);
+            PathCandidate::new(ListedKind::Directory, "", &name, None, style)
+        })
+        .collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    candidates.sort();
+    Some(candidates_result(candidates))
+}
+
 /// Path completer
 pub struct PathCompleter;
 
@@ -71,6 +103,19 @@ impl PathCompleter {
             .get_command_name()
             .as_deref()
             .is_some_and(is_directory_only_command);
+        // niubash#1449: handle bare `~` and `~name` (no path separator) before
+        // PathQuery treats them as literal entries in the current directory.
+        // The token value has lost a leading escape. Keep a literal \~
+        // on the ordinary directory walk, even when it names a user.
+        let escaped_tilde = shell_word
+            .as_ref()
+            .is_some_and(|w| w.raw.starts_with(r"\~"));
+        if quote.is_none() && !escaped_tilde {
+            if let Some(result) = bare_tilde_candidates(word, context) {
+                return Ok(Some(result));
+            }
+        }
+
         // A bare drive-root word (`/c`, the compatibility spelling of the
         // `C:/` root, or `C:` itself) names no entry of `/` or of the
         // current directory for the walk below: answer the drive root itself
@@ -79,7 +124,13 @@ impl PathCompleter {
         if let Some(completed) = bare_drive_root_completion(word, quote) {
             return Ok(Some(CompletionResult::new(vec![completed])));
         }
-        let query = PathQuery::from_word(&context.current_dir, word, quote, &context.tmp_base);
+        let query = PathQuery::from_word(
+            &context.current_dir,
+            word,
+            quote,
+            &context.tmp_base,
+            escaped_tilde,
+        );
 
         // niubash#627: the /dev and /proc namespaces are simulated by
         // the engine — there is no real directory to walk. Their
@@ -105,7 +156,14 @@ impl PathCompleter {
         }
 
         let virtual_tree = is_virtual_tree(word, &base_dir);
-        Self::complete_directory(&base_dir, &query, directories_only, context, virtual_tree)
+        Self::complete_directory(
+            &base_dir,
+            &query,
+            directories_only,
+            context,
+            virtual_tree,
+            escaped_tilde,
+        )
     }
 
     /// Complete entries in a directory, from the session's cached
@@ -116,6 +174,7 @@ impl PathCompleter {
         directories_only: bool,
         context: &CompletionContext,
         virtual_tree: bool,
+        escaped_tilde: bool,
     ) -> Result<Option<CompletionResult>> {
         let listing = match &context.dir_cache {
             Some(handle) => handle.listing(base_dir),
@@ -171,6 +230,11 @@ impl PathCompleter {
             if is_dir && entry.kind == ListedKind::Symlink {
                 candidate.mark_directory(&query.display_prefix, query.quote);
             }
+            // The editor replaces the whole word. Preserve the escape so
+            // accepting a file named ~root cannot expand it on Enter.
+            if escaped_tilde && candidate.completion.starts_with('~') {
+                candidate.completion.insert(0, '\\');
+            }
             completions.push(candidate);
         }
 
@@ -211,7 +275,13 @@ struct PathQuery {
 }
 
 impl PathQuery {
-    fn from_word(current_dir: &Path, word: &str, quote: Option<char>, tmp_base: &Path) -> Self {
+    fn from_word(
+        current_dir: &Path,
+        word: &str,
+        quote: Option<char>,
+        tmp_base: &Path,
+        escaped_tilde: bool,
+    ) -> Self {
         if word.is_empty() {
             return Self {
                 base_dir: current_dir.to_path_buf(),
@@ -245,6 +315,8 @@ impl PathQuery {
             let prefix = word[last_sep + 1..].to_string();
             let base_dir = if dir_part.is_empty() {
                 resolve_base_dir(current_dir, "/", tmp_base)
+            } else if (escaped_tilde || quote.is_some()) && dir_part.starts_with('~') {
+                current_dir.join(dir_part)
             } else {
                 resolve_base_dir(current_dir, dir_part, tmp_base)
             };
@@ -485,10 +557,33 @@ fn expand_tilde_path(value: &str) -> Option<PathBuf> {
     if value == "~" {
         return shell_home_dir();
     }
-    value
-        .strip_prefix("~/")
-        .or_else(|| value.strip_prefix("~\\"))
-        .and_then(|rest| shell_home_dir().map(|home| home.join(shell_path_to_host_path(rest))))
+    let rest = value.strip_prefix('~')?;
+    if let Some(tail) = rest.strip_prefix(['/', '\\']) {
+        return shell_home_dir().map(|home| home.join(shell_path_to_host_path(tail)));
+    }
+    // A second Tab below ~user/ must walk the home used by the engine.
+    let env = ["__RUBASH_SHELL_ROOT", "RUBASH_ROOT"]
+        .into_iter()
+        .filter_map(|key| Some((key.to_owned(), std::env::var(key).ok()?)))
+        .collect::<std::collections::HashMap<_, _>>();
+    let normalized = value.replace('\\', "/");
+    if let Some(path) = rubash::expand::tilde::tilde::expand_word_prefix(&normalized, &env) {
+        return Some(PathBuf::from(shell_path_to_host_path(&path)));
+    }
+    // Windows also offers the current account's aliases without a passwd file.
+    #[cfg(windows)]
+    {
+        let (user, tail) = normalized[1..]
+            .split_once('/')
+            .unwrap_or((&normalized[1..], ""));
+        if super::sources::default_usernames()
+            .iter()
+            .any(|name| name == user)
+        {
+            return shell_home_dir().map(|home| home.join(tail));
+        }
+    }
+    None
 }
 
 fn shell_escape_path(value: &str) -> String {
