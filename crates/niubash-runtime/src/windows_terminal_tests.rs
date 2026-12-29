@@ -2,6 +2,28 @@ mod tests {
     use super::super::*;
 
     #[test]
+    fn resolves_only_the_selected_fragment_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let available = || Some(root.path().to_owned());
+        let unused = || panic!("queried the other scope");
+        let expected = root
+            .path()
+            .join("Microsoft/Windows Terminal/Fragments/Niubash/niubash.json");
+        assert_eq!(
+            resolve_fragment_path(FragmentScope::Machine, unused, available).unwrap(),
+            expected
+        );
+        assert_eq!(
+            resolve_fragment_path(FragmentScope::User, available, unused).unwrap(),
+            expected
+        );
+        assert!(resolve_fragment_path(FragmentScope::User, || None, unused).is_err());
+        for invalid in [None, Some(PathBuf::new()), Some(PathBuf::from("relative"))] {
+            assert!(resolve_fragment_path(FragmentScope::Machine, unused, || invalid).is_err());
+        }
+    }
+
+    #[test]
     fn creates_settings_with_niubash_profile() {
         let temp = tempfile::tempdir().unwrap();
         let settings = temp.path().join("settings.json");
