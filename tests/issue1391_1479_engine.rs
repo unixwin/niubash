@@ -84,3 +84,30 @@ fn arrow_escape_and_ordinary_key_on_terminal() {
     session.expect("KEYS_OK");
     assert_eq!(session.wait_exit(), 0);
 }
+
+#[test]
+fn escaped_pipeline_commands_reach_functions_and_external_programs() {
+    // Use this build as the external command so no cat.exe or other
+    // command links are needed on a clean Windows runner.
+    let niu = std::path::Path::new(env!("CARGO_BIN_EXE_niu"));
+    let output = Command::new(niu)
+        .env("PATH", niu.parent().unwrap())
+        .args([
+            "-c",
+            r#"consume() { read -r v; echo "function=$v"; }
+echo one | con\sume
+echo two | \niu -c 'read -r v; echo "external=$v"'
+echo three | \command n\iu -c 'read -r v; echo "command=$v"'"#,
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        ["function=one", "external=two", "command=three"]
+    );
+}
