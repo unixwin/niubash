@@ -2130,3 +2130,25 @@ fn single_file_path_installs_as_a_wild_source() {
     assert_eq!(statuses[0].asset_count, Some(1));
     let _ = fs::remove_dir_all(&temp);
 }
+
+#[cfg(unix)]
+#[test]
+fn source_tree_rejects_file_and_directory_symlinks() {
+    for directory in [false, true] {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        let dest = tmp.path().join("dest");
+        let outside = tmp.path().join("outside");
+        fs::create_dir(&src).unwrap();
+        fs::write(&outside, "outside").unwrap();
+        let target = if directory { &src } else { &outside };
+        std::os::unix::fs::symlink(target, src.join("alias")).unwrap();
+        for error in [
+            copy_tree(&src, &dest).unwrap_err(),
+            tree_sha256(&src).unwrap_err(),
+        ] {
+            assert!(error.to_string().contains("symbolic link"), "{error}");
+        }
+        assert!(!dest.join("alias").exists());
+    }
+}
