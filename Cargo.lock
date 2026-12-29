@@ -934,6 +934,7 @@ name = "rubash"
 version = "1.5.9"
 dependencies = [
  "libc",
+ "memchr",
  "os_pipe",
  "regex",
  "rubash-build-info",
