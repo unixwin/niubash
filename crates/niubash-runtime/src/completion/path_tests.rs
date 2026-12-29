@@ -201,7 +201,7 @@ mod simulated_namespace_tests {
     }
 
     fn query(word: &str) -> PathQuery {
-        PathQuery::from_word(Path::new("/"), word, None, &std::env::temp_dir())
+        PathQuery::from_word(Path::new("/"), word, None, &std::env::temp_dir(), false)
     }
 
     fn ctx(fds: &[u32]) -> CompletionContext {
@@ -853,14 +853,24 @@ mod slash_drive_completion_tests {
 
     #[test]
     fn slash_drive_directory_resolves_to_its_drive_path() {
-        let query =
-            PathQuery::from_word(Path::new("C:/"), "/c/Users/", None, &std::env::temp_dir());
+        let query = PathQuery::from_word(
+            Path::new("C:/"),
+            "/c/Users/",
+            None,
+            &std::env::temp_dir(),
+            false,
+        );
         assert_eq!(query.base_dir, PathBuf::from("C:/Users"));
         assert_eq!(query.display_prefix, "/c/Users/");
         assert_eq!(query.prefix, "");
 
-        let query =
-            PathQuery::from_word(Path::new("C:/"), "/c/Users/me", None, &std::env::temp_dir());
+        let query = PathQuery::from_word(
+            Path::new("C:/"),
+            "/c/Users/me",
+            None,
+            &std::env::temp_dir(),
+            false,
+        );
         assert_eq!(query.base_dir, PathBuf::from("C:/Users"));
         assert_eq!(query.prefix, "me");
     }
@@ -989,6 +999,36 @@ mod bare_tilde_completion_tests {
     }
 
     #[test]
+    fn literal_tilde_directory_stays_literal_on_next_tab() {
+        let tmp = tempfile::tempdir().unwrap();
+        for name in ["~", "~root"] {
+            let dir = tmp.path().join(name);
+            std::fs::create_dir(&dir).unwrap();
+            std::fs::write(dir.join("child"), "").unwrap();
+            assert_eq!(
+                complete_values(tmp.path(), &format!(r"ls \{name}/ch")),
+                [format!(r"\{name}/child")]
+            );
+            assert_eq!(
+                complete_values(tmp.path(), &format!("ls '{name}/ch'")),
+                [format!("'{name}/child'")]
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn named_tilde_directory_uses_engine_home() {
+        let env = std::collections::HashMap::new();
+        if let Some(home) = rubash::expand::tilde::tilde::expand_word_prefix("~root", &env) {
+            assert_eq!(
+                expand_tilde_path("~root/sub"),
+                Some(PathBuf::from(home).join("sub"))
+            );
+        }
+    }
+
+    #[test]
     fn quoted_tilde_does_not_expand() {
         let dir = std::env::temp_dir();
         let values = complete_values(&dir, "ls \"~\"");
@@ -1006,7 +1046,7 @@ mod bare_tilde_completion_tests {
         let dir = std::env::temp_dir();
         let prefix = user.chars().take(1).collect::<String>();
         let values = complete_values(&dir, &format!("ls ~{prefix}"));
-        let expected = format!("~{user}/");
+        let expected = shell_escape_path(&format!("~{user}/"));
         assert!(values.contains(&expected), "{values:?}");
     }
 }
