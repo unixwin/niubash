@@ -68,7 +68,7 @@ Niubash is a **Git Bash alternative** that runs Windows programs directly. [Ruba
 <summary>Where the numbers come from</summary>
 
 - [Windows installation footprint](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · The project measured about **16 MB** for Niubash and **440 MB** for Git Bash.
-- [Rubash](https://github.com/unixwin/rubash) targets **Bash 5.3.20** compatibility and passes [**83/83** GNU Bash test suites](https://unixwin.github.io/niubash/index.html).
+- [Rubash](https://github.com/unixwin/rubash) targets **Bash 5.3.20** compatibility and passes [**83/83** GNU Bash test suites](https://unixwin.github.io/niubash/index.html). The [local Niubash gate](docs/planning/bash-upstream-local.md#why-the-readme-says-8383) counts 86 runners.
 - The commands come from [WinuxCmd](https://github.com/unixwin/WinuxCmd): GNU coreutils running natively, no emulation layer.
 
 </details>
