@@ -93,10 +93,14 @@ export NIU_COMPLETION_STYLE=inline   # candidate stays in the line and cycles
 * `column` (default) — multi-column grid. When any candidate carries a
   description, the whole list is shown as a single vertical column with
   each description beside its value.
-* `gnu` (opt-in) — literal GNU readline: TAB completes the longest common
-  prefix, TAB again prints a width-adaptive columnar list and repaints the
-  prompt. Nothing is selected; arrow keys stay on history. This preset keeps
-  that behavior regardless of the interaction axis.
+* `gnu` (opt-in) — TAB completes the longest common prefix. By default,
+  pressing TAB again lists the matches. Put `set show-all-if-ambiguous on`
+  in `~/.inputrc` to list multiple matches on the first TAB, even when
+  the prefix grows. Use `set completion-display-width 0` for one match
+  per line. With `TERM=dumb` and `set page-completions off`, lists below
+  the query threshold scroll above the prompt. A negative
+  `completion-query-items` disables the threshold. Arrow keys stay on
+  history regardless of the interaction setting.
 * `ide` — multi-column popup with descriptions beside their candidates.
 * `list` — vertical list with descriptions (fish-style).
 * `inline` — candidates are inserted into the line and TAB cycles through
