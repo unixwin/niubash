@@ -71,6 +71,22 @@ impl PathCompleter {
             .get_command_name()
             .as_deref()
             .is_some_and(is_directory_only_command);
+        // Only a literal, unquoted leading tilde starts a home lookup.
+        // Leave escaped words and paths with a directory part to the walk.
+        if word.starts_with('~')
+            && !word.contains(['/', '\\'])
+            && shell_word.as_ref().is_some_and(|token| token.raw == word)
+        {
+            if word == "~" {
+                return Ok(Some(CompletionResult::new(vec!["~/".into()])));
+            }
+            if let Some(mut users) = crate::completion::sources::complete_username(word) {
+                for user in &mut users.completions {
+                    user.push('/');
+                }
+                return Ok(Some(users));
+            }
+        }
         // A bare drive-root word (`/c`, the compatibility spelling of the
         // `C:/` root, or `C:` itself) names no entry of `/` or of the
         // current directory for the walk below: answer the drive root itself

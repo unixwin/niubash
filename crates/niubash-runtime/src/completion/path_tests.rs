@@ -13,6 +13,25 @@ mod glob_completion_tests {
             .unwrap_or_default()
     }
 
+    #[test]
+    fn tilde_words_complete_as_directories_before_the_walk() {
+        let dir = seed_dir();
+        for command in ["cd ~", "ls ~"] {
+            assert_eq!(complete_values(&dir, command), ["~/"]);
+        }
+        assert!(complete_values(&dir, "ls '~").is_empty());
+        assert!(complete_values(&dir, r"ls \~").is_empty());
+        if let Some(user) = crate::completion::sources::default_usernames()
+            .into_iter()
+            .find(|name| name.len() > 1 && name.chars().all(char::is_alphanumeric))
+        {
+            let first = user.chars().next().unwrap();
+            let values = complete_values(&dir, &format!("ls ~{first}"));
+            assert!(values.contains(&format!("~{user}/")), "{values:?}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     fn seed_dir() -> PathBuf {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
