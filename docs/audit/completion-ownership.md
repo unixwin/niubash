@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (23 source files)
+## Per-File Ownership Ledger (26 source files)
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |
@@ -35,6 +35,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
 | `cycle_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | `select` (zsh menu-select) and `cycle` menu interaction state machine, frozen snapshot, and menu rendering. |
 | `cycle_menu_grid.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Pure 2D grid geometry and zsh `domenuselect` cursor movement math extracted from `cycle_menu.rs`; never produces candidates. |
 | `cycle_menu_render.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Menu rendering helpers (`render_vertical_cells`) and `impl Menu for CycleMenu` extracted from `cycle_menu.rs`; never produces candidates. |
+| `cycle_menu_session.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Tracks the active menu session, line edits, rollback and viewport scrolling for existing candidates. |
 | `external.rs` | 宿主专属产品面 (Host-only product surface) | niubash | Yes (host TOML tables only) | Loads bundle/user TOML completion definitions (`CommandCompletionPlugin`); strictly subordinate to GNU `complete` compspecs. |
 | `external_cache.rs` | 宿主专属产品面 (Host-only product surface) | niubash | No | Disk/memory cache key, TTL/mtime freshness, and parsed-cache path helpers extracted from `external.rs`; never produces candidates. |
 | `external_dynamic.rs` | 宿主专属产品面 (Host-only product surface) | niubash | Yes (host dynamic command values) | Dynamic command execution, cache reads, command merging, and executable lookup helpers extracted from `external.rs`; strictly subordinate to GNU `complete` compspecs. |
