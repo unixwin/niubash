@@ -135,7 +135,8 @@ fn issue1129_prepare_prompt_read_clears_vt_input_left_after_restore() {
     );
     assert_eq!(
         at_read,
-        super::super::prompt_input_mode(original),
+        (original | ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT)
+            & !ENABLE_VIRTUAL_TERMINAL_INPUT,
         "every other stdin bit is the baseline's"
     );
 }
@@ -204,7 +205,12 @@ fn issue1129_capture_sanitizes_a_stdin_baseline_inherited_with_vt_input() {
         .stdin_mode
         .expect("stdin is a console, so the baseline holds its mode");
     assert_eq!(captured & ENABLE_VIRTUAL_TERMINAL_INPUT, 0);
-    assert_eq!(captured, polluted & !ENABLE_VIRTUAL_TERMINAL_INPUT);
+    // #1214 also restores cooked mode when the inherited input was raw.
+    assert_eq!(
+        captured,
+        (polluted | ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT)
+            & !ENABLE_VIRTUAL_TERMINAL_INPUT
+    );
 }
 
 /// niubash#1129, decoder face (vendored crossterm delta 3): the
