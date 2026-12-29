@@ -20,7 +20,10 @@ mod glob_completion_tests {
             assert_eq!(complete_values(&dir, command), ["~/"]);
         }
         assert!(complete_values(&dir, "ls '~").is_empty());
-        assert!(complete_values(&dir, r"ls \~").is_empty());
+        std::fs::create_dir(dir.join("~local")).unwrap();
+        std::fs::write(dir.join("~local/file"), b"").unwrap();
+        assert_eq!(complete_values(&dir, r"ls \~"), [r"\~local/"]);
+        assert_eq!(complete_values(&dir, r"ls \~local/"), [r"\~local/file"]);
         if let Some(user) = crate::completion::sources::default_usernames()
             .into_iter()
             .find(|name| name.len() > 1 && name.chars().all(char::is_alphanumeric))
@@ -30,6 +33,14 @@ mod glob_completion_tests {
             assert!(values.contains(&format!("~{user}/")), "{values:?}");
         }
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn named_home_can_be_walked_after_completion() {
+        if let Some(root) = named_home("root") {
+            assert_eq!(expand_tilde_path("~root/sub"), Some(root.join("sub")));
+        }
     }
 
     fn seed_dir() -> PathBuf {

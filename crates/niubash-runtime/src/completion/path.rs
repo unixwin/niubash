@@ -82,7 +82,7 @@ impl PathCompleter {
             }
             if let Some(mut users) = crate::completion::sources::complete_username(word) {
                 for user in &mut users.completions {
-                    user.push('/');
+                    *user = format_shell_path(&format!("{user}/"), None);
                 }
                 return Ok(Some(users));
             }
@@ -95,7 +95,16 @@ impl PathCompleter {
         if let Some(completed) = bare_drive_root_completion(word, quote) {
             return Ok(Some(CompletionResult::new(vec![completed])));
         }
-        let query = PathQuery::from_word(&context.current_dir, word, quote, &context.tmp_base);
+        let literal_tilde = word.starts_with('~')
+            && shell_word
+                .as_ref()
+                .is_some_and(|token| !token.raw.starts_with('~'));
+        let mut query = PathQuery::from_word(&context.current_dir, word, quote, &context.tmp_base);
+        if literal_tilde {
+            query.base_dir = context
+                .current_dir
+                .join(shell_path_to_host_path(&query.display_prefix));
+        }
 
         // niubash#627: the /dev and /proc namespaces are simulated by
         // the engine — there is no real directory to walk. Their
@@ -121,7 +130,18 @@ impl PathCompleter {
         }
 
         let virtual_tree = is_virtual_tree(word, &base_dir);
-        Self::complete_directory(&base_dir, &query, directories_only, context, virtual_tree)
+        let mut result =
+            Self::complete_directory(&base_dir, &query, directories_only, context, virtual_tree)?;
+        if literal_tilde && quote.is_none() {
+            if let Some(result) = &mut result {
+                for candidate in &mut result.completions {
+                    if candidate.starts_with('~') {
+                        candidate.insert(0, '\\');
+                    }
+                }
+            }
+        }
+        Ok(result)
     }
 
     /// Complete entries in a directory, from the session's cached
@@ -498,13 +518,37 @@ fn resolve_base_dir(current_dir: &Path, dir_part: &str, tmp_base: &Path) -> Path
 }
 
 fn expand_tilde_path(value: &str) -> Option<PathBuf> {
-    if value == "~" {
-        return shell_home_dir();
-    }
-    value
-        .strip_prefix("~/")
-        .or_else(|| value.strip_prefix("~\\"))
-        .and_then(|rest| shell_home_dir().map(|home| home.join(shell_path_to_host_path(rest))))
+    let suffix = value.strip_prefix('~')?;
+    let (user, rest) = suffix.split_once(['/', '\\']).unwrap_or((suffix, ""));
+    let home = if user.is_empty() {
+        shell_home_dir()?
+    } else {
+        named_home(user)?
+    };
+    // Keep a repeated separator from replacing the home with an absolute path.
+    let rest = rest.trim_start_matches(['/', '\\']);
+    Some(if rest.is_empty() {
+        home
+    } else {
+        home.join(shell_path_to_host_path(rest))
+    })
+}
+
+#[cfg(unix)]
+fn named_home(user: &str) -> Option<PathBuf> {
+    let env = std::collections::HashMap::new();
+    rubash::expand::tilde::tilde::passwd_home_for_user(user, &env)
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+}
+
+#[cfg(not(unix))]
+fn named_home(user: &str) -> Option<PathBuf> {
+    crate::completion::sources::default_usernames()
+        .iter()
+        .any(|name| name == user)
+        .then(shell_home_dir)
+        .flatten()
 }
 
 fn shell_escape_path(value: &str) -> String {
