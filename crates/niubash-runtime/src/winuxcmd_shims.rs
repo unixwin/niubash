@@ -15,6 +15,10 @@ pub(super) fn materialize_link(source: &Path, target: &Path) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(e.into()),
         Err(_) => {}
     }
+    copy_without_replace(source, target)
+}
+
+pub(super) fn copy_without_replace(source: &Path, target: &Path) -> Result<()> {
     let mut staged = tempfile::NamedTempFile::new_in(target.parent().unwrap_or(Path::new(".")))?
         .into_temp_path();
     std::fs::copy(source, &staged)?;
@@ -217,7 +221,8 @@ pub fn reconcile_env_faces(root: &Path, force: bool) -> crate::shell_links::Shel
 /// bundled-shim name — an old bundle's direct payload, a flat wpm receipt —
 /// is user-visible state; the swap must stay reversible). Returns the
 /// backup path, or `None` when there was nothing to displace. On link
-/// failure the original file is restored under its own name.
+/// failure restore the original unless another writer claimed the name.
+/// In that case retain the backup and report its path.
 pub(super) fn replace_with_link_keeping_backup(
     image: &Path,
     target: &Path,

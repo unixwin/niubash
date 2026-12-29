@@ -453,25 +453,25 @@ fn issue1067_format_credential_helper_command_handles_spaces_and_quotes() {
 fn issue1067_host_gcm_candidates_include_standard_locations() {
     use std::ffi::OsStr;
     let candidates = host_gcm_candidates_from_env(
-        Some(OsStr::new(r"C:\Program Files")),
-        Some(OsStr::new(r"C:\Program Files (x86)")),
-        Some(OsStr::new(r"C:\Users\alice\AppData\Local")),
-        Some(OsStr::new(r"C:\Users\alice")),
+        Some(OsStr::new(r"C:/Program Files")),
+        Some(OsStr::new(r"C:/Program Files (x86)")),
+        Some(OsStr::new(r"C:/Users/alice/AppData/Local")),
+        Some(OsStr::new(r"C:/Users/alice")),
     );
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Program Files\Git\mingw64\bin\git-credential-manager.exe"
+        r"C:/Program Files/Git/mingw64/bin/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Program Files\Git Credential Manager\git-credential-manager.exe"
+        r"C:/Program Files/Git Credential Manager/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Users\alice\AppData\Local\Programs\Git\mingw64\bin\git-credential-manager.exe"
+        r"C:/Users/alice/AppData/Local/Programs/Git/mingw64/bin/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Users\alice\scoop\apps\git\current\mingw64\bin\git-credential-manager.exe"
+        r"C:/Users/alice/scoop/apps/git/current/mingw64/bin/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Program Files\Git\mingw64\libexec\git-core\git-credential-manager-core.exe"
+        r"C:/Program Files/Git/mingw64/libexec/git-core/git-credential-manager-core.exe"
     )));
 }
 
@@ -479,31 +479,31 @@ fn issue1067_host_gcm_candidates_include_standard_locations() {
 fn issue1109_host_gcm_candidates_include_ucrt64_locations() {
     use std::ffi::OsStr;
     let candidates = host_gcm_candidates_from_env(
-        Some(OsStr::new(r"C:\Program Files")),
-        Some(OsStr::new(r"C:\Program Files (x86)")),
-        Some(OsStr::new(r"C:\Users\alice\AppData\Local")),
-        Some(OsStr::new(r"C:\Users\alice")),
+        Some(OsStr::new(r"C:/Program Files")),
+        Some(OsStr::new(r"C:/Program Files (x86)")),
+        Some(OsStr::new(r"C:/Users/alice/AppData/Local")),
+        Some(OsStr::new(r"C:/Users/alice")),
     );
     // Git for Windows 2.56+ installs GCM under the ucrt64 prefix
     // (niubash#1109); the mingw64 locations stay probed for
     // pre-2.56 installs (see the #1067 pin above).
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Program Files\Git\ucrt64\bin\git-credential-manager.exe"
+        r"C:/Program Files/Git/ucrt64/bin/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Program Files\Git\ucrt64\libexec\git-core\git-credential-manager.exe"
+        r"C:/Program Files/Git/ucrt64/libexec/git-core/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Users\alice\AppData\Local\Programs\Git\ucrt64\bin\git-credential-manager.exe"
+        r"C:/Users/alice/AppData/Local/Programs/Git/ucrt64/bin/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Users\alice\scoop\apps\git\current\ucrt64\bin\git-credential-manager.exe"
+        r"C:/Users/alice/scoop/apps/git/current/ucrt64/bin/git-credential-manager.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Program Files\Git\ucrt64\libexec\git-core\git-credential-manager-core.exe"
+        r"C:/Program Files/Git/ucrt64/libexec/git-core/git-credential-manager-core.exe"
     )));
     assert!(candidates.contains(&PathBuf::from(
-        r"C:\Program Files\Git\ucrt64\bin\git-credential-manager-core.exe"
+        r"C:/Program Files/Git/ucrt64/bin/git-credential-manager-core.exe"
     )));
 }
 
@@ -607,4 +607,28 @@ fn backup_claim_keeps_an_intervening_file_during_install_and_restore() {
     assert!(winuxcmd_shims::move_without_replace(&backup, &target).is_err());
     assert_eq!(std::fs::read(target).unwrap(), b"other");
     assert_eq!(std::fs::read(backup).unwrap(), b"original");
+}
+
+#[test]
+fn backup_claim_restores_original_when_install_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("awk.exe");
+    std::fs::write(&target, b"original").unwrap();
+    let missing = dir.path().join("missing.exe");
+    assert!(winuxcmd_shims::replace_with_link_keeping_backup(&missing, &target).is_err());
+    assert_eq!(std::fs::read(target).unwrap(), b"original");
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn backup_claim_copy_publishes_once_and_cleans_up_on_collision() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("awk.exe");
+    let image = dir.path().join("engine.exe");
+    std::fs::write(&image, b"first").unwrap();
+    winuxcmd_shims::copy_without_replace(&image, &target).unwrap();
+    std::fs::write(&image, b"second").unwrap();
+    assert!(winuxcmd_shims::copy_without_replace(&image, &target).is_err());
+    assert_eq!(std::fs::read(target).unwrap(), b"first");
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
 }
