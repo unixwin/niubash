@@ -5618,23 +5618,13 @@ fn same_shell_dir(left: &str, right: &str) -> bool {
 
 #[path = "shell_winuxcmd_paths.rs"]
 mod winuxcmd_paths;
-#[allow(unused_imports)]
+#[cfg(test)]
+use winuxcmd_paths::windows_drive_path_to_slash_drive;
 use winuxcmd_paths::{
-    bare_windows_drive_command_root, cd_tilde_path_to_slash_drive, command_has_redirects,
-    command_resolution_mutator, decoded_words, find_command_separator, find_pipeline_separator,
-    grep_command_name, grep_stage_has_color_option, is_bare_windows_drive_command_shape,
-    is_native_windows_path_literal_start, is_plain_simple_command, is_shell_word_boundary,
-    is_windows_path_literal_boundary, is_winuxcmd_path_command, line_touches_command_resolution,
-    mask_all_positionals, mask_find_expression, mask_first_positional_pattern,
-    normalize_bare_windows_drive_command, normalize_bare_windows_drive_commands,
-    normalize_cd_windows_drive_args, normalize_cd_windows_drive_command,
+    command_has_redirects, decoded_words, is_plain_simple_command, line_touches_command_resolution,
+    normalize_bare_windows_drive_commands, normalize_cd_windows_drive_args,
     normalize_native_windows_path_literals, normalize_shell_dir_for_compare,
-    normalize_winuxcmd_slash_drive_args, normalize_winuxcmd_slash_drive_command,
-    rewrite_winuxcmd_command_shims, rewrite_winuxcmd_command_shims_in_command,
-    rewrite_winuxcmd_command_shims_in_stage, short_option_char, simple_command_word_index,
-    slash_drive_arg_to_windows_native, slash_drive_path_to_windows_native,
-    stage_outputs_to_terminal, windows_drive_path_to_slash_drive, winuxcmd_command_shim,
-    winuxcmd_path_translation_mask, WinuxCmdShim,
+    normalize_winuxcmd_slash_drive_args, rewrite_winuxcmd_command_shims,
 };
 
 #[cfg(test)]

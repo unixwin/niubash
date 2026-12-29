@@ -10,7 +10,7 @@ pub(super) fn normalize_cd_windows_drive_args(ast: &mut Ast) {
     }
 }
 
-pub(super) fn normalize_cd_windows_drive_command(command: &mut rubash::parser::CommandNode) {
+fn normalize_cd_windows_drive_command(command: &mut rubash::parser::CommandNode) {
     if let Some(and_or_list) = &mut command.and_or_list {
         for command in &mut and_or_list.commands {
             normalize_cd_windows_drive_command(command);
@@ -45,7 +45,7 @@ pub(super) fn normalize_bare_windows_drive_commands(ast: &mut Ast) {
     }
 }
 
-pub(super) fn normalize_bare_windows_drive_command(command: &mut rubash::parser::CommandNode) {
+fn normalize_bare_windows_drive_command(command: &mut rubash::parser::CommandNode) {
     if let Some(and_or_list) = &mut command.and_or_list {
         for command in &mut and_or_list.commands {
             normalize_bare_windows_drive_command(command);
@@ -77,7 +77,7 @@ pub(super) fn normalize_bare_windows_drive_command(command: &mut rubash::parser:
         .collect();
 }
 
-pub(super) fn is_bare_windows_drive_command_shape(command: &rubash::parser::CommandNode) -> bool {
+fn is_bare_windows_drive_command_shape(command: &rubash::parser::CommandNode) -> bool {
     command.pipe.is_none()
         && !command.background
         && !command.inverted
@@ -101,9 +101,7 @@ pub(super) fn is_bare_windows_drive_command_shape(command: &rubash::parser::Comm
         && command.coproc_command.is_none()
 }
 
-pub(super) fn bare_windows_drive_command_root(
-    command: &rubash::parser::CommandNode,
-) -> Option<String> {
+fn bare_windows_drive_command_root(command: &rubash::parser::CommandNode) -> Option<String> {
     let [word] = command.words.as_slice() else {
         return None;
     };
@@ -129,7 +127,7 @@ pub(super) fn bare_windows_drive_command_root(
     }
 }
 
-pub(super) fn cd_tilde_path_to_slash_drive(value: &str) -> Option<String> {
+fn cd_tilde_path_to_slash_drive(value: &str) -> Option<String> {
     if !cfg!(windows) {
         return None;
     }
@@ -220,7 +218,7 @@ pub(super) fn rewrite_winuxcmd_command_shims(
     }
 }
 
-pub(super) fn find_command_separator(tokens: &[Token], start: usize) -> Option<usize> {
+fn find_command_separator(tokens: &[Token], start: usize) -> Option<usize> {
     tokens
         .iter()
         .enumerate()
@@ -238,7 +236,7 @@ pub(super) fn find_command_separator(tokens: &[Token], start: usize) -> Option<u
         })
 }
 
-pub(super) fn rewrite_winuxcmd_command_shims_in_command(
+fn rewrite_winuxcmd_command_shims_in_command(
     tokens: &mut Vec<Token>,
     start: usize,
     end: usize,
@@ -260,20 +258,20 @@ pub(super) fn rewrite_winuxcmd_command_shims_in_command(
     }
 }
 
-pub(super) fn find_pipeline_separator(tokens: &[Token], start: usize, end: usize) -> Option<usize> {
+fn find_pipeline_separator(tokens: &[Token], start: usize, end: usize) -> Option<usize> {
     tokens[start..end]
         .iter()
         .position(|token| matches!(token.kind, TokenKind::Pipe | TokenKind::PipeErr))
         .map(|offset| start + offset)
 }
 
-pub(super) fn stage_outputs_to_terminal(tokens: &[Token], start: usize, end: usize) -> bool {
+fn stage_outputs_to_terminal(tokens: &[Token], start: usize, end: usize) -> bool {
     !tokens[start..end]
         .iter()
         .any(|token| matches!(token.kind, TokenKind::RedirectOut | TokenKind::Append))
 }
 
-pub(super) fn rewrite_winuxcmd_command_shims_in_stage(
+fn rewrite_winuxcmd_command_shims_in_stage(
     tokens: &mut Vec<Token>,
     start: usize,
     end: usize,
@@ -318,11 +316,7 @@ pub(super) fn decoded_words(words: &[String]) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn simple_command_word_index(
-    tokens: &[Token],
-    start: usize,
-    end: usize,
-) -> Option<usize> {
+fn simple_command_word_index(tokens: &[Token], start: usize, end: usize) -> Option<usize> {
     let mut saw_command_prefix = false;
     for (offset, token) in tokens[start..end].iter().enumerate() {
         match token.kind {
@@ -363,7 +357,7 @@ pub(super) fn line_touches_command_resolution(tokens: &[Token]) -> bool {
     false
 }
 
-pub(super) fn command_resolution_mutator(name: &str) -> bool {
+fn command_resolution_mutator(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     let stem = name
         .strip_suffix(".exe")
@@ -373,11 +367,11 @@ pub(super) fn command_resolution_mutator(name: &str) -> bool {
     matches!(stem, "hash" | "wpm")
 }
 
-pub(super) enum WinuxCmdShim {
+enum WinuxCmdShim {
     Exe { target: &'static str },
 }
 
-pub(super) fn winuxcmd_command_shim(token: &Token) -> Option<WinuxCmdShim> {
+fn winuxcmd_command_shim(token: &Token) -> Option<WinuxCmdShim> {
     if !matches!(token.kind, TokenKind::Word) {
         return None;
     }
@@ -396,11 +390,11 @@ pub(super) fn winuxcmd_command_shim(token: &Token) -> Option<WinuxCmdShim> {
 
 const WINUXCMD_EXE_SHIMS: &[(&str, &str)] = &[("grep", "grep.exe")];
 
-pub(super) fn grep_command_name(token: &Token) -> bool {
+fn grep_command_name(token: &Token) -> bool {
     token.value.eq_ignore_ascii_case("grep") || token.value.eq_ignore_ascii_case("grep.exe")
 }
 
-pub(super) fn grep_stage_has_color_option(tokens: &[Token], start: usize, end: usize) -> bool {
+fn grep_stage_has_color_option(tokens: &[Token], start: usize, end: usize) -> bool {
     for token in &tokens[start..end] {
         if !matches!(
             token.kind,
@@ -433,7 +427,7 @@ pub(super) fn normalize_winuxcmd_slash_drive_args(ast: &mut Ast) {
     }
 }
 
-pub(super) fn normalize_winuxcmd_slash_drive_command(command: &mut rubash::parser::CommandNode) {
+fn normalize_winuxcmd_slash_drive_command(command: &mut rubash::parser::CommandNode) {
     if let Some(and_or_list) = &mut command.and_or_list {
         for command in &mut and_or_list.commands {
             normalize_winuxcmd_slash_drive_command(command);
@@ -458,7 +452,7 @@ pub(super) fn normalize_winuxcmd_slash_drive_command(command: &mut rubash::parse
     }
 }
 
-pub(super) fn is_winuxcmd_path_command(command: &str) -> bool {
+fn is_winuxcmd_path_command(command: &str) -> bool {
     let command = command.to_ascii_lowercase();
     let command = command.strip_suffix(".exe").unwrap_or(&command);
     WINUXCMD_PATH_COMMANDS.contains(&command)
@@ -571,7 +565,7 @@ const WINUXCMD_PATH_COMMANDS: &[&str] = &[
 /// slash-drive translated. Pattern, regex, or script operands of `grep`,
 /// `sed`, `awk`, and `find` are left untouched so a `/x/`-shaped pattern is
 /// not rewritten into a Windows drive path (unixwin/niubash#61).
-pub(super) fn winuxcmd_path_translation_mask(command_name: &str, words: &[String]) -> Vec<bool> {
+fn winuxcmd_path_translation_mask(command_name: &str, words: &[String]) -> Vec<bool> {
     let mut mask = vec![true; words.len()];
     if let Some(first) = mask.first_mut() {
         *first = false;
@@ -621,7 +615,7 @@ pub(super) fn winuxcmd_path_translation_mask(command_name: &str, words: &[String
 
 /// Masks every non-switch word: for filesystem-blind string tools
 /// (basename/dirname) each positional — NAME and SUFFIX alike — is data.
-pub(super) fn mask_all_positionals(words: &[String], mask: &mut [bool]) {
+fn mask_all_positionals(words: &[String], mask: &mut [bool]) {
     for (index, arg) in words.iter().enumerate() {
         if index == 0 {
             continue;
@@ -634,7 +628,7 @@ pub(super) fn mask_all_positionals(words: &[String], mask: &mut [bool]) {
     }
 }
 
-pub(super) fn short_option_char(opts: &[&str]) -> Option<char> {
+fn short_option_char(opts: &[&str]) -> Option<char> {
     opts.iter().find_map(|opt| {
         let bytes = opt.as_bytes();
         if bytes.len() == 2 && bytes[0] == b'-' && bytes[1].is_ascii_alphabetic() {
@@ -651,7 +645,7 @@ pub(super) fn short_option_char(opts: &[&str]) -> Option<char> {
 /// numeric or action value; any of the first two suppresses the positional
 /// pattern. Attached `--opt=value` and `-oVALUE` clusters carry the value in
 /// the same token and only gate the positional operand.
-pub(super) fn mask_first_positional_pattern(
+fn mask_first_positional_pattern(
     words: &[String],
     mask: &mut [bool],
     pattern_opts: &[&str],
@@ -725,7 +719,7 @@ pub(super) fn mask_first_positional_pattern(
 /// Marks `find` pattern-primary values (`-name`, `-path`, `-regex`, ...) as
 /// non-translatable. Leading non-option operands are starting paths and stay
 /// translatable.
-pub(super) fn mask_find_expression(words: &[String], mask: &mut [bool]) {
+fn mask_find_expression(words: &[String], mask: &mut [bool]) {
     let pattern_primaries = [
         "-name",
         "-path",
@@ -755,7 +749,7 @@ pub(super) fn mask_find_expression(words: &[String], mask: &mut [bool]) {
     }
 }
 
-pub(super) fn slash_drive_arg_to_windows_native(value: &str) -> Option<String> {
+fn slash_drive_arg_to_windows_native(value: &str) -> Option<String> {
     if let Some(path) = slash_drive_path_to_windows_native(value) {
         return Some(path);
     }
@@ -764,7 +758,7 @@ pub(super) fn slash_drive_arg_to_windows_native(value: &str) -> Option<String> {
     slash_drive_path_to_windows_native(path).map(|path| format!("{prefix}={path}"))
 }
 
-pub(super) fn slash_drive_path_to_windows_native(value: &str) -> Option<String> {
+fn slash_drive_path_to_windows_native(value: &str) -> Option<String> {
     let normalized = value.replace('\\', "/");
     let bytes = normalized.as_bytes();
     if bytes.len() >= 2
@@ -869,7 +863,7 @@ pub(super) fn normalize_native_windows_path_literals(input: &str) -> String {
     }
 }
 
-pub(super) fn is_native_windows_path_literal_start(chars: &[char], index: usize) -> bool {
+fn is_native_windows_path_literal_start(chars: &[char], index: usize) -> bool {
     index + 2 < chars.len()
         && chars[index].is_ascii_alphabetic()
         && chars[index + 1] == ':'
@@ -877,7 +871,7 @@ pub(super) fn is_native_windows_path_literal_start(chars: &[char], index: usize)
         && (index == 0 || is_windows_path_literal_boundary(chars[index - 1]))
 }
 
-pub(super) fn is_windows_path_literal_boundary(ch: char) -> bool {
+fn is_windows_path_literal_boundary(ch: char) -> bool {
     ch.is_ascii_whitespace()
         || matches!(
             ch,
@@ -885,6 +879,6 @@ pub(super) fn is_windows_path_literal_boundary(ch: char) -> bool {
         )
 }
 
-pub(super) fn is_shell_word_boundary(ch: char) -> bool {
+fn is_shell_word_boundary(ch: char) -> bool {
     ch.is_ascii_whitespace() || matches!(ch, ';' | '|' | '&' | '<' | '>' | '(' | ')' | '\'' | '"')
 }
