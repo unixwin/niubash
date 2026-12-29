@@ -32,7 +32,7 @@ pub(crate) fn read_status_call_count(worktree: &Path) -> usize {
 /// niubash#852: the scratch-file failure diagnostic for
 /// [`read_status`] — emitted at most once per process, because the
 /// prompt refresh would otherwise repeat it on every prompt. A
-/// scratch that cannot be created or re-opened means the git
+/// scratch that cannot be created or read means the git
 /// segment is missing for an environmental reason; that must not be
 /// indistinguishable from a healthy empty segment.
 static SCRATCH_FAILURE_WARNED: std::sync::atomic::AtomicBool =
@@ -60,13 +60,20 @@ fn read_status(worktree: &Path) -> Option<(String, bool)> {
     // thread (whose hand-off costs a scheduler quantum on Windows, ~15 ms,
     // which would double the segment) or risks wedging the child once it
     // writes past the pipe buffer. The wait below is a precise Win32 wait on
-    // the process handle, so nothing polls either. The per-call sequence
-    // keeps concurrent refreshes (two repositories in one session) out of
-    // each other's scratch.
-    static SCRATCH_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let seq = SCRATCH_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let scratch =
-        std::env::temp_dir().join(format!("niu-prompt-git-{}-{}.out", std::process::id(), seq));
+    // the process handle, so nothing polls either.
+    // Keep the anonymous file open across the spawn. Never reopen a
+    // shared temporary pathname to read the child's output.
+    let mut scratch = tempfile::tempfile()
+        .map_err(|err| {
+            warn_scratch_failure_once("create", &std::env::temp_dir(), &err);
+        })
+        .ok()?;
+    let sink = scratch
+        .try_clone()
+        .map_err(|err| {
+            warn_scratch_failure_once("duplicate", &std::env::temp_dir(), &err);
+        })
+        .ok()?;
     let mut command = Command::new("git");
     command
         // Never start or refresh an fsmonitor daemon from a prompt: those
@@ -81,7 +88,7 @@ fn read_status(worktree: &Path) -> Option<(String, bool)> {
         .args(["status", "--porcelain=v2", "--branch"])
         .current_dir(worktree)
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
+        .stdout(Stdio::from(sink))
         // Discarded, not inherited: a broken repository, a dubious-ownership
         // refusal or a hook's chatter must never reach the screen.
         .stderr(Stdio::null())
@@ -95,59 +102,26 @@ fn read_status(worktree: &Path) -> Option<(String, bool)> {
     // would only help a console-less parent that cannot run niu anyway.
     // GetConsoleWindow() is not a usable guard here: under ConPTY it reports
     // no window, which would put the cost straight back on the default path.
-    let sink = match std::fs::File::create(&scratch) {
-        Ok(file) => file,
-        Err(err) => {
-            // niubash#852: an unusable scratch file is a broken
-            // environment, not a healthy empty segment — say so once
-            // instead of returning the same silent None a clean
-            // non-repository read produces.
-            warn_scratch_failure_once("create", &scratch, &err);
-            return None;
-        }
-    };
-    command.stdout(Stdio::from(sink));
     crate::console_guard::suppress_orphan_console(&mut command);
-    let mut child = match command.spawn() {
-        Ok(child) => {
-            crate::console_guard::adopt_orphan_console(child.id());
-            child
-        }
-        Err(_) => {
-            let _ = std::fs::remove_file(&scratch);
-            return None;
-        }
-    };
+    let mut child = command.spawn().ok()?;
+    crate::console_guard::adopt_orphan_console(child.id());
     let finished = wait_with_timeout(&mut child, STATUS_TIMEOUT);
     if !finished {
         let _ = child.kill();
     }
     let _ = child.wait();
-    // Bounded read: the branch headers are at the front of the stream, so a
-    // capped read still answers even in a repository with tens of thousands
-    // of changed entries.
-    let bytes = {
-        use std::io::Read;
-        let mut buffer = Vec::with_capacity(STATUS_READ_CAP);
-        match std::fs::File::open(&scratch) {
-            Ok(file) => {
-                let _ = file.take(STATUS_READ_CAP as u64).read_to_end(&mut buffer);
-            }
-            Err(err) => {
-                // niubash#852: unreadable scratch masqueraded as a
-                // healthy empty segment (empty buffer → parse →
-                // None). Warn once and answer "no segment" openly;
-                // an opened-but-empty scratch still parses quietly
-                // below, which IS the healthy-empty case.
-                warn_scratch_failure_once("open", &scratch, &err);
-                let _ = std::fs::remove_file(&scratch);
-                return None;
-            }
-        }
-        buffer
-    };
-    let _ = std::fs::remove_file(&scratch);
     if !finished {
+        return None;
+    }
+    // The cloned handle shares the child's offset. Rewind before the
+    // bounded read of the porcelain headers.
+    use std::io::{Read, Seek};
+    let mut bytes = Vec::with_capacity(STATUS_READ_CAP);
+    if let Err(err) = scratch
+        .rewind()
+        .and_then(|()| scratch.take(STATUS_READ_CAP as u64).read_to_end(&mut bytes))
+    {
+        warn_scratch_failure_once("read", &std::env::temp_dir(), &err);
         return None;
     }
     parse_status(&bytes)
