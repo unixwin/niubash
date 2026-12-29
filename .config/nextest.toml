@@ -19,3 +19,10 @@ path = "junit.xml"
 # Isolate this test binary without weakening any assertion.
 filter = 'binary(console_window_gate)'
 threads-required = "num-test-threads"
+
+[[profile.ci.overrides]]
+# CONIN$ mode is shared by processes attached to the same Windows console.
+# A sibling restoring cooked mode between the mode read and capture in
+# issue1129 changes all three processed, line and echo bits (496 -> 503).
+filter = 'package(niubash-runtime) & test(console_guard::platform::tests::)'
+threads-required = "num-test-threads"
