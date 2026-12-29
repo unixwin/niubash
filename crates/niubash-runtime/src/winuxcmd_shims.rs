@@ -226,18 +226,32 @@ fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Optio
 // Only create a new destination. The separate package refresh path may
 // intentionally replace its old image and still uses materialize_link.
 fn copy_new_shim(image: &Path, target: &Path) -> std::io::Result<()> {
-    let mut source = std::fs::File::open(image)?;
-    let permissions = source.metadata()?.permissions();
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
+    stage_new_shim(target, |staged| std::fs::copy(image, staged).map(|_| ()))
+}
+
+// A failed copy must leave the target free for no-overwrite rollback.
+// Keep partial bytes in a private directory on the same filesystem.
+fn stage_new_shim(
+    target: &Path,
+    copy: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let mut builder = tempfile::Builder::new();
     #[cfg(unix)]
     {
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        options.mode(permissions.mode());
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o700));
     }
-    let mut output = options.open(target)?;
-    std::io::copy(&mut source, &mut output)?;
-    output.set_permissions(permissions)
+    let dir = builder.prefix(".niu-").tempdir_in(parent)?;
+    let staged = dir.path().join("shim");
+    copy(&staged)?;
+    match rename_without_overwrite(&staged, target) {
+        // Only the private staging file is cleaned up after publication.
+        Err(err) if err.kind() == std::io::ErrorKind::Unsupported => {
+            std::fs::hard_link(&staged, target)
+        }
+        result => result,
+    }
 }
 
 fn replace_keeping_backup(
@@ -602,6 +616,31 @@ mod tests {
         let err = copy_new_shim(&image, &target).unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
         assert_eq!(std::fs::read(target).unwrap(), b"image");
+    }
+
+    #[test]
+    fn partial_copy_failure_leaves_room_for_rollback() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("awk.exe");
+        if HAS_ATOMIC_RENAME {
+            std::fs::write(&target, b"original").unwrap();
+        }
+        let err = replace_keeping_backup(&target, |path| {
+            stage_new_shim(path, |staged| {
+                std::fs::write(staged, b"partial")?;
+                Err(std::io::Error::other("copy interrupted"))
+            })?;
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(err.to_string(), "copy interrupted");
+        if HAS_ATOMIC_RENAME {
+            assert_eq!(std::fs::read(target).unwrap(), b"original");
+        }
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            usize::from(HAS_ATOMIC_RENAME)
+        );
     }
 
     #[test]
