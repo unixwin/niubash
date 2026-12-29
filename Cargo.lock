@@ -934,9 +934,13 @@ name = "rubash"
 version = "1.5.9"
 dependencies = [
  "libc",
+ "memchr",
  "os_pipe",
  "regex",
  "rubash-build-info",
+ "rubash-history-expand",
+ "rubash-jobs",
+ "rubash-posix-errors",
  "rubash-token-str",
  "rustc-hash",
  "signal-hook",
@@ -950,6 +954,18 @@ version = "1.5.9"
 dependencies = [
  "sha2",
 ]
+
+[[package]]
+name = "rubash-history-expand"
+version = "1.5.9"
+
+[[package]]
+name = "rubash-jobs"
+version = "1.5.9"
+
+[[package]]
+name = "rubash-posix-errors"
+version = "1.5.9"
 
 [[package]]
 name = "rubash-token-str"
