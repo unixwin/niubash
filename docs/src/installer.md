@@ -23,7 +23,9 @@ also lists an x64 MSIX. The Inno Setup instructions below apply to the EXE.
 
 Microsoft merged the x64 and arm64 per-user installers for 1.5.9 in
 [winget-pkgs#517450](https://github.com/microsoft/winget-pkgs/pull/517450).
-Client availability is unverified. Check your source first.
+Both architectures use `/CURRENTUSER`. For an all-users installation, use
+the standalone installer with `/ALLUSERS`. WinGet client availability and
+installation results are unverified. Check your source first.
 
 ```pwsh
 winget show --id Unixwin.Niubash -e --source winget --versions
@@ -39,7 +41,7 @@ winget install --id Unixwin.Niubash -e --source winget
 ```
 
 ```pwsh
-# Existing installation
+# Upgrade an existing per-user installation
 winget upgrade --id Unixwin.Niubash -e --source winget
 ```
 
