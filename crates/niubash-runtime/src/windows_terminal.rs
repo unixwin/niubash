@@ -46,6 +46,24 @@ pub fn fragment_path(scope: FragmentScope, local_app_data: &Path, program_data: 
         FragmentScope::User => local_app_data,
         FragmentScope::Machine => program_data,
     };
+    fragment_path_under(base)
+}
+
+// Machine installs can run without a loaded user profile.
+fn resolve_fragment_path(
+    scope: FragmentScope,
+    local: impl FnOnce() -> Option<PathBuf>,
+    machine: impl FnOnce() -> Option<PathBuf>,
+) -> Result<PathBuf> {
+    let base = match scope {
+        FragmentScope::User => local().context("no local application-data directory")?,
+        FragmentScope::Machine => machine().context("no ProgramData directory")?,
+    };
+    anyhow::ensure!(base.is_absolute(), "fragment directory must be absolute");
+    Ok(fragment_path_under(&base))
+}
+
+fn fragment_path_under(base: &Path) -> PathBuf {
     base.join("Microsoft")
         .join("Windows Terminal")
         .join("Fragments")
@@ -134,13 +152,9 @@ fn install_niubash_fragment_with_legacy(
     scope: FragmentScope,
     legacy_commandline: &Path,
 ) -> Result<PathBuf> {
-    let Some(local_app_data) = dirs::data_local_dir() else {
-        anyhow::bail!("no local application-data directory");
-    };
-    let Some(program_data) = std::env::var_os("ProgramData").map(PathBuf::from) else {
-        anyhow::bail!("no ProgramData directory");
-    };
-    let path = fragment_path(scope, &local_app_data, &program_data);
+    let path = resolve_fragment_path(scope, dirs::data_local_dir, || {
+        std::env::var_os("ProgramData").map(PathBuf::from)
+    })?;
     install_niubash_fragment_at(commandline, icon, &path)?;
     if scope == FragmentScope::User {
         // The legacy inline profile was generated with the PNG icon
