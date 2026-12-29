@@ -16,6 +16,7 @@ wrong self-declared version, not a git repo at all:
     python scripts/release/verify-rubash-pin.py --fetch             # dry-run: fetch the
                                                                     # pinned rev into a
                                                                     # temp dir and audit it
+    python scripts/release/verify-rubash-pin.py --fetch-into <dir>  # create and audit a new checkout
     python scripts/release/verify-rubash-pin.py --self-test         # fixtures, no network
     python scripts/release/verify-rubash-pin.py --fetch-self-test   # the dry-run plus its
                                                                     # tamper case, needs network
@@ -288,8 +289,10 @@ def fetch_self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pin", type=Path, default=RUBASH_PIN, help="pin file (default: scripts/release/rubash-pin.json)")
-    parser.add_argument("--checkout", type=Path, default=None, help="rubash tree to audit (default: ../rubash beside this repo)")
-    parser.add_argument("--fetch", action="store_true", help="dry-run: fetch the pinned rev into a temp dir and verify it")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--checkout", type=Path, default=None, help="rubash tree to audit (default: ../rubash beside this repo)")
+    source.add_argument("--fetch-into", type=Path, help="fetch and verify the pin in a new directory")
+    source.add_argument("--fetch", action="store_true", help="dry-run: fetch the pinned rev into a temp dir and verify it")
     parser.add_argument("--self-test", action="store_true", help="verify the verifier (local fixtures, no network)")
     parser.add_argument("--fetch-self-test", action="store_true", help="--fetch plus its tamper case (needs network)")
     args = parser.parse_args()
@@ -305,8 +308,13 @@ def main() -> int:
             print(problem)
         return 1
 
-    if args.fetch:
-        checkout = Path(tempfile.mkdtemp(prefix="rubash-pin-fetch-")) / "rubash"
+    if args.fetch or args.fetch_into is not None:
+        checkout = args.fetch_into or Path(tempfile.mkdtemp(prefix="rubash-pin-fetch-")) / "rubash"
+        try:
+            checkout.mkdir()
+        except OSError as error:
+            print(f"cannot create a fresh checkout at {checkout}: {error}")
+            return 1
         if fetch_problems := fetch_pinned(checkout, pin["rubash_rev"]):
             for problem in fetch_problems:
                 print(problem)
