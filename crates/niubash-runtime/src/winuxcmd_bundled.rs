@@ -337,7 +337,8 @@ fn bundled_shim_links_current(bin_dir: &Path, images: &ShimImages<'_>) -> bool {
 /// Create `target` as a hardlink of `source`, copying the bytes where the
 /// file system cannot link — the documented fallback shape for these shims
 /// (`preinstall.json`: "copies on file systems without hardlink support").
-fn materialize_link(source: &Path, target: &Path) -> Result<()> {
+#[cfg(windows)]
+fn refresh_packaged_engine(source: &Path, target: &Path) -> Result<()> {
     match std::fs::hard_link(source, target) {
         Ok(()) => Ok(()),
         Err(link_error) => std::fs::copy(source, target).map(|_| ()).with_context(|| {
@@ -379,7 +380,7 @@ fn prepare_packaged_links_root(links_root: &Path, install_root: &Path, exe: &Pat
     if !super::shell_links::same_file(&engine_link, exe)
         && !super::shell_links::same_file_bytes(&engine_link, exe)
     {
-        if let Err(error) = materialize_link(exe, &engine_link) {
+        if let Err(error) = refresh_packaged_engine(exe, &engine_link) {
             log::debug!(
                 "msix engine link {} -> {} failed: {}",
                 engine_link.display(),

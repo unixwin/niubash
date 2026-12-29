@@ -5,7 +5,23 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
 
-use super::{materialize_link, ShimImages};
+use super::ShimImages;
+
+// Unlike the MSIX engine refresh, a shim install must never replace
+// an entry that appeared after the initial check or backup.
+pub(super) fn materialize_link(source: &Path, target: &Path) -> Result<()> {
+    match std::fs::hard_link(source, target) {
+        Ok(()) => return Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(e.into()),
+        Err(_) => {}
+    }
+    let mut staged = tempfile::NamedTempFile::new_in(target.parent().unwrap_or(Path::new(".")))?
+        .into_temp_path();
+    std::fs::copy(source, &staged)?;
+    move_without_replace(&staged, target)?;
+    staged.disable_cleanup(true);
+    Ok(())
+}
 
 /// Rebuild the bundled `layout: shim` command links under `<root>\usr\bin`
 /// (niubash#468, #810).
@@ -215,7 +231,13 @@ pub(super) fn replace_with_link_keeping_backup(
             Ok(()) => Ok(Some(backup)),
             Err(error) => {
                 // Put the original back rather than leaving the name missing.
-                let _ = std::fs::rename(&backup, target);
+                if let Err(restore) = move_without_replace(&backup, target) {
+                    return Err(error).context(format!(
+                        "could not restore {} from {} ({restore}); original retained there",
+                        target.display(),
+                        backup.display()
+                    ));
+                }
                 Err(error)
             }
         },
@@ -231,7 +253,6 @@ pub(super) fn replace_with_link_keeping_backup(
 /// The durable backup sibling for `target` (`awk.exe.bak-20261101`), with a
 /// numeric suffix when several swaps land on the same date.
 pub(super) fn move_to_backup(target: &Path) -> std::io::Result<PathBuf> {
-    use std::fs::File;
     use std::io::ErrorKind;
 
     let date = compact_utc_date();
@@ -243,20 +264,61 @@ pub(super) fn move_to_backup(target: &Path) -> std::io::Result<PathBuf> {
             name.push(format!("-{n}"));
         }
         let backup = target.with_file_name(name);
-        // Reserve the directory entry atomically, including against
-        // dangling symlinks. Close our placeholder before renaming on Windows.
-        match File::create_new(&backup) {
-            Ok(reservation) => drop(reservation),
+        match move_without_replace(target, &backup) {
+            Ok(()) => return Ok(backup),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
         }
-        if let Err(e) = std::fs::rename(target, &backup) {
-            let _ = std::fs::remove_file(&backup);
-            return Err(e);
-        }
-        return Ok(backup);
     }
     Err(ErrorKind::AlreadyExists.into())
+}
+
+// Claim and move in one operation. Closing a create_new placeholder
+// before a replacing rename would let another writer swap it out.
+#[cfg(windows)]
+pub(super) fn move_without_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::MoveFileW;
+
+    // Canonicalize the parent only. This keeps long Windows paths usable
+    // and moves a symlink itself rather than its referent.
+    let wide = |path: &Path| -> std::io::Result<Vec<u16>> {
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let name = path.file_name().ok_or(std::io::ErrorKind::InvalidInput)?;
+        Ok(parent
+            .canonicalize()?
+            .join(name)
+            .as_os_str()
+            .encode_wide()
+            .chain([0])
+            .collect())
+    };
+    let (from, to) = (wide(from)?, wide(to)?);
+    // SAFETY: both NUL-terminated buffers live through the synchronous call.
+    if unsafe { MoveFileW(from.as_ptr(), to.as_ptr()) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
+pub(super) fn move_without_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    use rustix::fs::{renameat_with, RenameFlags, CWD};
+    renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE)?;
+    Ok(())
+}
+
+#[cfg(not(any(
+    windows,
+    target_os = "linux",
+    target_os = "android",
+    target_vendor = "apple"
+)))]
+pub(super) fn move_without_replace(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// Today's UTC date as `yyyymmdd`, for the durable backup suffix. No

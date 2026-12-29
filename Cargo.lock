@@ -603,6 +603,7 @@ dependencies = [
  "readline-abi",
  "rubash",
  "ruline",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

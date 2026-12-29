@@ -562,3 +562,49 @@ fn backup_claim_preserves_a_dangling_symlink() {
     assert_eq!(std::fs::read(target).unwrap(), b"engine");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn backup_claim_has_exactly_one_winner() {
+    let dir = unique_temp_dir("competing-backups");
+    std::fs::create_dir_all(&dir).unwrap();
+    let backup = dir.join("same.bak");
+    let barrier = std::sync::Barrier::new(2);
+    let compete = |name: &str| {
+        let source = dir.join(name);
+        std::fs::write(&source, name).unwrap();
+        barrier.wait();
+        match winuxcmd_shims::move_without_replace(&source, &backup) {
+            Ok(()) => {
+                assert!(!source.exists());
+                assert_eq!(std::fs::read_to_string(&backup).unwrap(), name);
+                true
+            }
+            Err(e) => {
+                assert_eq!(e.kind(), std::io::ErrorKind::AlreadyExists);
+                assert_eq!(std::fs::read_to_string(&source).unwrap(), name);
+                false
+            }
+        }
+    };
+    std::thread::scope(|scope| {
+        let first = scope.spawn(|| compete("first"));
+        let second = scope.spawn(|| compete("second"));
+        assert_ne!(first.join().unwrap(), second.join().unwrap());
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn backup_claim_keeps_an_intervening_file_during_install_and_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("awk.exe");
+    let image = dir.path().join("engine");
+    std::fs::write(&image, b"image").unwrap();
+    std::fs::write(&target, b"original").unwrap();
+    let backup = winuxcmd_shims::move_to_backup(&target).unwrap();
+    std::fs::write(&target, b"other").unwrap();
+    assert!(winuxcmd_shims::materialize_link(&image, &target).is_err());
+    assert!(winuxcmd_shims::move_without_replace(&backup, &target).is_err());
+    assert_eq!(std::fs::read(target).unwrap(), b"other");
+    assert_eq!(std::fs::read(backup).unwrap(), b"original");
+}
