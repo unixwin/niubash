@@ -1,9 +1,8 @@
 # Release pipeline
 
 How `.github/workflows/release.yml` turns a `vX.Y.Z` tag into release
-artifacts. This is the contract every future change to the pipeline must
-preserve: **no platform ships binaries that were not run on that platform
-first.**
+artifacts. Runtime checks vary by target. Windows arm64 gets a PE
+architecture check on x64 and Android gets an ELF check on Linux.
 
 ## Trigger and pinning (all platforms)
 
@@ -17,13 +16,13 @@ first.**
 - The tag must match `^v\d+\.\d+\.\d+$`, must exist as a git tag, and the
   `version` in `Cargo.toml` at that tag must equal the tag's version. Any
   mismatch fails the build.
-- Every build job clones rubash `master` as a sibling (`../rubash`, the
-  `[patch]` path override), pins its revision into job outputs, and fails if
+- The Windows, Linux and macOS jobs fetch the exact `rubash_rev` from
+  [rubash-pin.json](../scripts/release/rubash-pin.json) into `../rubash`
+  (the `[patch]` path override). Each job reports its revision and fails if
   that checkout is dirty. `build.rs` embeds the same revision into the
   binary, so `niu --version` names the engine the binary actually contains.
-- The `release` job refuses to publish if the three platform jobs did not
-  compile the same rubash revision (a master commit landing between two
-  jobs' clones would otherwise ship mixed engines).
+- The `release` job checks that the three platform jobs compiled the same
+  rubash revision before publishing.
 
 ## Artifact matrix
 
@@ -35,6 +34,7 @@ first.**
 | `build-linux` (aarch64) | `ubuntu-22.04-arm` | `aarch64-unknown-linux-gnu` | `niubash-v{ver}-linux-aarch64.tar.gz` | same |
 | `build-macos` (aarch64) | `macos-latest` (arm64) | `aarch64-apple-darwin` | `niubash-v{ver}-macos-aarch64.tar.gz` | same |
 | `build-macos` (x86_64) | `macos-latest` (arm64) | `x86_64-apple-darwin` (cross) | `niubash-v{ver}-macos-x86_64.tar.gz` | same |
+| `build-android` (optional) | `ubuntu-22.04` | `aarch64-linux-android`, `armv7-linux-androideabi` | `niubash-v{ver}-android-{aarch64,armv7}.zip` | `niu`, `README.md`, `LICENSE` |
 
 Each tarball unpacks to a single `niubash-v{ver}-{os}-{arch}/` directory;
 `./niu` runs from anywhere. The `release` job attaches every artifact
@@ -124,8 +124,8 @@ sharing inside a tree of complete files has none of those failure modes.
 
 ## The smoke gate (contract)
 
-Each build job runs, **on the OS it built on, against the exact binary it
-uploads, before anything is uploaded**:
+The Linux and macOS jobs run these checks against the built binary before
+uploading it.
 
 1. `niu --version` — must print `Niubash <tag-version> ` and
    `rubash   git <pinned-revision>`. The substrings are pinned by
@@ -139,13 +139,12 @@ uploads, before anything is uploaded**:
 
 5. Invocation-face checks: renamed `bash` and `sh` binaries must print GNU
    `--help` and `--version`, and bind default `$0` to the invoked face.
-   The plain `niu` face must retain `$0 = niu`. Windows verifies the staged
-   package shims and also checks that `niu --help` keeps the product help.
+   The plain `niu` face must retain `$0 = niu`.
 
-Any failure fails the job, so no artifact can leave it. The macOS x86_64 leg
-runs all five through Rosetta 2. The release body tells users every artifact
-was "smoke-verified on each build OS" — that sentence is only true while
-this gate stays in the workflow between build and upload.
+Any failure blocks upload. The macOS x86_64 leg runs all five through
+Rosetta 2. Windows x64 checks the staged shell entry points and product
+help. The x64 runner checks PE machine types for arm64. The optional
+Android job checks ELF architecture and runs independently of publication.
 
 What the gate does **not** cover: the interactive journey (prompt, readline,
 TTY behavior). The ConPTY journey harness is Windows-specific; a Unix
@@ -225,29 +224,15 @@ niubash's own Rust crates from Cargo.lock.
   codebase (previously asserted only in a planning note; the bundled
   `licenses\winuxcmd\LICENSE` is now the durable record).
 
-## Dispatching a dry run (captain)
+## Checking the engine pin before release
 
-The workflow validates `tag` against `^v\d+\.\d+\.\d+$` and against the
-tagged commit's `Cargo.toml` version, so a dry run needs a real tag whose
-commit carries the matching version (e.g. bump `version` to `1.3.2` on a
-scratch commit). Suggested sequence:
+Run this from the repository root to fetch and verify the pinned Rubash
+checkout in a temporary directory. This checks the engine pin only.
 
 ```sh
-# 1. scratch commit with Cargo.toml version = "1.3.2" on any branch
-git tag v1.3.2 <that-commit>
-git push origin <that-branch> v1.3.2
-
-# 2. run the workflow from the branch that carries the new jobs
-gh workflow run release.yml --repo unixwin/niubash \
-  --ref <branch-with-this-workflow> -f tag=v1.3.2
-gh run watch --repo unixwin/niubash "$(gh run list --repo unixwin/niubash --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
-
-# 3. inspect the Niubash v1.3.2 release, download the tarballs onto real
-#    Linux/macOS machines, then clean up:
-gh release delete v1.3.2 --repo unixwin/niubash --yes --cleanup-tag
+python3 scripts/release/verify-rubash-pin.py --fetch
 ```
 
-Only the first real dispatch run can prove the unix legs end-to-end
-(runner labels, cross-link, Rosetta, tar packaging) — local validation
-before merge covers YAML shape, job graph, cross `cargo check`, and the
-Windows build/test suite.
+**Pushing a release tag or dispatching the release workflow can publish a real
+release.** For a retry on an existing tag, supply `tag`, `winuxcmd_tag` and
+`winuxcmd_sha256` as described in the [release runbook](release-runbook.md#ignition-sequence).

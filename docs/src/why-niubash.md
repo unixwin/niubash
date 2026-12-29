@@ -91,7 +91,7 @@ in.
 Windows-native binaries don't speak the MSYS dialect. Here is Git Bash,
 in the wild, failing at exactly the things Niubash does without thinking:
 
-<img src="../../assets/demo-gitbash.gif" alt="Git Bash failing: backslash paths eaten, /c/ paths rejected by cmd, MSYS path conversion breaking git grep" width="760"/>
+<img src="https://raw.githubusercontent.com/unixwin/niubash/main/assets/demo-gitbash.gif" alt="Git Bash failing: backslash paths eaten, /c/ paths rejected by cmd, MSYS path conversion breaking git grep" width="760"/>
 
 What just happened, command by command:
 

@@ -4,34 +4,28 @@ A short walkthrough from zero to a working prompt with git status.
 
 ## 1. Build or download
 
+For a ready-to-run shell, see [Installer and Self-Update](installer.md).
+The Windows packages include WinuxCmd. A source build produces the shell
+and uses the commands available on your system.
+
+To build with Rust 1.95 or newer, clone both repositories into the same
+parent directory. Cargo resolves the engine at `../rubash`.
+
 ```sh
+git clone https://github.com/unixwin/rubash.git
 git clone https://github.com/unixwin/niubash.git
 cd niubash
-cargo build --release
+cargo build --locked --release --bin niu
 ```
 
-After building, the binary is at `target\release\niu.exe`. You can run it
-directly, or add `target\release` to your user `PATH` using your normal Windows
-environment settings:
-
-```sh
-target/release/niu.exe
-```
-
-If you are using the release zip, niubash automatically runs the activation
-script on first start when command links are missing:
-
-```bash
-niu winuxcmd/activate-winuxcmd.sh
-```
-
-That creates local command links inside `winuxcmd/`, so `ls`, `cat`, and
-friends resolve normally. Once the links exist, startup skips activation.
+Run `./target/release/niu.exe` on Windows or `./target/release/niu` on
+Linux and macOS. To use the short command below, add the build's
+`target/release` directory to your `PATH` or use the installer.
 
 ## 2. Start the shell
 
 ```sh
-niubash
+niu
 ```
 
 You should see something like:
@@ -48,7 +42,7 @@ Type `exit` or press Ctrl+D to quit.
 `cd` into any git repository:
 
 ```sh
-cd C:\Users\you\repo
+cd C:/Users/you/repo
 # inside a repo, the first prompt row gains a branch segment:
 user@DESKTOP ~/repo (main)
 $
@@ -71,7 +65,7 @@ branch name too.
 ## 4. Try some commands
 
 ```bash
-pwd                                  # prints C:/Users/you/repo
+pwd                                  # prints the working directory
 ls -la                               # Unix-style listing
 echo "hello from $USER"
 for i in 1 2 3; do echo $i; done
@@ -83,7 +77,7 @@ grep -n "fn main" src/main.rs
 Windows paths work directly:
 
 ```bash
-ls C:\Windows\System32\drivers\etc
+ls C:/Windows/System32/drivers/etc
 ls D:/Projects
 cd "C:\Program Files"
 ```
@@ -223,8 +217,8 @@ completions) on every platform.
 
 ## What next
 
-- [Plugin System Direction](../planning/plugin-system-direction.md) for the v3 plugin model
-- [Plugin System Roadmap](../planning/plugin-system-roadmap.md) for the execution sequence
-- [Oh My Niubash Ecosystem](../planning/oh-my-niu-ecosystem.md) for the external plugin ecosystem design
+- [Plugin System Direction](https://github.com/unixwin/niubash/blob/main/docs/planning/plugin-system-direction.md) for the v3 plugin model
+- [Plugin System Roadmap](https://github.com/unixwin/niubash/blob/main/docs/planning/plugin-system-roadmap.md) for the execution sequence
+- [Oh My Niubash Ecosystem](https://github.com/unixwin/niubash/blob/main/docs/planning/oh-my-niu-ecosystem.md) for the external plugin ecosystem design
 - [Roadmap](niubash-roadmap.md) to see what is planned
 - Source at [github.com/unixwin/niubash](https://github.com/unixwin/niubash)

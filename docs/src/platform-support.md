@@ -13,32 +13,34 @@ a bug.
 
 ## Status matrix
 
-| Platform | Build | Smoke-gated | Released | Notes |
+The build and smoke columns describe the workflow. The release column
+records the files listed in [v1.5.9](https://github.com/unixwin/niubash/releases/tag/v1.5.9)
+and its `SHA256SUMS`. A configured job alone does not establish availability.
+
+| Platform | Build | Smoke-gated | Released in v1.5.9 | Notes |
 | --- | --- | --- | --- | --- |
-| Windows x64 | ✅ `windows-2025` | ✅ release gate | ✅ `.zip` + `.exe` | primary target |
-| Windows arm64 | ✅ `windows-2025` | ✅ release gate | ✅ | |
+| Windows x64 | ✅ `windows-2025` | ✅ staged commands | ✅ installer + [portable archives](installer.md) | primary target |
+| Windows arm64 | ✅ `windows-2025` | ⬜ PE architecture checks only | ✅ installer + [portable archives](installer.md) | cross-compiled on x64 |
 | Linux x86_64 (glibc) | ✅ `ubuntu-22.04` | ✅ release gate | ✅ `.tar.gz` | glibc ≥ 2.35 |
 | Linux aarch64 (glibc) | ✅ `ubuntu-22.04-arm` | ✅ release gate | ✅ | native arm64 runner |
-| macOS aarch64 | ✅ `macos-latest` | ✅ release gate | ✅ | |
+| macOS aarch64 | native `macos-latest` | configured | ⬜ | no matching archive listed |
 | macOS x86_64 | ✅ `macos-latest` | ✅ (Rosetta 2) | ✅ | Apple cross-compile |
-| Linux x86_64 (musl) | ✅ `ubuntu-latest` | ✅ `cross-target-smoke` | ⬜ | static; see below |
+| Linux x86_64 (musl) | ✅ `ubuntu-22.04` | ✅ `cross-target-smoke` | ⬜ | static |
 | Android (`aarch64-linux-android`, `armv7-linux-androideabi`) | ✅ release `build-android` | ⬜ | ✅ `.zip` since v1.4.3 | NDK-linked zip, CI runs no runtime smoke; see below |
-| HarmonyOS PC (`aarch64-linux-ohos`) | ✅ `ubuntu-latest` check | ⬜ | ⬜ | see below |
+| HarmonyOS PC (`aarch64-unknown-linux-ohos`) | ✅ `ubuntu-latest` check | ⬜ | ⬜ | see below |
 
-"Smoke-gated" means the artifact is built, then run on its own OS, against
-the four checks in [release.md](../release.md) before it is published —
-`--version` banner, `-c` execution, a pipeline through native coreutils,
-and the offline plugin stack. No smoke, no artifact.
+"Smoke-gated" means the job runs the built binary and fails if a runtime
+check fails. Windows x64 exercises the staged package. Linux and macOS
+check the version, `-c` execution, a pipeline, offline plugin sync and
+the `bash`/`sh` entry points. See the [release workflow](https://github.com/unixwin/niubash/blob/main/.github/workflows/release.yml).
 
 ### musl
 
 Compiled by `cross-target-check` and **smoke-tested** by
-`cross-target-smoke`, which builds the static musl binary and runs the same
-four checks natively (a static musl x86_64 binary runs on the glibc
-runner). The job asserts `ldd` reports `statically linked` first, so a
-silent re-link against the runner's glibc cannot pass as a musl build. No
-`musl-tools` package is needed: rustc links against the toolchain's own
-self-contained musl crt/libc through the host `cc`.
+`cross-target-smoke`, which runs the first four Linux checks on the static
+musl x86_64 binary. The job checks for `statically linked` or `not a dynamic
+executable` in the `ldd` output. CI installs `musl-tools` and sets
+`CC_x86_64_unknown_linux_musl=musl-gcc` for the C build step.
 
 No musl **release** artifact ships yet. That is a delivery decision, not a
 coverage gap — flip it on by adding `x86_64-unknown-linux-musl` to the

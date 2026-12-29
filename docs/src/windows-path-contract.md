@@ -277,15 +277,16 @@ the launcher spelling differs.
 `~` is `USERPROFILE`, the same directory used by PowerShell. Windows paths
 such as `C:/work/file` and `/c/work/file` remain host paths.
 
-The only device spelling currently supported is `/dev/null`. As a redirect
-target it is mapped to the native `NUL` endpoint. As an external-command
-argument it depends on the child class (Shell Namespace Ownership above):
-the bundled WinuxCmd applets receive it verbatim — `/dev` spellings are
+For shell redirection, `/dev/null` maps to the native `NUL` endpoint and
+`/dev/tty` refers to the controlling console when one is available.
+As an external-command argument, `/dev/null` depends on the child class
+(see Shell Namespace Ownership above).
+The bundled WinuxCmd applets receive it verbatim — `/dev` spellings are
 shell-namespace arguments their own layer resolves — and the namespace
 bridges receive it verbatim, since their words name files in another
 namespace; a native child instead receives `nul`, because the POSIX
 spelling names no Windows file it could open. The rewrite covers the
 exact token, the value position of `name=/dev/null`, and the attached
-short-option form `-o/dev/null` (rubash#1506). The other `/dev` entries
-reach every child verbatim; they do not become ordinary files until
-their fd or terminal capability is implemented.
+short-option form `-o/dev/null` (rubash#1506). Descriptor and terminal
+arguments such as `/dev/stdin`, `/dev/fd/3` and `/dev/tty` reach the
+child verbatim so it can resolve its own descriptors.
