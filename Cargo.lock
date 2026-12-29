@@ -938,6 +938,7 @@ dependencies = [
  "os_pipe",
  "regex",
  "rubash-build-info",
+ "rubash-posix-errors",
  "rubash-token-str",
  "rustc-hash",
  "signal-hook",
@@ -951,6 +952,10 @@ version = "1.5.9"
 dependencies = [
  "sha2",
 ]
+
+[[package]]
+name = "rubash-posix-errors"
+version = "1.5.9"
 
 [[package]]
 name = "rubash-token-str"
