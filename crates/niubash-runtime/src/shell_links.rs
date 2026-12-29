@@ -107,6 +107,30 @@ pub fn shim_payload_path(root: &Path) -> PathBuf {
         .join(SHIM_PAYLOAD_NAME)
 }
 
+/// A bash/sh face can also be a hardlink or a byte copy of the shell.
+/// Only a match to the distinct staged forwarder justifies an exemption.
+pub fn is_forwarding_shim(install_dir: &Path, image: &Path) -> bool {
+    fn regular_len(path: &Path) -> Option<u64> {
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        (meta.is_file() && meta.len() > 0).then_some(meta.len())
+    }
+
+    let payload = shim_payload_path(install_dir);
+    let shell = install_dir.join("niu.exe");
+    let (Some(len), Some(shell_len)) = (regular_len(&payload), regular_len(&shell)) else {
+        return false;
+    };
+    if regular_len(image) != Some(len) {
+        return false;
+    }
+    let (Ok(face), Ok(shim)) = (std::fs::read(image), std::fs::read(payload)) else {
+        return false;
+    };
+    face.len() as u64 == len
+        && face == shim
+        && (shell_len != len || std::fs::read(shell).is_ok_and(|bytes| bytes != face))
+}
+
 /// The installation root of a running shell: the directory that holds
 /// the shell binary next to the bundled `winuxcmd` tree. Falls back to the
 /// executable's own directory when nothing matches, so a portable layout

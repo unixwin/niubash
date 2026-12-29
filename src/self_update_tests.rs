@@ -1207,3 +1207,41 @@ fn busy_snapshot_reads_creation_time_without_querying_excluded_images() {
     assert!(image.is_some() && started.is_some());
     assert_eq!(process_image_and_start(pid, false), (None, started));
 }
+
+#[test]
+fn waiting_shim_is_exempt_only_for_its_own_update_chain() {
+    let root = temp_installer_path("shim-parent");
+    let face = install_executable_paths(&root)[1].clone();
+    let payload = niubash_runtime::shell_links::shim_payload_path(&root);
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(face.parent().unwrap()).unwrap();
+    std::fs::write(&payload, b"shim").unwrap();
+    std::fs::write(&face, b"shim").unwrap();
+    let engine = root.join("niu.exe");
+    std::fs::write(&engine, b"engine").unwrap();
+    let entry = |pid, parent_pid, image: &Path| ProcessImageEntry {
+        pid,
+        parent_pid,
+        created_at: Some(u64::from(pid)),
+        image: Some(image.to_owned()),
+    };
+    // Snapshot order is arbitrary. The second shim is another session.
+    let mut snapshot = [
+        entry(12, 11, &engine),
+        entry(20, 1, &face),
+        entry(11, 10, &engine),
+        entry(10, 1, &face),
+    ];
+    assert_eq!(count_holding_install_images(&root, &snapshot, &[12, 11]), 1);
+    assert_eq!(count_holding_install_images(&root, &snapshot, &[11]), 2);
+    // An inconsistent hand-off must not exempt both shims.
+    snapshot[0].parent_pid = 20;
+    snapshot[1].created_at = Some(9);
+    assert_eq!(count_holding_install_images(&root, &snapshot, &[12, 11]), 1);
+    snapshot[0].parent_pid = 11;
+    // A real shell launched via a hardlink can stay alive after the child exits.
+    std::fs::remove_file(&face).unwrap();
+    std::fs::hard_link(&engine, &face).unwrap();
+    assert_eq!(count_holding_install_images(&root, &snapshot, &[12, 11]), 2);
+    std::fs::remove_dir_all(root).unwrap();
+}

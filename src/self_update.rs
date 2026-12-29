@@ -1002,35 +1002,10 @@ struct ProcessImageEntry {
     image: Option<PathBuf>,
 }
 
-/// A bash/sh face can also be a hardlink or a byte copy of the shell.
-/// Only a match to the distinct staged forwarder justifies an exemption.
-#[cfg_attr(not(windows), allow(dead_code))]
-fn is_forwarding_shim(install_dir: &Path, image: &Path) -> bool {
-    fn regular_len(path: &Path) -> Option<u64> {
-        let meta = std::fs::symlink_metadata(path).ok()?;
-        (meta.is_file() && meta.len() > 0).then_some(meta.len())
-    }
-
-    let payload = niubash_runtime::shell_links::shim_payload_path(install_dir);
-    let shell = install_dir.join("niu.exe");
-    let (Some(len), Some(shell_len)) = (regular_len(&payload), regular_len(&shell)) else {
-        return false;
-    };
-    if regular_len(image) != Some(len) {
-        return false;
-    }
-    let (Ok(face), Ok(shim)) = (std::fs::read(image), std::fs::read(payload)) else {
-        return false;
-    };
-    face.len() as u64 == len
-        && face == shim
-        && (shell_len != len || std::fs::read(shell).is_ok_and(|bytes| bytes != face))
-}
-
 /// Count processes in `entries` running one of `install_dir`'s payload-replaced
-/// executables outside `exclude`, also exempting any waiting forwarding shim
-/// (`winuxcmd\{bin,usr\bin}\{bash,sh}.exe`) that is the direct parent of an
-/// excluded process in this hand-off chain (niubash#1354).
+/// executables outside `exclude`, also exempting the waiting forwarding shim
+/// (`winuxcmd\{bin,usr\bin}\{bash,sh}.exe`) that directly launched the
+/// exiting session (niubash#1354).
 ///
 /// The forwarding shim blocks on `Command::status()` and exits the moment its
 /// child `niu.exe` exits, so it releases its mapped image alongside the
@@ -1043,39 +1018,33 @@ fn count_holding_install_images(
     exclude: &[u32],
 ) -> usize {
     let targets = install_executable_paths(install_dir);
-    let shims = forwarding_shim_paths(install_dir);
-
-    let mut effective_exclude = exclude.to_vec();
-    for &excluded_pid in exclude {
-        if let Some(child) = entries.iter().find(|entry| entry.pid == excluded_pid) {
-            let ppid = child.parent_pid;
-            if ppid != 0 && !effective_exclude.contains(&ppid) {
-                let parent_is_shim = entries
-                    .iter()
-                    .find(|entry| entry.pid == ppid)
-                    // A snapshot can contain an unrelated process that
-                    // reused the original parent's PID. Require a known
-                    // start time no later than the child's.
-                    .filter(|parent| {
-                        matches!((parent.created_at, child.created_at),
-                                 (Some(p), Some(c)) if p <= c)
-                    })
-                    .and_then(|entry| entry.image.as_deref())
-                    .is_some_and(|image| {
-                        shims.iter().any(|shim| {
-                            niubash_runtime::install_scope::same_install_dir(shim, image)
-                        }) && is_forwarding_shim(install_dir, image)
-                    });
-                if parent_is_shim {
-                    effective_exclude.push(ppid);
-                }
-            }
+    // handoff_excluded_pids puts the exiting REPL last. With no hand-off,
+    // the updater itself is the only excluded process. Only that session's
+    // direct launcher can be waiting for it to exit.
+    let launcher = exclude.last().and_then(|pid| {
+        let child = entries.iter().find(|entry| entry.pid == *pid)?;
+        let ppid = child.parent_pid;
+        if ppid == 0 || exclude.contains(&ppid) {
+            return None;
         }
-    }
+        let parent = entries.iter().find(|entry| entry.pid == ppid)?;
+        // A later occupant of a reused PID is not the launcher. Unknown
+        // creation times must never justify an exemption.
+        if parent.created_at? > child.created_at? {
+            return None;
+        }
+        let image = parent.image.as_deref()?;
+        // The first target is niu.exe, followed by the four bash/sh faces.
+        (targets[1..]
+            .iter()
+            .any(|face| niubash_runtime::install_scope::same_install_dir(face, image))
+            && niubash_runtime::shell_links::is_forwarding_shim(install_dir, image))
+        .then_some(ppid)
+    });
 
     entries
         .iter()
-        .filter(|entry| !effective_exclude.contains(&entry.pid))
+        .filter(|entry| !exclude.contains(&entry.pid) && Some(entry.pid) != launcher)
         .filter(|entry| {
             entry.image.as_deref().is_some_and(|image| {
                 targets
