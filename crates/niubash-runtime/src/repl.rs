@@ -122,6 +122,10 @@ pub const WIDGET_HOST_COMMAND_PREFIX: &str = "__niu_widget ";
 /// the READLINE_* read-back to the editor.
 pub const BINDX_HOST_COMMAND_PREFIX: &str = "__niu_bindx ";
 
+/// A bind -x chord followed by an accept-line or empty macro chord.
+/// Only the host-command signal may carry this pair of binding indices.
+const CONDITIONAL_ACCEPT_PREFIX: &str = "__niu_conditional_accept ";
+
 /// `ExecuteHostCommand` payload prefix for the host-implemented GNU
 /// readline commands of [`crate::readline_commands`] (niubash#765,
 /// #766, #767): the payload is the command name; the host performs
@@ -4737,7 +4741,11 @@ fn add_engine_bind_keybindings_recorded<S: KeybindingSink + ?Sized>(
                     // the literal path is identical) keeps the literal
                     // insert; one that decodes to nothing at all keeps
                     // its dropped record too.
-                    match script_macro_key_sequence(text) {
+                    match (index_base == 0)
+                        .then(|| conditional_accept_macro(entries, &entry.keymap, text))
+                        .flatten()
+                        .or_else(|| script_macro_key_sequence(text))
+                    {
                         Some(event) => event,
                         None => {
                             dropped.push(crate::keymap_registry::dropped_bind_for(
@@ -4972,6 +4980,105 @@ pub(crate) fn char_offset_to_byte(buffer: &str, chars: usize) -> usize {
         .nth(chars)
         .map(|(offset, _)| offset)
         .unwrap_or(buffer.len())
+}
+
+/// A two-chord readline macro can have a bind -x widget choose whether
+/// the second chord accepts or does nothing (niubash#1362). KeySequence
+/// resolves both events before the widget runs. Defer that decision until
+/// the widget has updated the live keymap.
+fn conditional_accept_macro(
+    entries: &[rubash::api::BindEntryView],
+    keymap: &str,
+    text: &str,
+) -> Option<ReedlineEvent> {
+    use rubash::api::BindKindView;
+    let bytes = text.as_bytes();
+    for (first, widget) in entries.iter().enumerate().rev() {
+        if widget.keymap != keymap || !matches!(widget.kind, BindKindView::Execute { .. }) {
+            continue;
+        }
+        let Some(rest) = bytes.strip_prefix(widget.bytes.as_slice()) else {
+            continue;
+        };
+        if chord_from_bind_bytes(&widget.bytes).is_none() || chord_from_bind_bytes(rest).is_none() {
+            continue;
+        }
+        let Some(second) = entries
+            .iter()
+            .rposition(|entry| entry.keymap == keymap && entry.bytes == rest)
+        else {
+            continue;
+        };
+        let tail = &entries[second].kind;
+        if !matches!(tail, BindKindView::Macro { text } if text.is_empty())
+            && !matches!(tail, BindKindView::Function { name } if name == "accept-line")
+        {
+            continue;
+        }
+        return Some(ReedlineEvent::ExecuteHostCommand(format!(
+            "{CONDITIONAL_ACCEPT_PREFIX}{first} {second}"
+        )));
+    }
+    None
+}
+
+fn run_bound_macro_or_widget(
+    shell: &Rc<RefCell<Shell>>,
+    editor: &mut Reedline,
+    payload: &str,
+) -> SentinelOutcome {
+    let Some((first, second)) = payload
+        .strip_prefix(CONDITIONAL_ACCEPT_PREFIX)
+        .and_then(|args| args.split_once(' '))
+        .and_then(|(a, b)| Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?)))
+    else {
+        return run_host_sentinel(shell, editor, payload);
+    };
+    let Some(tail) = shell.borrow().engine_bindings.get(second).cloned() else {
+        return SentinelOutcome::DeadWidget;
+    };
+    let result = run_host_sentinel(
+        shell,
+        editor,
+        &format!("{BINDX_HOST_COMMAND_PREFIX}{first}"),
+    );
+    if !matches!(result, SentinelOutcome::Resumed) {
+        return result;
+    }
+    let view = shell.borrow().session().bind_view();
+    let binding = view
+        .entries
+        .iter()
+        .rfind(|e| e.keymap == tail.keymap && e.bytes == tail.bytes);
+    if matches!(binding.map(|e| &e.kind), Some(rubash::api::BindKindView::Function { name }) if name == "accept-line")
+    {
+        return SentinelOutcome::Accept(Some(editor.current_buffer_contents().to_string()));
+    }
+    SentinelOutcome::Resumed
+}
+
+// The host resumes after the widget, outside the editor's Enter handler.
+// Apply the same validator and the configured history policy before handing
+// a completed line to the normal Signal::Success path.
+fn prepare_macro_accept(shell: &Rc<RefCell<Shell>>, editor: &mut Reedline, line: &str) -> bool {
+    if matches!(
+        ReplValidator::new(shell.clone()).validate(line),
+        ValidationResult::Incomplete
+    ) {
+        editor.run_edit_commands(&[EditCommand::InsertNewline]);
+        return false;
+    }
+    let excluded = history_exclusion_prefix(shell.borrow().history_ignore_space_prefixed)
+        .is_some_and(|prefix| line.starts_with(&prefix));
+    if !line.is_empty() && !excluded {
+        let mut entry = ruline::HistoryItem::from_command_line(line);
+        entry.session_id = editor.get_history_session_id();
+        if let Err(err) = editor.history_mut().save(entry) {
+            eprintln!("niu: cannot save history: {err}");
+        }
+    }
+    editor.run_edit_commands(&[EditCommand::Clear]);
+    true
 }
 
 /// Decode an engine macro's stored byte text into reedline key
@@ -7883,9 +7990,9 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // registered or removed bindings at runtime. GNU mutates the live
         // readline keymap immediately; reedline keymaps are baked at
         // editor build time, so a moved registry generation rebuilds the
-        // editor before the next prompt. The buffer is empty at this
-        // boundary (the previous line was submitted or interrupted) and
-        // history writes through to the file, so the rebuild is lossless.
+        // editor before the next prompt. A bind -x callback can change
+        // the keymap while the user is still editing a line. Preserve
+        // that line and its cursor in the same rebuild used by the ABI.
         // niubash#849: the staleness probe also covers the rc
         // declarations (NIU_BINDKEYS / NIU_COMPDEFS) — they used to join
         // a rebuild only when the engine bind generation happened to
@@ -7896,7 +8003,6 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
             shell.borrow_mut().load_user_widget_bindings();
             shell.borrow_mut().load_user_compdefs();
             shell.borrow_mut().load_engine_bindings();
-            line_editor = build_line_editor(&shell)?;
         }
         // niubash#775: a loadable builtin may have called rl_add_defun /
         // rl_bind_key / rl_unbind_* since the last build (at startup or from
@@ -7904,7 +8010,7 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // registered mid-session fires on the very next key.  A host-command
         // keypress returns to the loop with the edit buffer intact, so carry
         // the buffer/point into the fresh editor rather than dropping them.
-        if crate::readline_live::is_stale() {
+        if engine_stale || declarations_stale || crate::readline_live::is_stale() {
             let buffer = line_editor.current_buffer_contents().to_string();
             let point = line_editor.current_insertion_point();
             let mut rebuilt = build_line_editor(&shell)?;
@@ -8104,7 +8210,7 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
         // when this iteration ends. Windows-only effect.
         let _foreground_ctrl_c_watch = crate::ctrl_c::ForegroundWatch::arm();
 
-        match signal {
+        let signal = match signal {
             Ok(Signal::HostCommand(payload)) => {
                 // reedline 0.50 delivers ReedlineEvent::ExecuteHostCommand
                 // as Signal::HostCommand (enums.rs:38-42 "passthrough
@@ -8114,11 +8220,17 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                 // is ignored. The editor buffer is untouched by the
                 // signal, so a pending multi-line continuation stays
                 // intact around the widget run.
-                match run_host_sentinel(&shell, &mut line_editor, &payload) {
-                    SentinelOutcome::Resumed => flush_repl_output(),
+                match run_bound_macro_or_widget(&shell, &mut line_editor, &payload) {
+                    SentinelOutcome::Resumed => {
+                        flush_repl_output();
+                        continue;
+                    }
                     // niubash#834: the drop was already surfaced by
                     // the runner; just redraw like a resumed widget.
-                    SentinelOutcome::DeadWidget => flush_repl_output(),
+                    SentinelOutcome::DeadWidget => {
+                        flush_repl_output();
+                        continue;
+                    }
                     // niubash#977: the bind -x widget was unwound by
                     // an untrapped SIGINT while the tty was in cooked
                     // mode (read_line had returned, raw mode off) —
@@ -8152,6 +8264,15 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                         }
                         continue;
                     }
+                    SentinelOutcome::Accept(Some(buffer))
+                        if payload.starts_with(CONDITIONAL_ACCEPT_PREFIX) =>
+                    {
+                        flush_repl_output();
+                        if !prepare_macro_accept(&shell, &mut line_editor, &buffer) {
+                            continue;
+                        }
+                        Ok(Signal::Success(buffer))
+                    }
                     SentinelOutcome::Accept(Some(buffer)) => {
                         // A widget that accepts from a host-command
                         // keypress submits its buffer as ordinary input.
@@ -8176,11 +8297,14 @@ pub fn run_repl(shell: Shell) -> anyhow::Result<()> {
                         if let Some(status) = jump {
                             end_editor_session_for_jump(&shell, status);
                         }
+                        continue;
                     }
-                    SentinelOutcome::Accept(None) => {}
-                    SentinelOutcome::NotSentinel => {}
+                    SentinelOutcome::Accept(None) | SentinelOutcome::NotSentinel => continue,
                 }
             }
+            other => other,
+        };
+        match signal {
             Ok(Signal::Success(buffer)) => {
                 let mut line = buffer.trim_end_matches(['\r', '\n']).to_string();
                 // niubash#775: GNU keeps the accepted line in rl_line_buffer
