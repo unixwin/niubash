@@ -51,6 +51,19 @@ pub(crate) fn tree_sha256_excluding(root: &Path, skip: &Path) -> anyhow::Result<
     Ok(format!("{:x}", hasher.finalize()))
 }
 
+// Keep the checksum and staging walks on the same tree. Following a link
+// could include files outside the origin or recurse back into an ancestor.
+fn source_entry_type(entry: &fs::DirEntry) -> anyhow::Result<fs::FileType> {
+    let kind = entry.file_type()?;
+    if kind.is_symlink() {
+        anyhow::bail!(
+            "unsupported symbolic link in plugin source: {}",
+            entry.path().display()
+        );
+    }
+    Ok(kind)
+}
+
 fn collect_relative_files(
     root: &Path,
     dir: &Path,
@@ -72,9 +85,10 @@ fn collect_relative_files(
                 continue;
             }
         }
-        if path.is_dir() {
+        let kind = source_entry_type(&entry)?;
+        if kind.is_dir() {
             collect_relative_files(root, &path, out, skip)?;
-        } else if path.is_file() {
+        } else if kind.is_file() {
             let relative = path
                 .strip_prefix(root)
                 .with_context(|| format!("path {} escaped root", path.display()))?;
@@ -91,6 +105,9 @@ fn collect_relative_files(
 /// fails here, so the enabled-dir transparency is not a tamper blind spot.
 fn enabled_entries_are_pinned_copies(root: &Path) -> anyhow::Result<bool> {
     let enabled = root.join("enabled");
+    if enabled.is_symlink() {
+        return Ok(false);
+    }
     if !enabled.is_dir() {
         return Ok(true);
     }
@@ -123,12 +140,13 @@ fn copy_tree(src: &Path, dest: &Path) -> anyhow::Result<()> {
         let entry = entry?;
         let path = entry.path();
         let target = dest.join(entry.file_name());
-        if path.is_dir() {
+        let kind = source_entry_type(&entry)?;
+        if kind.is_dir() {
             if entry.file_name() == ".git" {
                 continue;
             }
             copy_tree(&path, &target)?;
-        } else if path.is_file() {
+        } else if kind.is_file() {
             fs::copy(&path, &target)?;
         }
     }
