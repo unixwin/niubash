@@ -938,3 +938,272 @@ fn elevation_blocked_matches_the_no_prompt_matrix() {
         false
     ));
 }
+
+#[test]
+fn busy_check_exempts_waiting_forwarding_shim_parent_only() {
+    let root = temp_installer_path("busy-shim");
+    let install_dir = root.as_path();
+    let payload = niubash_runtime::shell_links::shim_payload_path(install_dir);
+    let niu_img = install_dir.join("niu.exe");
+    let bash_shim = install_dir.join("winuxcmd").join("bin").join("bash.exe");
+    let sh_shim = install_dir
+        .join("winuxcmd")
+        .join("usr")
+        .join("bin")
+        .join("sh.exe");
+
+    std::fs::create_dir_all(bash_shim.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::write(&niu_img, b"shell").unwrap();
+    std::fs::write(&payload, b"forwarder").unwrap();
+    std::fs::copy(&payload, &bash_shim).unwrap();
+    std::fs::copy(&payload, &sh_shim).unwrap();
+
+    // Interactive REPL launched through winuxcmd\bin\bash.exe -> niu.exe -> niu --self-update:
+    // the waiting bash.exe shim exits as soon as niu.exe exits and must not trigger busy refusal.
+    let repl_chain = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            created_at: Some(10),
+            image: Some(bash_shim.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            created_at: Some(20),
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 200,
+            created_at: Some(30),
+            image: Some(niu_img.clone()),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &repl_chain, &[300, 200]),
+        0
+    );
+
+    // Direct `sh.exe --self-update` without a REPL hand-off parent: the waiting sh.exe shim
+    // is the direct parent of the self-update process and must also be exempted.
+    let direct_chain = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            created_at: Some(10),
+            image: Some(sh_shim.clone()),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 100,
+            created_at: Some(30),
+            image: Some(niu_img.clone()),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &direct_chain, &[300]),
+        0
+    );
+
+    // An unrelated forwarding shim (another terminal tab) must still be counted as a holder.
+    let mut with_other_tab = repl_chain.clone();
+    with_other_tab.push(ProcessImageEntry {
+        pid: 400,
+        parent_pid: 50,
+        created_at: Some(40),
+        image: Some(bash_shim.clone()),
+    });
+    assert_eq!(
+        count_holding_install_images(install_dir, &with_other_tab, &[300, 200]),
+        1
+    );
+
+    // A nested shell (`niu.exe` -> `niu.exe` -> `niu --self-update`) must NOT exempt the
+    // outer `niu.exe` parent because only a forwarding shim exits alongside its child.
+    let nested_niu = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            created_at: Some(10),
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            created_at: Some(20),
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 200,
+            created_at: Some(30),
+            image: Some(niu_img.clone()),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &nested_niu, &[300, 200]),
+        1
+    );
+
+    // A nested shim chain (`bash 100 -> niu 200 -> bash 250 -> niu 300 -> self-update 400`)
+    // exempts only the immediate waiting shim (250), leaving outer niu (200) and bash (100)
+    // counted as busy holders.
+    let nested_shim = vec![
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            created_at: Some(10),
+            image: Some(bash_shim.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            created_at: Some(20),
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 250,
+            parent_pid: 200,
+            created_at: Some(25),
+            image: Some(bash_shim),
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 250,
+            created_at: Some(30),
+            image: Some(niu_img.clone()),
+        },
+        ProcessImageEntry {
+            pid: 400,
+            parent_pid: 300,
+            created_at: Some(40),
+            image: Some(niu_img),
+        },
+    ];
+    assert_eq!(
+        count_holding_install_images(install_dir, &nested_shim, &[400, 300]),
+        2
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn busy_check_keeps_real_shell_and_uncertain_parent() {
+    let root = temp_installer_path("busy-holder");
+    let shell = root.join("niu.exe");
+    let payload = niubash_runtime::shell_links::shim_payload_path(&root);
+    let face = root.join("winuxcmd").join("bin").join("bash.exe");
+    std::fs::create_dir_all(face.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::write(&shell, b"shell").unwrap();
+    std::fs::write(&payload, b"proxy").unwrap();
+    // As in the snapshot, the excluded processes have no queried image.
+    let entries = [
+        ProcessImageEntry {
+            pid: 100,
+            parent_pid: 50,
+            created_at: Some(10),
+            image: Some(face.clone()),
+        },
+        ProcessImageEntry {
+            pid: 200,
+            parent_pid: 100,
+            created_at: Some(20),
+            image: None,
+        },
+        ProcessImageEntry {
+            pid: 300,
+            parent_pid: 200,
+            created_at: Some(30),
+            image: None,
+        },
+    ];
+    let holders = || count_holding_install_images(&root, &entries, &[300, 200]);
+    std::fs::hard_link(&shell, &face).unwrap();
+    assert_eq!(holders(), 1, "hardlinked outer shell");
+    std::fs::remove_file(&face).unwrap();
+    std::fs::copy(&shell, &face).unwrap();
+    assert_eq!(holders(), 1, "copied outer shell");
+    std::fs::write(&face, b"other").unwrap();
+    assert_eq!(holders(), 1, "unknown image of the same size");
+    std::fs::copy(&payload, &face).unwrap();
+    assert_eq!(holders(), 0, "confirmed forwarding shim");
+    std::fs::remove_file(&payload).unwrap();
+    assert_eq!(holders(), 1, "missing payload");
+    std::fs::copy(&shell, &payload).unwrap();
+    std::fs::copy(&shell, &face).unwrap();
+    assert_eq!(holders(), 1, "ambiguous payload");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// Refs #1354. The snapshot deliberately omits images for both hand-off PIDs.
+/// Parent identity must still work in arbitrary enumeration order.
+/// Run with cargo test --bin niu busy_snapshot_with_unqueried_handoff_images
+#[test]
+fn busy_snapshot_with_unqueried_handoff_images() {
+    let install = temp_installer_path("busy-snapshot");
+    let root = install.as_path();
+    let payload = niubash_runtime::shell_links::shim_payload_path(root);
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::write(root.join("niu.exe"), b"shell").unwrap();
+    std::fs::write(&payload, b"forwarder").unwrap();
+    for dir in ["winuxcmd/bin", "winuxcmd/usr/bin"] {
+        for face in ["bash.exe", "sh.exe"] {
+            let shim = root.join(dir).join(face);
+            std::fs::create_dir_all(shim.parent().unwrap()).unwrap();
+            std::fs::copy(&payload, &shim).unwrap();
+            let mut entries = vec![
+                ProcessImageEntry {
+                    pid: 30,
+                    parent_pid: 20,
+                    created_at: Some(3),
+                    image: None,
+                },
+                ProcessImageEntry {
+                    pid: 10,
+                    parent_pid: 1,
+                    created_at: Some(1),
+                    image: Some(shim.clone()),
+                },
+                ProcessImageEntry {
+                    pid: 20,
+                    parent_pid: 10,
+                    created_at: Some(2),
+                    image: None,
+                },
+            ];
+            let count =
+                |rows: &[ProcessImageEntry]| count_holding_install_images(root, rows, &[30, 20]);
+            assert_eq!(count(&entries), 0, "{shim:?}");
+            // A later occupant of the same PID is not the parent.
+            entries[1].created_at = Some(4);
+            assert_eq!(count(&entries), 1);
+            entries[1].created_at = None;
+            assert_eq!(count(&entries), 1);
+            entries[1].created_at = Some(1);
+            entries[2].created_at = None;
+            assert_eq!(count(&entries), 1);
+            entries[2].created_at = Some(2);
+            entries.push(ProcessImageEntry {
+                pid: 40,
+                parent_pid: 1,
+                created_at: Some(4),
+                image: Some(shim),
+            });
+            entries.reverse();
+            assert_eq!(count(&entries), 1);
+        }
+    }
+    std::fs::remove_dir_all(install).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn busy_snapshot_reads_creation_time_without_querying_excluded_images() {
+    let pid = std::process::id();
+    let (image, started) = process_image_and_start(pid, true);
+    assert!(image.is_some() && started.is_some());
+    assert_eq!(process_image_and_start(pid, false), (None, started));
+}
