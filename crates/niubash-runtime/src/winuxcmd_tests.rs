@@ -595,7 +595,8 @@ fn backup_paths_are_dated_and_never_clobber() {
     std::fs::create_dir_all(&dir).unwrap();
     let target = dir.join("awk.exe");
 
-    let first = next_backup_path(&target);
+    std::fs::write(&target, b"first").unwrap();
+    let first = move_to_backup(&target).unwrap();
     let first_name = first.file_name().unwrap().to_string_lossy().into_owned();
     assert!(first_name.starts_with("awk.exe.bak-"), "{first:?}");
     assert!(
@@ -605,8 +606,9 @@ fn backup_paths_are_dated_and_never_clobber() {
         "{first:?}"
     ); // date digits, nothing else
 
-    std::fs::write(&first, b"first").unwrap();
-    let second = next_backup_path(&target);
+    std::fs::write(&target, b"second").unwrap();
+    let second = move_to_backup(&target).unwrap();
+    assert_eq!(std::fs::read(&first).unwrap(), b"first");
     assert_eq!(
         second
             .file_name()

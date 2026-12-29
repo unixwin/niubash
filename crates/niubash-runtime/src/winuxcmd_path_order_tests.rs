@@ -539,3 +539,26 @@ fn issue1144_seed_gate_judges_the_dual_layer_session_path() {
     );
     let _ = std::fs::remove_dir_all(&user_root);
 }
+
+#[cfg(unix)]
+#[test]
+fn backup_claim_preserves_a_dangling_symlink() {
+    let dir = unique_temp_dir("occupied-backup");
+    std::fs::create_dir_all(&dir).unwrap();
+    let target = dir.join("awk.exe");
+    let image = dir.join("engine.exe");
+    std::fs::write(&target, b"original").unwrap();
+    std::fs::write(&image, b"engine").unwrap();
+    let occupied = winuxcmd_shims::move_to_backup(&target).unwrap();
+    std::fs::rename(&occupied, &target).unwrap();
+    std::os::unix::fs::symlink("missing", &occupied).unwrap();
+
+    let backup = winuxcmd_shims::replace_with_link_keeping_backup(&image, &target)
+        .unwrap()
+        .unwrap();
+    assert_ne!(backup, occupied);
+    assert_eq!(std::fs::read_link(occupied).unwrap(), Path::new("missing"));
+    assert_eq!(std::fs::read(backup).unwrap(), b"original");
+    assert_eq!(std::fs::read(target).unwrap(), b"engine");
+    std::fs::remove_dir_all(dir).unwrap();
+}

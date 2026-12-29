@@ -708,7 +708,7 @@ pub use winuxcmd_shims::{
     bundled_shim_shape_violations, reconcile_bundled_shims, reconcile_env_faces,
 };
 #[cfg(all(test, windows))]
-use winuxcmd_shims::{civil_from_days, next_backup_path};
+use winuxcmd_shims::{civil_from_days, move_to_backup};
 
 /// True when the resolved winuxcmd install already has its command links
 /// (`ls.exe`, `cat.exe`, …) in place. Used by the setup wizard's preflight

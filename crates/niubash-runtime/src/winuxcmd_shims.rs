@@ -202,14 +202,16 @@ pub fn reconcile_env_faces(root: &Path, force: bool) -> crate::shell_links::Shel
 /// is user-visible state; the swap must stay reversible). Returns the
 /// backup path, or `None` when there was nothing to displace. On link
 /// failure the original file is restored under its own name.
-fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Option<PathBuf>> {
+pub(super) fn replace_with_link_keeping_backup(
+    image: &Path,
+    target: &Path,
+) -> Result<Option<PathBuf>> {
     if !target.exists() {
         materialize_link(image, target)?;
         return Ok(None);
     }
-    let backup = next_backup_path(target);
-    match std::fs::rename(target, &backup) {
-        Ok(()) => match materialize_link(image, target) {
+    match move_to_backup(target) {
+        Ok(backup) => match materialize_link(image, target) {
             Ok(()) => Ok(Some(backup)),
             Err(error) => {
                 // Put the original back rather than leaving the name missing.
@@ -228,24 +230,33 @@ fn replace_with_link_keeping_backup(image: &Path, target: &Path) -> Result<Optio
 
 /// The durable backup sibling for `target` (`awk.exe.bak-20261101`), with a
 /// numeric suffix when several swaps land on the same date.
-pub(super) fn next_backup_path(target: &Path) -> PathBuf {
+pub(super) fn move_to_backup(target: &Path) -> std::io::Result<PathBuf> {
+    use std::fs::File;
+    use std::io::ErrorKind;
+
     let date = compact_utc_date();
-    let base = target
-        .file_name()
-        .map(|name| name.to_os_string())
-        .unwrap_or_default();
-    let candidate = |suffix: &str| {
+    let mut base = target.file_name().unwrap_or_default().to_os_string();
+    base.push(format!(".bak-{date}"));
+    for n in 1..=u32::MAX {
         let mut name = base.clone();
-        name.push(suffix);
-        target.with_file_name(name)
-    };
-    let mut path = candidate(&format!(".bak-{date}"));
-    let mut n = 1u32;
-    while path.exists() {
-        n += 1;
-        path = candidate(&format!(".bak-{date}-{n}"));
+        if n > 1 {
+            name.push(format!("-{n}"));
+        }
+        let backup = target.with_file_name(name);
+        // Reserve the directory entry atomically, including against
+        // dangling symlinks. Close our placeholder before renaming on Windows.
+        match File::create_new(&backup) {
+            Ok(reservation) => drop(reservation),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+        if let Err(e) = std::fs::rename(target, &backup) {
+            let _ = std::fs::remove_file(&backup);
+            return Err(e);
+        }
+        return Ok(backup);
     }
-    path
+    Err(ErrorKind::AlreadyExists.into())
 }
 
 /// Today's UTC date as `yyyymmdd`, for the durable backup suffix. No
