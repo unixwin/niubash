@@ -497,24 +497,9 @@ fn run(args: &[String]) -> anyhow::Result<()> {
             _ => {}
         }
     }
-    // Treat as a script file to execute
-    {
-        let mut shell = niubash_runtime::Shell::new_for_command()?;
-        let content = read_script_operand(&shell, first)?;
-        shell.set_script_name(first);
-        shell.session_mut().inherit_process_stdin();
-        // niubash#399: a login-marked argv[0] (`-niu script`) sources the
-        // login profile chain here, and an `exit` in any sourced startup
-        // file ends the invocation with its status before the script runs.
-        if let Some(status) = shell.source_non_interactive_env() {
-            finish_startup_exit(&mut shell, status);
-        }
-        shell.session_mut().set_positional(args[2..].to_vec());
-        let code = shell.execute_script(&content)?;
-        let code = shell.finish_with_engine_finish(code);
-        finish_one_shot(&shell, code);
-        Ok(())
-    }
+    // Direct script operands share the same pre-startup $0 and
+    // file-entry rebind as an operand following options or `--`.
+    run_shell_invocation(&args[1..])
 }
 
 /// Open a script operand the way GNU open_shell_script does — the ONE
@@ -821,27 +806,6 @@ fn dispatch_launcher_word(args: &[String], index: usize) -> anyhow::Result<()> {
             let mut shell = niubash_runtime::Shell::new_one_shot()?;
             niubash_runtime::startup_trace::tick("-c: Shell::new");
             shell.session_mut().inherit_process_stdin();
-            if command_mode.login {
-                // niubash#587: the legacy `-c -l` shape used to swallow
-                // the login flag whole — no login mark, no profile
-                // chain, no env file, silently diverging from the same
-                // spelling on the engine route (`-lc`). Converge: mark
-                // login (the host classification plus the carrier +
-                // login_shell shopt pair, so `$-` gains `l`) and run
-                // the same non-interactive startup chain (profile
-                // chain, then the env file, #399/#402) before the
-                // command string; an `exit` in a startup file ends the
-                // invocation with its status. The order matches the
-                // engine route: the startup chain runs before
-                // BASH_EXECUTION_STRING is set below. rubash#2129: the
-                // mark goes through the host door so the funnel's
-                // classification (host state) and the engine's carrier
-                // projection move together.
-                shell.mark_own_login_shell();
-                if let Some(status) = shell.source_non_interactive_env() {
-                    finish_startup_exit(&mut shell, status);
-                }
-            }
             shell
                 .session_mut()
                 .variables()
@@ -854,6 +818,26 @@ fn dispatch_launcher_word(args: &[String], index: usize) -> anyhow::Result<()> {
                 shell
                     .session_mut()
                     .set_positional(command_mode.positional_params.to_vec());
+            }
+            if command_mode.login {
+                // niubash#587: the legacy `-c -l` shape used to swallow
+                // the login flag whole — no login mark, no profile
+                // chain, no env file, silently diverging from the same
+                // spelling on the engine route (`-lc`). Converge: mark
+                // login (the host classification plus the carrier +
+                // login_shell shopt pair, so `$-` gains `l`) and run
+                // the same non-interactive startup chain (profile
+                // chain, then the env file, #399/#402) before the
+                // command string; an `exit` in a startup file ends the
+                // invocation with its status. As on the engine route,
+                // the command string is already bound. rubash#2129: the
+                // mark goes through the host door so the funnel's
+                // classification (host state) and the engine's carrier
+                // projection move together.
+                shell.mark_own_login_shell();
+                if let Some(status) = shell.source_non_interactive_env() {
+                    finish_startup_exit(&mut shell, status);
+                }
             }
             let code = shell.execute_script(command_mode.command)?;
             niubash_runtime::startup_trace::tick("-c: execute_script");
@@ -901,9 +885,8 @@ fn legacy_command_mode_has_post_c_login_flag(args: &[String]) -> bool {
 }
 
 fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
-    // Read before Shell::new overwrites the process variable (shell name
-    // setup writes BASH_ARGV0 back into the environment).
-    let inherited_argv0 = std::env::var("BASH_ARGV0").ok().filter(|v| !v.is_empty());
+    // An imported empty BASH_ARGV0 is a valid name (variables.c:1548).
+    let inherited_argv0 = std::env::var("BASH_ARGV0").ok();
     let invocation =
         ShellInvocation::parse(args).map_err(|error| anyhow::anyhow!("niu: {}", error))?;
 
@@ -989,17 +972,12 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
     shell.no_profile = invocation.no_profile;
     shell.rc_file = invocation.rc_file.clone().map(PathBuf::from);
     shell.no_editing = invocation.no_editing;
-    // B5-06: GNU seeds $0 from $BASH_ARGV0 at shell startup (variables.c:
-    // shell_name / argv0 handling in shell.c runs before any startup file),
-    // so BASH_ENV and the rc files already observe the caller's value.
-    // The constructors above seed the name from argv[0] instead, which
-    // CLOBBERS the inherited BASH_ARGV0 variable in the table. Seed the
-    // inherited value here, before every route's startup sourcing; the
-    // route-specific rebinds that GNU also performs later still win over
-    // it (the `-c` name argument via apply_invocation_before_startup and
-    // this function's -c arm, the script operand's name in the script arm).
+    // shell.c:696-722 binds the -c name operand after the import,
+    // before any startup file. Stdin has no such operand.
     if let Some(argv0) = &inherited_argv0 {
         shell.set_script_name(argv0);
+    } else if invocation.read_stdin {
+        bind_stdin_name(&mut shell);
     }
     shell
         .apply_invocation_before_startup(&invocation)
@@ -1040,24 +1018,8 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
             finish_startup_exit(&mut shell, status);
         }
         niubash_runtime::startup_trace::tick("invocation: setup done");
-        // GNU shell.c: $0 for -c is the word after the command string when
-        // one is given — it outranks $BASH_ARGV0 for the command body —
-        // and the $BASH_ARGV0 seed otherwise. Both were seeded before the
-        // startup files ran (the BASH_ARGV0 seed at Shell construction
-        // above, the name via apply_invocation_before_startup); re-assert
-        // the name here so the precedence survives any startup-file
-        // reassignment of the carrier variables (B5-06).
-        if let Some(name) = invocation.command_name.clone() {
-            shell.set_script_name(&name);
-        }
-        shell
-            .session_mut()
-            .variables()
-            .set("BASH_EXECUTION_STRING", &command);
-        // __RUBASH_IS_C is already live here: invocation.apply_to_executor_before_startup
-        // (rubash invocation.rs:273-275) sets it for every command string,
-        // so parser diagnostics take the `$0: -c: line N:` shape (error.c
-        // get_name_for_error; niubash#160).
+        // The invocation already bound $0 and BASH_EXECUTION_STRING.
+        // Keep startup-file edits and execute the original command.
         // niubash#170 theme-preview channel: a `-c` child gated by
         // NIU_PRINT_RENDERED_PS1=1 (spawned by plugins::theme_preview) has
         // just sourced a theme's managed block; print the session's rendered
@@ -1111,7 +1073,6 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
         } else if let Some(status) = shell.source_non_interactive_env() {
             finish_startup_exit(&mut shell, status);
         }
-        shell.set_script_name(&script_name);
         // niubash#591: the same script-opening path as the direct route
         // (read_script_operand) — $PATH search for a slash-less name,
         // and directory / permission / binary refusals with GNU's
@@ -1475,39 +1436,10 @@ fn run_repl_command(flag: &str, leading_options: &[String], rest: &[String]) -> 
     Ok(())
 }
 
-fn run_stdin_script() -> anyhow::Result<()> {
-    // niubash#562: this route is only entered with no arguments and a
-    // non-terminal stdio set (see run()), so the shell can never be
-    // promoted to the REPL — take the non-interactive fast constructor
-    // and skip the REPL-only initialization (prompt backend, completion
-    // directory scan, completion snapshot) the full constructor pays.
-    let mut shell = niubash_runtime::Shell::new_for_stdin_script_fast()?;
-    // B5-06: GNU seeds $0 from $BASH_ARGV0 at startup on the stdin route
-    // too (nothing rebinds $0 for a stdin script), and BASH_ENV observes
-    // the seeded value. The fast constructor seeds the name from argv[0],
-    // clobbering the inherited variable; re-seed before the #431 bind
-    // below (which only fills an absent name) and before startup sourcing.
-    if let Some(argv0) = std::env::var("BASH_ARGV0").ok().filter(|v| !v.is_empty()) {
-        shell.set_script_name(&argv0);
-    }
-    shell.session_mut().inherit_process_stdin();
-    // niubash#548: this reader is niu's own stdin driver, so it owes the
-    // marker the engine's driver arms in its run_stdin_script
-    // (shell.c:780-786 read_from_stdin): without it `$-` lacks `s` even
-    // though every command arrives on stdin (`printf 'echo $-' | niu`
-    // printed `hB` where GNU and standalone rubash print `hBs`).
-    shell
-        .session_mut()
-        .variables()
-        .set(rubash::script_driver::READ_STDIN_MARKER, "1");
-    // unixwin/niubash#431: bind the diagnostic/$0 name the way the engine's
-    // own stdin driver does for `-s` (rubash script_driver run_stdin_script):
-    // GNU never rebinds $0 for a stdin script (shell.c:1613 is the
-    // script-FILE rebind), so the name stays argv[0] verbatim and parser
-    // diagnostics read `<argv0>: line N:` — not the engine's bare
-    // `bash: <message>` fallback, which also drops the line segment. Only
-    // bind when absent: internal respawns carry the parent's name through
-    // init.rs exactly as for `-s`.
+/// Both stdin constructors leave the reader name unbound. Establish
+/// argv[0] before the first source frame records the top-level name
+/// (shell.c:1797-1799, 722). Preserve a respawn's existing name.
+fn bind_stdin_name(shell: &mut niubash_runtime::Shell) {
     if shell
         .session_mut()
         .variables()
@@ -1523,12 +1455,33 @@ fn run_stdin_script() -> anyhow::Result<()> {
             .variables()
             .set("__RUBASH_SCRIPT_NAME", argv0.as_str());
     }
+}
+
+fn run_stdin_script() -> anyhow::Result<()> {
+    // niubash#562: this route is only entered with no arguments and a
+    // non-terminal stdio set (see run()), so the shell can never be
+    // promoted to the REPL — take the non-interactive fast constructor
+    // and skip the REPL-only initialization (prompt backend, completion
+    // directory scan, completion snapshot) the full constructor pays.
+    let mut shell = niubash_runtime::Shell::new_for_stdin_script_fast()?;
+    if let Ok(argv0) = std::env::var("BASH_ARGV0") {
+        shell.set_script_name(&argv0);
+    } else {
+        bind_stdin_name(&mut shell);
+    }
+    shell.session_mut().inherit_process_stdin();
     // niubash#399: a login-marked argv[0] (`-niu < script`) sources the
     // login profile chain; an `exit` in any sourced startup file ends the
     // invocation with its status before the first script line is read.
     if let Some(status) = shell.source_non_interactive_env() {
         finish_startup_exit(&mut shell, status);
     }
+    // shell.c:780-786 infers stdin only after startup. Explicit -s
+    // sets the marker earlier, in the invocation parser (shell.c:928).
+    shell
+        .session_mut()
+        .variables()
+        .set(rubash::script_driver::READ_STDIN_MARKER, "1");
     let mut line = String::new();
     let mut pending = Vec::new();
     // Physical lines fully consumed by the reader so far. GNU's reader_loop
