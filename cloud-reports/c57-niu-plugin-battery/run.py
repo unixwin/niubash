@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import tempfile
 
+from provenance import embedded_versions
+
 from battery import CASES, Trial, ROOT
 import cases  # noqa: F401  (registers the stimuli)
 
@@ -20,6 +22,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("ids", nargs="*")
     args = parser.parse_args()
+    embedded_versions()  # Refuse to mislabel a different embedded editor.
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="c57-", dir=ROOT.parent) as folder:
         for key in args.ids or sorted(CASES):

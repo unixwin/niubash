@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
 
 from pty_driver import terminal, wire
 
@@ -129,8 +131,15 @@ class Trial:
     def tty(self, args, keys, exe=NIU, early=False, menu=False):
         argv = [exe, *args]
         assert all("@57|" not in k for k in keys)
+        # The legacy-block notice is once per home. Start both observations
+        # from the same state and carry only the normal PTY's changes forward.
+        with tempfile.TemporaryDirectory(dir=self.root.parent) as stash:
+            before = Path(stash) / "before"
+            shutil.copytree(self.home, before, symlinks=True)
+            split = terminal(argv, self.env, self.root, keys, split=True, early_exit=early, menu=menu)
+            self.home.rename(Path(stash) / "replay")
+            before.rename(self.home)
         both = terminal(argv, self.env, self.root, keys, early_exit=early, menu=menu)
-        split = terminal(argv, self.env, self.root, keys, split=True, early_exit=early, menu=menu)
         self.steps.append(dict(argv=argv, keys=keys, combined=both, split=split))
         if both["exit"] != split["exit"] or marks(both["pty"]) != marks(split["stdout"]):
             raise RuntimeError(("inconsistent PTY replay", self.steps[-1]))

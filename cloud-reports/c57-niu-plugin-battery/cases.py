@@ -709,11 +709,11 @@ def resume(c):
 
 @case("R07", "Remove legacy block to resume next startup", START)
 def resume_legacy(c):
-    c.wild(ON)
+    c.wild('echo "@57|plugin"\n' + ON)
     marker = next(x.split(": ", 1)[1] for x in c.get(LOADER).splitlines()
                   if "superseded-marker: # >>>" in x)
     c.interactive(STATE, ["legacy"], rc=marker + "\nCOLOR=legacy\n# <<< niu source p <<<\n")
-    c.interactive(STATE, ["jade"])
+    c.interactive(STATE, ["plugin", "jade"])
 
 
 def install_only(c, files, entry):
