@@ -280,6 +280,10 @@ def run(shell, c):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
         env = dict(ENV, HOME=tmp, **c.get("env", {}))
+        if "inputrc" in c:
+            inputrc = root / "inputrc"
+            inputrc.write_text(c["inputrc"] + "\n")
+            env["INPUTRC"] = str(inputrc)
         if "script" in c:
             p = sp.run([shell, "--noprofile", "--norc", "-c", c["script"]], cwd=cwd, env=env,
                        stdin=sp.DEVNULL, capture_output=True, timeout=10)
@@ -327,8 +331,6 @@ def record(cases, directory, jobs):
             r["reference"] = meta["reference"]
             print(json.dumps(r), file=f, flush=True)
             print(r["case"]["id"], r["verdict"], *r["differences"], flush=True)
-
-
     if failed:
         raise RuntimeError(f"Invalid sessions: {failed}")
 

@@ -57,7 +57,6 @@ batch("Disabled progcomp still allows generation", "shopt -u progcomp; compgen -
 CALL = r"""f(){ printf '%s\n' hit >> ../calls; COMPREPLY=(falcon); }; """
 ARGS = r"""f(){ printf '<%s>\n' "$1" "$2" "$3" "$COMP_CWORD" "$COMP_LINE" "$COMP_POINT" "$COMP_TYPE" "$COMP_KEY" >> ../calls; COMPREPLY=(falcon); }; """
 SPEC = CALL + "complete -F f q"
-WORDS = "complete -W 'falcon swift' q"
 SHOW = "bind 'set show-all-if-ambiguous on'"
 GNU = {"NIU_COMPLETION_STYLE": "gnu", "NIU_COMPLETION_INTERACTION": "insert"}
 
@@ -95,7 +94,7 @@ GRID = "na nb nccc nd ne nf ng"
 
 
 def listing(title, width=80, words=GRID, prefix="n", bind=SHOW, env=None, tabs=1, opts=""):
-    spec = f"complete {opts} -W '{words}' q"
+    spec = f"complete {opts} -W '{words}' q".replace("  ", " ")
     tab("L", title, "q "+prefix, (bind+"; " if bind else "") + spec,
         cols=width, env=env, tabs=tabs)
 
@@ -238,3 +237,26 @@ context("File completion on pipe right", "echo a | cat < fa", "", ["farm land"])
 context("Quoted target", 'echo a > "fa', "", ["farm land"])
 context("Escaped target", r"echo a >> farm\ l", "", ["farm land"])
 context("Two redirects and a directory", "q <in > fo", files=["in", "forest/"])
+
+
+# Follow-ups isolate startup configuration, native commands and callback status.
+trigger("Previous word at equals sign", "q --fl=fa", ARGS + "complete -F f q")
+trigger("Successful function with return one", "q fa", CALL.replace(");", "); return 1;") + "complete -F f q")
+trigger("Trigger on second Tab", "q fa", CALL.replace("(falcon)", "(falcon fable)") + "complete -F f q", tabs=2)
+listing("GNU style with default interaction", 38, env={"NIU_COMPLETION_STYLE": "gnu"})
+listing("Insert with default style", 38, env={"NIU_COMPLETION_INTERACTION": "insert"})
+listing("Startup show-all in insert mode", 38, bind="", env=GNU)
+cases[-1]["inputrc"] = "set show-all-if-ambiguous on"
+option("No spec, ls long option", "ls --vers", "")
+option("No spec, builtin help", "printf --hel", "")
+option("No spec, set option", "set -o pipef", "")
+option("No spec, shopt option", "shopt -s nocaseg", "")
+for state in ["off", "on"]:
+    casefold("Startup folding " + state, "echo ma")
+    cases[-1]["inputrc"] = "set completion-ignore-case " + state
+    casefold("Startup folding " + state + " on word list", "q ma", "complete -W Mango q", [])
+    cases[-1]["inputrc"] = "set completion-ignore-case " + state
+casefold("Override startup on with bind off", "echo ma", OFF)
+cases[-1]["inputrc"] = "set completion-ignore-case on"
+casefold("Override startup off with bind on", "echo ma", IGNORE)
+cases[-1]["inputrc"] = "set completion-ignore-case off"

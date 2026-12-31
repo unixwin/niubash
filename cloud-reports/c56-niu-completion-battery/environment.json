@@ -1,0 +1,22 @@
+{
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) / embedded Readline rl_library_version=8.1 rl_readline_version=0x0802",
+  "niu": "Niubash 1.5.10 \u2014 bash-compatible shell for Windows, Linux, macOS, and Android\n  rubash   git ae6bab4bb7b3\nHome: <https://unixwin.dev>\nDocs & downloads: <https://unixwin.dev>",
+  "term": {
+    "TERM": "xterm-256color",
+    "LC_ALL": "C.UTF-8",
+    "PATH": "/usr/bin:/bin",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "PS1": "@ ",
+    "PS2": ".. "
+  },
+  "rows": 40,
+  "quiet": 0.12,
+  "sha256": {
+    "niu": "5baf792bebc8f181df0e4b26acc29a1d939afee7e616fb1262f6c0a30c0ea572",
+    "bash": "223fe8564b60636bc738b6178d3ba9a50ef7d791266b0efae6363bb716e4c47f"
+  },
+  "strace": "strace -- version 6.13",
+  "system": "Linux 6.18.64 x86_64",
+  "python": "Python 3.12.14"
+}
