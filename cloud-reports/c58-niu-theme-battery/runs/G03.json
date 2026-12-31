@@ -1,0 +1,277 @@
+{
+  "case": {
+    "id": "G03",
+    "name": "guarded git fast",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[$(git branch --show-current 2>/dev/null || printf offline)]> '",
+    "lines": [],
+    "git": "fast"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        34.075,
+        "pty",
+        16
+      ],
+      [
+        98.037,
+        "pty",
+        18
+      ],
+      [
+        98.057,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        100.288,
+        "pty",
+        83
+      ],
+      [
+        135.437,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        136.191,
+        "pty",
+        98
+      ],
+      [
+        136.232,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[shoal]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[shoal]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-d5m0cq1u",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-d5m0cq1u/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-d5m0cq1u/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          12.675,
+          "stdout",
+          16
+        ],
+        [
+          43.753,
+          "stderr",
+          6
+        ],
+        [
+          43.776,
+          "stdout",
+          12
+        ],
+        [
+          43.802,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          44.167,
+          "stderr",
+          83
+        ],
+        [
+          79.339,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          80.322,
+          "stderr",
+          98
+        ],
+        [
+          80.354,
+          "stderr",
+          5
+        ],
+        [
+          80.358,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[shoal]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[shoal]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-iqo_h6z_",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-iqo_h6z_/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-iqo_h6z_/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        10.184,
+        "pty",
+        17
+      ],
+      [
+        45.421,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        45.612,
+        "pty",
+        17
+      ],
+      [
+        45.674,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004h[shoal]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-qzdes9ay/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-qzdes9ay",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-qzdes9ay/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-qzdes9ay/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.519,
+          "stderr",
+          17
+        ],
+        [
+          52.461,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          52.512,
+          "stderr",
+          23
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[shoal]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-_2pfaf6r/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-_2pfaf6r",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-_2pfaf6r/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-_2pfaf6r/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "payload": [
+        "[shoal]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "payload": [
+        "[shoal]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    }
+  }
+}

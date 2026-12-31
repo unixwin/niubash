@@ -1,0 +1,157 @@
+{
+  "case": {
+    "id": "F03",
+    "name": "absolute cwd selected by rc",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "ivy@bay <cwd> % "
+    ],
+    "lines": [],
+    "rc": "NIU_PROMPT_CWD_STYLE=full"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        14.075,
+        "pty",
+        16
+      ],
+      [
+        42.051,
+        "pty",
+        18
+      ],
+      [
+        42.086,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        43.545,
+        "pty",
+        149
+      ],
+      [
+        78.858,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        80.241,
+        "pty",
+        169
+      ],
+      [
+        80.269,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m/tmp/c58-tl1neypk/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m/tmp/c58-tl1neypk/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-tl1neypk",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-tl1neypk/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          12.554,
+          "stdout",
+          16
+        ],
+        [
+          38.811,
+          "stdout",
+          12
+        ],
+        [
+          38.833,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          38.863,
+          "stderr",
+          6
+        ],
+        [
+          39.607,
+          "stderr",
+          149
+        ],
+        [
+          74.763,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          75.616,
+          "stderr",
+          164
+        ],
+        [
+          75.642,
+          "stderr",
+          5
+        ],
+        [
+          75.646,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m/tmp/c58-z8s7nd0u/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m/tmp/c58-z8s7nd0u/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-z8s7nd0u",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-z8s7nd0u/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay /tmp/c58-tl1neypk/surf % "
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay <cwd> % "
+      ]
+    }
+  }
+}

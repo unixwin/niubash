@@ -1,0 +1,79 @@
+{
+  "case": {
+    "id": "B20",
+    "name": "git absent, guarded expansion",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='[$(git branch 2>/dev/null || echo none)]'; printf '%s\\n' \"${PS1@P}\" ",
+    "git": "absent"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='[$(git branch 2>/dev/null || echo none)]'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 17.754,
+    "stdout": "[none]\n",
+    "stderr": "",
+    "exit": 0,
+    "path_has_git": false,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-fv7mqpya",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-fv7mqpya/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-fv7mqpya/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='[$(git branch 2>/dev/null || echo none)]'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 4.263,
+    "stdout": "[none]\n",
+    "stderr": "",
+    "exit": 0,
+    "path_has_git": false,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-krlwowxu",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-krlwowxu/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-krlwowxu/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "[none]\n",
+      "stderr": "",
+      "exit": 0,
+      "calls": []
+    },
+    "target": {
+      "stdout": "[none]\n",
+      "stderr": "",
+      "exit": 0,
+      "calls": []
+    }
+  }
+}

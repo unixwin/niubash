@@ -1,0 +1,217 @@
+{
+  "case": {
+    "id": "F09",
+    "name": "seed wrapper and restoration",
+    "ref": "wrapper",
+    "mode": "pty",
+    "expected": [
+      "(reef) ivy@bay ~/surf % ",
+      "ivy@bay ~/surf % "
+    ],
+    "lines": [
+      "PS1=$old"
+    ],
+    "rc": "old=$PS1; PS1=\"(reef) $PS1\""
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 CHANGELOG.md:125 (#1125), prompt.rs:135-151",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        16.875,
+        "pty",
+        16
+      ],
+      [
+        53.519,
+        "pty",
+        18
+      ],
+      [
+        53.57,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        54.483,
+        "pty",
+        140
+      ],
+      [
+        89.737,
+        "in",
+        "PS1=$old\r"
+      ],
+      [
+        93.742,
+        "pty",
+        188
+      ],
+      [
+        93.777,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        94.091,
+        "pty",
+        133
+      ],
+      [
+        130.005,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        130.671,
+        "pty",
+        148
+      ],
+      [
+        130.714,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m(reef) \u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m(reef) \u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[96mPS1=$old\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-088pc_ah",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-088pc_ah/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          12.069,
+          "stdout",
+          16
+        ],
+        [
+          35.039,
+          "stderr",
+          6
+        ],
+        [
+          35.057,
+          "stdout",
+          12
+        ],
+        [
+          35.077,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          35.56,
+          "stderr",
+          140
+        ],
+        [
+          71.012,
+          "in",
+          "PS1=$old\r"
+        ],
+        [
+          72.082,
+          "stderr",
+          162
+        ],
+        [
+          72.114,
+          "stdout",
+          8
+        ],
+        [
+          74.154,
+          "stdout",
+          12
+        ],
+        [
+          74.199,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          74.229,
+          "stderr",
+          6
+        ],
+        [
+          74.501,
+          "stderr",
+          133
+        ],
+        [
+          109.713,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          112.596,
+          "stderr",
+          148
+        ],
+        [
+          112.629,
+          "stderr",
+          5
+        ],
+        [
+          112.634,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m(reef) \u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m(reef) \u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[96mPS1=$old\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-z3tzoxrv",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-z3tzoxrv/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "(reef) ivy@bay ~/surf % ",
+        "ivy@bay ~/surf % "
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "(reef) ivy@bay ~/surf % ",
+        "ivy@bay ~/surf % "
+      ]
+    }
+  }
+}

@@ -1,0 +1,321 @@
+{
+  "case": {
+    "id": "F13",
+    "name": "claim hides changed floor",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "seed",
+      "seed",
+      "╭─ ~/surf\n╰─ %"
+    ],
+    "lines": [
+      "export NIU_PROMPT_STYLE=segments NIU_PROMPT_SEGMENT_PRESET=lean",
+      "unset PS1"
+    ],
+    "rc": "PS1=seed"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        20.238,
+        "pty",
+        16
+      ],
+      [
+        48.725,
+        "pty",
+        8
+      ],
+      [
+        48.985,
+        "pty",
+        6
+      ],
+      [
+        49.005,
+        "pty",
+        4
+      ],
+      [
+        49.012,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        49.342,
+        "pty",
+        78
+      ],
+      [
+        84.501,
+        "in",
+        "export NIU_PROMPT_STYLE=segments NIU_PROMPT_SEGMENT_PRESET=lean\r"
+      ],
+      [
+        85.65,
+        "pty",
+        173
+      ],
+      [
+        88.141,
+        "pty",
+        8
+      ],
+      [
+        89.631,
+        "pty",
+        8
+      ],
+      [
+        89.681,
+        "pty",
+        6
+      ],
+      [
+        89.702,
+        "pty",
+        4
+      ],
+      [
+        90.073,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        90.268,
+        "pty",
+        78
+      ],
+      [
+        125.416,
+        "in",
+        "unset PS1\r"
+      ],
+      [
+        132.156,
+        "pty",
+        101
+      ],
+      [
+        135.11,
+        "pty",
+        16
+      ],
+      [
+        135.164,
+        "pty",
+        6
+      ],
+      [
+        135.176,
+        "pty",
+        4
+      ],
+      [
+        135.181,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        135.352,
+        "pty",
+        118
+      ],
+      [
+        173.226,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        174.662,
+        "pty",
+        138
+      ],
+      [
+        175.7,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexport\u001b[0m \u001b[96mNIU_PROMPT_STYLE=segments\u001b[0m \u001b[96mNIU_PROMPT_SEGMENT_PRESET=lean\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36munset\u001b[0m PS1\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-lacx3i7g",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-lacx3i7g/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          13.273,
+          "stdout",
+          16
+        ],
+        [
+          42.898,
+          "stdout",
+          12
+        ],
+        [
+          42.937,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          42.967,
+          "stderr",
+          6
+        ],
+        [
+          43.296,
+          "stderr",
+          78
+        ],
+        [
+          78.523,
+          "in",
+          "export NIU_PROMPT_STYLE=segments NIU_PROMPT_SEGMENT_PRESET=lean\r"
+        ],
+        [
+          79.855,
+          "stderr",
+          173
+        ],
+        [
+          79.885,
+          "stdout",
+          8
+        ],
+        [
+          84.039,
+          "stderr",
+          6
+        ],
+        [
+          84.051,
+          "stdout",
+          12
+        ],
+        [
+          84.076,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          85.508,
+          "stderr",
+          78
+        ],
+        [
+          122.244,
+          "in",
+          "unset PS1\r"
+        ],
+        [
+          124.26,
+          "stderr",
+          101
+        ],
+        [
+          124.288,
+          "stdout",
+          8
+        ],
+        [
+          126.913,
+          "stderr",
+          6
+        ],
+        [
+          126.925,
+          "stdout",
+          12
+        ],
+        [
+          126.949,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          127.248,
+          "stderr",
+          118
+        ],
+        [
+          162.453,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          163.35,
+          "stderr",
+          133
+        ],
+        [
+          163.384,
+          "stderr",
+          5
+        ],
+        [
+          163.39,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexport\u001b[0m \u001b[96mNIU_PROMPT_STYLE=segments\u001b[0m \u001b[96mNIU_PROMPT_SEGMENT_PRESET=lean\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mseed\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36munset\u001b[0m PS1\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-npz0w8ny",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-npz0w8ny/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "seed",
+        "seed",
+        "╭─ ~/surf\n╰─ %"
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "seed",
+        "seed",
+        "╭─ ~/surf\n╰─ %"
+      ]
+    }
+  }
+}

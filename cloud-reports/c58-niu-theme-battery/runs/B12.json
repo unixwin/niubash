@@ -1,0 +1,72 @@
+{
+  "case": {
+    "id": "B12",
+    "name": "expand status after failure",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='err=$? '; false; printf '%s\\n' \"${PS1@P}\" "
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='err=$? '; false; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 25.609,
+    "stdout": "err=1 \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-yvc1dv21",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-yvc1dv21/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='err=$? '; false; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 3.481,
+    "stdout": "err=1 \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-2p95o369",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-2p95o369/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "err=1 \n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "err=1 \n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

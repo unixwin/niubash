@@ -1,0 +1,91 @@
+{
+  "case": {
+    "id": "B23",
+    "name": "partial git and fallback",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='$(git branch 2>/dev/null || printf X)'; printf '%s\\n' \"${PS1@P}\" ",
+    "git": "partial"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='$(git branch 2>/dev/null || printf X)'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 42.023,
+    "stdout": "wreck\nX\n",
+    "stderr": "",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start branch",
+      "finish 9"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-eirgo807",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-eirgo807/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-eirgo807/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='$(git branch 2>/dev/null || printf X)'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 11.408,
+    "stdout": "wreck\nX\n",
+    "stderr": "",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start branch",
+      "finish 9"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-lu5ftybg",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-lu5ftybg/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-lu5ftybg/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "wreck\nX\n",
+      "stderr": "",
+      "exit": 0,
+      "calls": [
+        "start branch",
+        "finish 9"
+      ]
+    },
+    "target": {
+      "stdout": "wreck\nX\n",
+      "stderr": "",
+      "exit": 0,
+      "calls": [
+        "start branch",
+        "finish 9"
+      ]
+    }
+  }
+}

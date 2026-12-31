@@ -1,0 +1,57 @@
+{
+  "case": {
+    "id": "P16",
+    "name": "hook counts expansions",
+    "ref": "preview",
+    "mode": "cmd",
+    "code": "n=0; PROMPT_COMMAND='((++n)); PS1=\"round$n\"'",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "expected": {
+      "stdout": "__NIU_PS1_BEGIN__\nround1\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "n=0; PROMPT_COMMAND='((++n)); PS1=\"round$n\"'"
+    ],
+    "ms": 15.263,
+    "stdout": "__NIU_PS1_BEGIN__\nround1\n__NIU_PS1_END__\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-b9wppsus",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-b9wppsus/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\nround1\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\nround1\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

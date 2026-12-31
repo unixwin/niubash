@@ -1,0 +1,454 @@
+{
+  "case": {
+    "id": "E10",
+    "name": "fallback removed after tool loads",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[$(paint 2>/dev/null || echo -)] '",
+    "lines": [
+      "paint() { printf +; }",
+      "unset -f paint"
+    ]
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        10.782,
+        "pty",
+        16
+      ],
+      [
+        40.743,
+        "pty",
+        8
+      ],
+      [
+        40.803,
+        "pty",
+        6
+      ],
+      [
+        40.814,
+        "pty",
+        4
+      ],
+      [
+        40.821,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        41.172,
+        "pty",
+        78
+      ],
+      [
+        76.317,
+        "in",
+        "paint() { printf +; }\r"
+      ],
+      [
+        87.423,
+        "pty",
+        174
+      ],
+      [
+        91.847,
+        "pty",
+        8
+      ],
+      [
+        94.826,
+        "pty",
+        18
+      ],
+      [
+        94.862,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        95.121,
+        "pty",
+        78
+      ],
+      [
+        130.296,
+        "in",
+        "unset -f paint\r"
+      ],
+      [
+        135.84,
+        "pty",
+        123
+      ],
+      [
+        137.579,
+        "pty",
+        18
+      ],
+      [
+        137.674,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        137.952,
+        "pty",
+        78
+      ],
+      [
+        173.129,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        174.088,
+        "pty",
+        106
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[31mpaint\u001b[0m\u001b[1;35m(\u001b[0m\u001b[1;35m)\u001b[0m \u001b[1;35m{\u001b[0m \u001b[36mprintf\u001b[0m +\u001b[1m;\u001b[0m \u001b[1;35m}\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[+] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[+] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36munset\u001b[0m \u001b[34m-f\u001b[0m paint\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-61su3cz9",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-61su3cz9/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.486,
+          "stdout",
+          16
+        ],
+        [
+          63.443,
+          "stdout",
+          12
+        ],
+        [
+          63.468,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          63.498,
+          "stderr",
+          6
+        ],
+        [
+          63.878,
+          "stderr",
+          78
+        ],
+        [
+          99.046,
+          "in",
+          "paint() { printf +; }\r"
+        ],
+        [
+          109.355,
+          "stderr",
+          174
+        ],
+        [
+          109.387,
+          "stdout",
+          8
+        ],
+        [
+          115.725,
+          "stdout",
+          12
+        ],
+        [
+          115.765,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          118.178,
+          "stderr",
+          6
+        ],
+        [
+          118.214,
+          "stderr",
+          78
+        ],
+        [
+          169.102,
+          "in",
+          "unset -f paint\r"
+        ],
+        [
+          175.721,
+          "stderr",
+          110
+        ],
+        [
+          175.756,
+          "stdout",
+          8
+        ],
+        [
+          175.76,
+          "stderr",
+          5
+        ],
+        [
+          181.298,
+          "stdout",
+          12
+        ],
+        [
+          181.314,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          181.318,
+          "stderr",
+          6
+        ],
+        [
+          181.646,
+          "stderr",
+          78
+        ],
+        [
+          216.793,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          217.54,
+          "stderr",
+          93
+        ],
+        [
+          217.562,
+          "stdout",
+          8
+        ],
+        [
+          217.566,
+          "stderr",
+          5
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[31mpaint\u001b[0m\u001b[1;35m(\u001b[0m\u001b[1;35m)\u001b[0m \u001b[1;35m{\u001b[0m \u001b[36mprintf\u001b[0m +\u001b[1m;\u001b[0m \u001b[1;35m}\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[+] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[+] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36munset\u001b[0m \u001b[34m-f\u001b[0m paint\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[-] \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-gf6kvkpd",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-gf6kvkpd/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        8.566,
+        "pty",
+        8
+      ],
+      [
+        8.601,
+        "pty",
+        4
+      ],
+      [
+        43.754,
+        "in",
+        "paint() { printf +; }\r"
+      ],
+      [
+        44.593,
+        "pty",
+        32
+      ],
+      [
+        44.684,
+        "pty",
+        12
+      ],
+      [
+        86.527,
+        "in",
+        "unset -f paint\r"
+      ],
+      [
+        86.578,
+        "pty",
+        37
+      ],
+      [
+        121.733,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        121.845,
+        "pty",
+        17
+      ],
+      [
+        121.958,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004h[-] paint() { printf +; }\r\n\u001b[?2004l\r\u001b[?2004h[+] unset -f paint\r\n\u001b[?2004l\r\u001b[?2004h[-] exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-ixscj7im/.niubashrc",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-ixscj7im",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-ixscj7im/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          8.234,
+          "stderr",
+          12
+        ],
+        [
+          43.905,
+          "in",
+          "paint() { printf +; }\r"
+        ],
+        [
+          48.376,
+          "stderr",
+          32
+        ],
+        [
+          56.537,
+          "stderr",
+          12
+        ],
+        [
+          91.701,
+          "in",
+          "unset -f paint\r"
+        ],
+        [
+          92.029,
+          "stderr",
+          25
+        ],
+        [
+          93.676,
+          "stderr",
+          12
+        ],
+        [
+          128.938,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          129.77,
+          "stderr",
+          23
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[-] paint() { printf +; }\r\n\u001b[?2004l\r\u001b[?2004h[+] unset -f paint\r\n\u001b[?2004l\r\u001b[?2004h[-] exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-9j7ohjvw/.niubashrc",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-9j7ohjvw",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-9j7ohjvw/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "payload": [
+        "[-] ",
+        "[+] ",
+        "[-] "
+      ],
+      "diagnostics": [
+        "",
+        "",
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "payload": [
+        "[-] ",
+        "[+] ",
+        "[-] "
+      ],
+      "diagnostics": [
+        "",
+        "",
+        ""
+      ]
+    }
+  }
+}

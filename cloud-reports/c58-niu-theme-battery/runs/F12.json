@@ -1,0 +1,306 @@
+{
+  "case": {
+    "id": "F12",
+    "name": "choose segments and reset",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "ivy@bay ~/surf % ",
+      "~/surf|<clock>",
+      "ivy@bay ~/surf % "
+    ],
+    "lines": [
+      "export NIU_PROMPT_STYLE=segments",
+      "unset NIU_PROMPT_STYLE"
+    ],
+    "rc": ""
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        10.227,
+        "pty",
+        16
+      ],
+      [
+        35.736,
+        "pty",
+        8
+      ],
+      [
+        35.975,
+        "pty",
+        10
+      ],
+      [
+        35.992,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        36.677,
+        "pty",
+        133
+      ],
+      [
+        71.848,
+        "in",
+        "export NIU_PROMPT_STYLE=segments\r"
+      ],
+      [
+        72.976,
+        "pty",
+        196
+      ],
+      [
+        76.583,
+        "pty",
+        18
+      ],
+      [
+        76.619,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        76.932,
+        "pty",
+        121
+      ],
+      [
+        112.108,
+        "in",
+        "unset NIU_PROMPT_STYLE\r"
+      ],
+      [
+        115.213,
+        "pty",
+        199
+      ],
+      [
+        118.886,
+        "pty",
+        8
+      ],
+      [
+        124.706,
+        "pty",
+        8
+      ],
+      [
+        124.819,
+        "pty",
+        6
+      ],
+      [
+        124.836,
+        "pty",
+        4
+      ],
+      [
+        124.843,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        125.1,
+        "pty",
+        133
+      ],
+      [
+        160.26,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        161.0,
+        "pty",
+        153
+      ],
+      [
+        161.306,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexport\u001b[0m \u001b[96mNIU_PROMPT_STYLE=segments\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36munset\u001b[0m NIU_PROMPT_STYLE\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;116H\u001b[35m\u001b[43;30m13:58\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-xwdrq234",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-xwdrq234/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          23.453,
+          "stdout",
+          16
+        ],
+        [
+          73.679,
+          "stdout",
+          12
+        ],
+        [
+          73.708,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          73.765,
+          "stderr",
+          6
+        ],
+        [
+          74.836,
+          "stderr",
+          133
+        ],
+        [
+          110.185,
+          "in",
+          "export NIU_PROMPT_STYLE=segments\r"
+        ],
+        [
+          113.004,
+          "stderr",
+          188
+        ],
+        [
+          113.021,
+          "stdout",
+          8
+        ],
+        [
+          115.449,
+          "stderr",
+          6
+        ],
+        [
+          115.463,
+          "stdout",
+          12
+        ],
+        [
+          115.487,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          118.967,
+          "stderr",
+          121
+        ],
+        [
+          154.166,
+          "in",
+          "unset NIU_PROMPT_STYLE\r"
+        ],
+        [
+          160.559,
+          "stderr",
+          199
+        ],
+        [
+          160.576,
+          "stdout",
+          8
+        ],
+        [
+          162.873,
+          "stdout",
+          8
+        ],
+        [
+          162.943,
+          "stderr",
+          6
+        ],
+        [
+          162.952,
+          "stdout",
+          4
+        ],
+        [
+          162.976,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          163.387,
+          "stderr",
+          133
+        ],
+        [
+          198.569,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          200.23,
+          "stderr",
+          153
+        ],
+        [
+          200.243,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexport\u001b[0m \u001b[96mNIU_PROMPT_STYLE=segments\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36munset\u001b[0m NIU_PROMPT_STYLE\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;116H\u001b[35m\u001b[43;30m13:58\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-saegqipa",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-saegqipa/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % ",
+        "~/surf|13:58",
+        "ivy@bay ~/surf % "
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % ",
+        "~/surf|<clock>",
+        "ivy@bay ~/surf % "
+      ]
+    }
+  }
+}

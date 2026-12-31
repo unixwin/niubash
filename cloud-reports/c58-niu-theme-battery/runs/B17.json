@@ -1,0 +1,72 @@
+{
+  "case": {
+    "id": "B17",
+    "name": "deferred parameter default",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='[${paint:-gray}]'; printf '%s\\n' \"${PS1@P}\" ; paint=rose; printf '%s\\n' \"${PS1@P}\" "
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='[${paint:-gray}]'; printf '%s\\n' \"${PS1@P}\" ; paint=rose; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 13.334,
+    "stdout": "[gray]\n[rose]\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-0szk47jz",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-0szk47jz/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='[${paint:-gray}]'; printf '%s\\n' \"${PS1@P}\" ; paint=rose; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 2.492,
+    "stdout": "[gray]\n[rose]\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-fgd4txev",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-fgd4txev/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "[gray]\n[rose]\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "[gray]\n[rose]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

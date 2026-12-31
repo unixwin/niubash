@@ -1,0 +1,82 @@
+{
+  "case": {
+    "id": "B10",
+    "name": "BASH_ENV theme",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "printf '%s\\n' \"${PS1@P}\" ",
+    "env": {
+      "BASH_ENV": "$HOME/a.sh"
+    },
+    "files": {
+      "a.sh": "PS1='oak> '",
+      "b.sh": "PS1='elm> '",
+      "bad.sh": "printf \"load failed\\n\" >&2; return 8"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 14.341,
+    "stdout": "oak> \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-65m5rj1b",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "BASH_ENV": "$HOME/a.sh"
+    },
+    "cwd": "/tmp/c58-65m5rj1b/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 8.341,
+    "stdout": "oak> \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-yrg9oymb",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "BASH_ENV": "$HOME/a.sh"
+    },
+    "cwd": "/tmp/c58-yrg9oymb/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "oak> \n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "oak> \n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

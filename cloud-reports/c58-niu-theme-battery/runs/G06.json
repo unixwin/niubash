@@ -1,0 +1,282 @@
+{
+  "case": {
+    "id": "G06",
+    "name": "guarded git fail",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[$(git branch --show-current 2>/dev/null || printf offline)]> '",
+    "lines": [],
+    "git": "fail"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        11.052,
+        "pty",
+        16
+      ],
+      [
+        48.738,
+        "pty",
+        18
+      ],
+      [
+        48.787,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        49.071,
+        "pty",
+        85
+      ],
+      [
+        84.26,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        88.562,
+        "pty",
+        100
+      ],
+      [
+        88.627,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-h878onv7",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-h878onv7/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-h878onv7/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          18.414,
+          "stdout",
+          16
+        ],
+        [
+          70.198,
+          "stderr",
+          6
+        ],
+        [
+          70.233,
+          "stdout",
+          12
+        ],
+        [
+          70.265,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          70.724,
+          "stderr",
+          85
+        ],
+        [
+          105.884,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          106.846,
+          "stderr",
+          100
+        ],
+        [
+          106.888,
+          "stderr",
+          5
+        ],
+        [
+          106.894,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 42"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-xytr6k6a",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-xytr6k6a/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-xytr6k6a/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        15.634,
+        "pty",
+        19
+      ],
+      [
+        51.0,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        51.42,
+        "pty",
+        23
+      ]
+    ],
+    "pty": "\u001b[?2004h[offline]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-l1nh614i/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-l1nh614i",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-l1nh614i/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-l1nh614i/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          13.463,
+          "stderr",
+          8
+        ],
+        [
+          13.668,
+          "stderr",
+          11
+        ],
+        [
+          48.819,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          49.076,
+          "stderr",
+          17
+        ],
+        [
+          49.237,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[offline]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-px4z_ge9/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 42"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-px4z_ge9",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-px4z_ge9/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-px4z_ge9/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 42"
+      ],
+      "payload": [
+        "[offline]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 42"
+      ],
+      "payload": [
+        "[offline]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    }
+  }
+}

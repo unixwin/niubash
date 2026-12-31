@@ -1,0 +1,75 @@
+{
+  "case": {
+    "id": "B04",
+    "name": "noninteractive source guard",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": ". ~/guard; printf \"%s\" \"${PS1-empty}\"",
+    "files": {
+      "guard": "case $- in *i*) PS1=live ;; *) return ;; esac"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      ". ~/guard; printf \"%s\" \"${PS1-empty}\""
+    ],
+    "ms": 18.77,
+    "stdout": "empty",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-g8mut7ly",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-g8mut7ly/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      ". ~/guard; printf \"%s\" \"${PS1-empty}\""
+    ],
+    "ms": 3.941,
+    "stdout": "empty",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-wkelz68f",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-wkelz68f/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "empty",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "empty",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

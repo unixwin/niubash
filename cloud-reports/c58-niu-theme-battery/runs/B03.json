@@ -1,0 +1,85 @@
+{
+  "case": {
+    "id": "B03",
+    "name": "script under a segment floor",
+    "ref": "gnu",
+    "mode": "script",
+    "code": "echo \"${PS1-none}\"; exit 17",
+    "env": {
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_LEFT_ELEMENTS": "git dir"
+    },
+    "git": "fail"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "check.sh"
+    ],
+    "ms": 19.06,
+    "stdout": "none\n",
+    "stderr": "",
+    "exit": 17,
+    "path_has_git": true,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-o0oqw_pn",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-o0oqw_pn/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_LEFT_ELEMENTS": "git dir"
+    },
+    "cwd": "/tmp/c58-o0oqw_pn/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "check.sh"
+    ],
+    "ms": 4.166,
+    "stdout": "none\n",
+    "stderr": "",
+    "exit": 17,
+    "path_has_git": true,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-vji6i4rx",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-vji6i4rx/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_LEFT_ELEMENTS": "git dir"
+    },
+    "cwd": "/tmp/c58-vji6i4rx/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "none\n",
+      "stderr": "",
+      "exit": 17,
+      "calls": []
+    },
+    "target": {
+      "stdout": "none\n",
+      "stderr": "",
+      "exit": 17,
+      "calls": []
+    }
+  }
+}

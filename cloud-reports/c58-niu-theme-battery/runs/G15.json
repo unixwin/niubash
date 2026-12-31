@@ -1,0 +1,365 @@
+{
+  "case": {
+    "id": "G15",
+    "name": "claim after missing git is replaced",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[$(git branch --show-current 2>/dev/null || printf offline)]> '",
+    "lines": [
+      "git() { printf rescued; }"
+    ],
+    "git": "absent"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        10.507,
+        "pty",
+        16
+      ],
+      [
+        38.14,
+        "pty",
+        18
+      ],
+      [
+        38.174,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        38.548,
+        "pty",
+        85
+      ],
+      [
+        78.206,
+        "in",
+        "git() { printf rescued; }\r"
+      ],
+      [
+        79.911,
+        "pty",
+        193
+      ],
+      [
+        87.714,
+        "pty",
+        8
+      ],
+      [
+        87.748,
+        "pty",
+        10
+      ],
+      [
+        87.773,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        88.504,
+        "pty",
+        85
+      ],
+      [
+        123.664,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        127.056,
+        "pty",
+        100
+      ],
+      [
+        127.088,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mgit\u001b[0m\u001b[1;35m(\u001b[0m\u001b[1;35m)\u001b[0m \u001b[1;35m{\u001b[0m \u001b[36mprintf\u001b[0m rescued\u001b[1m;\u001b[0m \u001b[1;35m}\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[rescued]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[rescued]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": false,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-ex39ekef",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-ex39ekef/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-ex39ekef/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          12.26,
+          "stdout",
+          16
+        ],
+        [
+          41.705,
+          "stderr",
+          6
+        ],
+        [
+          41.734,
+          "stdout",
+          12
+        ],
+        [
+          41.764,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          42.404,
+          "stderr",
+          85
+        ],
+        [
+          77.873,
+          "in",
+          "git() { printf rescued; }\r"
+        ],
+        [
+          79.013,
+          "stderr",
+          180
+        ],
+        [
+          79.036,
+          "stderr",
+          5
+        ],
+        [
+          79.039,
+          "stdout",
+          8
+        ],
+        [
+          84.41,
+          "stderr",
+          6
+        ],
+        [
+          84.424,
+          "stdout",
+          12
+        ],
+        [
+          84.454,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          84.687,
+          "stderr",
+          85
+        ],
+        [
+          119.821,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          121.067,
+          "stderr",
+          105
+        ],
+        [
+          121.076,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[offline]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mgit\u001b[0m\u001b[1;35m(\u001b[0m\u001b[1;35m)\u001b[0m \u001b[1;35m{\u001b[0m \u001b[36mprintf\u001b[0m rescued\u001b[1m;\u001b[0m \u001b[1;35m}\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[rescued]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[rescued]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": false,
+      "calls": [],
+      "env": {
+        "HOME": "/tmp/c58-xfdvd7iy",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-xfdvd7iy/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-xfdvd7iy/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        6.629,
+        "pty",
+        19
+      ],
+      [
+        42.13,
+        "in",
+        "git() { printf rescued; }\r"
+      ],
+      [
+        42.172,
+        "pty",
+        36
+      ],
+      [
+        42.627,
+        "pty",
+        19
+      ],
+      [
+        78.964,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        81.096,
+        "pty",
+        23
+      ]
+    ],
+    "pty": "\u001b[?2004h[offline]> git() { printf rescued; }\r\n\u001b[?2004l\r\u001b[?2004h[rescued]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-n4an1zz_/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": false,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-n4an1zz_",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-n4an1zz_/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-n4an1zz_/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.375,
+          "stderr",
+          8
+        ],
+        [
+          14.408,
+          "stderr",
+          11
+        ],
+        [
+          49.692,
+          "in",
+          "git() { printf rescued; }\r"
+        ],
+        [
+          49.822,
+          "stderr",
+          36
+        ],
+        [
+          51.173,
+          "stderr",
+          19
+        ],
+        [
+          86.402,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          87.353,
+          "stderr",
+          17
+        ],
+        [
+          87.507,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[offline]> git() { printf rescued; }\r\n\u001b[?2004l\r\u001b[?2004h[rescued]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-ayyd1e6p/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": false,
+      "calls": [],
+      "env": {
+        "HOME": "/tmp/c58-ayyd1e6p",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-ayyd1e6p/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-ayyd1e6p/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [],
+      "payload": [
+        "[offline]> ",
+        "[rescued]> "
+      ],
+      "diagnostics": [
+        "",
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [],
+      "payload": [
+        "[offline]> ",
+        "[rescued]> "
+      ],
+      "diagnostics": [
+        "",
+        ""
+      ]
+    }
+  }
+}

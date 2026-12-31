@@ -1,0 +1,172 @@
+{
+  "case": {
+    "id": "F36",
+    "name": "hook fallback on missing tool",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "╭─ ~/surf\n╰─ %"
+    ],
+    "lines": [],
+    "rc": "PS1=old; PROMPT_COMMAND='PS1=$(git status 2>/dev/null) || unset PS1'",
+    "env": {
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean"
+    },
+    "git": "absent"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        13.849,
+        "pty",
+        16
+      ],
+      [
+        49.953,
+        "pty",
+        18
+      ],
+      [
+        49.98,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        50.417,
+        "pty",
+        118
+      ],
+      [
+        85.858,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        86.822,
+        "pty",
+        133
+      ],
+      [
+        87.08,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": false,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-1rod1w_s",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-1rod1w_s/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean"
+    },
+    "cwd": "/tmp/c58-1rod1w_s/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          16.909,
+          "stdout",
+          16
+        ],
+        [
+          46.88,
+          "stdout",
+          12
+        ],
+        [
+          47.044,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          47.078,
+          "stderr",
+          6
+        ],
+        [
+          47.452,
+          "stderr",
+          118
+        ],
+        [
+          82.651,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          83.797,
+          "stderr",
+          133
+        ],
+        [
+          83.826,
+          "stderr",
+          5
+        ],
+        [
+          83.829,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m╭─ \u001b[44;37m~/surf\u001b[0m\r\n╰─ \u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": false,
+      "calls": [],
+      "env": {
+        "HOME": "/tmp/c58-97_7e311",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-97_7e311/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "lean"
+      },
+      "cwd": "/tmp/c58-97_7e311/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [],
+      "visible": [
+        "╭─ ~/surf\n╰─ %"
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "╭─ ~/surf\n╰─ %"
+      ],
+      "calls": []
+    }
+  }
+}

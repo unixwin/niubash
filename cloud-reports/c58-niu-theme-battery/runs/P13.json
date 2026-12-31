@@ -1,0 +1,107 @@
+{
+  "case": {
+    "id": "P13",
+    "name": "git stderr outside markers",
+    "ref": "render",
+    "mode": "cmd",
+    "code": "PS1='a$(git branch)b'",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "expected": {
+      "stdout": "__NIU_PS1_BEGIN__\nab\n__NIU_PS1_END__\n",
+      "stderr": "GIT_ERR\n",
+      "exit": 0
+    },
+    "git": "fail"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) (one @P) + UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='a$(git branch)b'"
+    ],
+    "ms": 23.314,
+    "stdout": "__NIU_PS1_BEGIN__\nab\n__NIU_PS1_END__\n",
+    "stderr": "GIT_ERR\nGIT_ERR\n",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start branch",
+      "finish 42",
+      "start branch",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-zqr98ou9",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-zqr98ou9/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-zqr98ou9/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='a$(git branch)b'; printf '__NIU_PS1_BEGIN__\\n%s\\n__NIU_PS1_END__\\n' \"${PS1@P}\" "
+    ],
+    "ms": 7.226,
+    "stdout": "__NIU_PS1_BEGIN__\nab\n__NIU_PS1_END__\n",
+    "stderr": "GIT_ERR\n",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start branch",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-lzf5o_90",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-lzf5o_90/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-lzf5o_90/surf"
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "stderr",
+      "calls"
+    ],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\nab\n__NIU_PS1_END__\n",
+      "stderr": "GIT_ERR\nGIT_ERR\n",
+      "exit": 0,
+      "calls": [
+        "start branch",
+        "finish 42",
+        "start branch",
+        "finish 42"
+      ]
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\nab\n__NIU_PS1_END__\n",
+      "stderr": "GIT_ERR\n",
+      "exit": 0,
+      "calls": [
+        "start branch",
+        "finish 42"
+      ]
+    }
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "case": {
+    "id": "F22",
+    "name": "mixed comma and space",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "ivy@bay~/surf %"
+    ],
+    "lines": [],
+    "rc": "",
+    "env": {
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "context,dir promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "()"
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        13.345,
+        "pty",
+        16
+      ],
+      [
+        43.274,
+        "pty",
+        18
+      ],
+      [
+        43.3,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        44.659,
+        "pty",
+        131
+      ],
+      [
+        79.845,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        81.375,
+        "pty",
+        159
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[36mivy@bay\u001b[0m\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[36mivy@bay\u001b[0m\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-3bcc2s23",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "context,dir promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "()"
+    },
+    "cwd": "/tmp/c58-3bcc2s23/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          11.54,
+          "stdout",
+          16
+        ],
+        [
+          35.185,
+          "stderr",
+          6
+        ],
+        [
+          35.203,
+          "stdout",
+          12
+        ],
+        [
+          35.22,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          35.922,
+          "stderr",
+          131
+        ],
+        [
+          71.221,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          72.319,
+          "stderr",
+          151
+        ],
+        [
+          72.342,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[36mivy@bay\u001b[0m\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[36mivy@bay\u001b[0m\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-br8rti8z",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "lean",
+        "NIU_PROMPT_LEFT_ELEMENTS": "context,dir promptchar",
+        "NIU_PROMPT_RIGHT_ELEMENTS": "()"
+      },
+      "cwd": "/tmp/c58-br8rti8z/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay~/surf %"
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay~/surf %"
+      ]
+    }
+  }
+}

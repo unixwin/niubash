@@ -1,0 +1,186 @@
+{
+  "case": {
+    "id": "F29",
+    "name": "bad preset defaults to classic",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "~/surf|<clock>"
+    ],
+    "lines": [],
+    "rc": "",
+    "env": {
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "drift"
+    },
+    "marker": [
+      "NIU_PROMPT_SEGMENT_PRESET must be",
+      1
+    ]
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        9.85,
+        "pty",
+        95
+      ],
+      [
+        12.163,
+        "pty",
+        16
+      ],
+      [
+        48.36,
+        "pty",
+        18
+      ],
+      [
+        48.385,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        48.708,
+        "pty",
+        121
+      ],
+      [
+        83.935,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        84.666,
+        "pty",
+        136
+      ],
+      [
+        84.681,
+        "pty",
+        47
+      ],
+      [
+        84.779,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "niubash: NIU_PROMPT_SEGMENT_PRESET must be one of: lean, classic, rainbow, pure, robbyrussell\r\nNiubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;116H\u001b[35m\u001b[43;30m13:58\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-_ppbjvg7",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "drift"
+    },
+    "cwd": "/tmp/c58-_ppbjvg7/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.028,
+          "stderr",
+          95
+        ],
+        [
+          16.077,
+          "stdout",
+          16
+        ],
+        [
+          52.229,
+          "stdout",
+          12
+        ],
+        [
+          52.27,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          52.279,
+          "stderr",
+          6
+        ],
+        [
+          52.715,
+          "stderr",
+          121
+        ],
+        [
+          87.914,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          89.148,
+          "stderr",
+          136
+        ],
+        [
+          89.173,
+          "stdout",
+          8
+        ],
+        [
+          89.179,
+          "stderr",
+          47
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "niubash: NIU_PROMPT_SEGMENT_PRESET must be one of: lean, classic, rainbow, pure, robbyrussell\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;116H\u001b[43;30m13:58\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;116H\u001b[35m\u001b[43;30m13:58\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-yirjxq0y",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "drift"
+      },
+      "cwd": "/tmp/c58-yirjxq0y/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "~/surf|13:58"
+      ],
+      "diagnostic_count": 1
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "~/surf|<clock>"
+      ],
+      "diagnostic_count": 1
+    }
+  }
+}

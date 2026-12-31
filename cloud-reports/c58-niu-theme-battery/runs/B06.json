@@ -1,0 +1,73 @@
+{
+  "case": {
+    "id": "B06",
+    "name": "switch via source then restore",
+    "ref": "gnu",
+    "mode": "stdin",
+    "code": ". ~/a.sh; p=$PS1; . ~/b.sh; PS1=$p; printf '%s\\n' \"${PS1@P}\" ",
+    "files": {
+      "a.sh": "PS1='oak> '",
+      "b.sh": "PS1='elm> '",
+      "bad.sh": "printf \"load failed\\n\" >&2; return 8"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu"
+    ],
+    "ms": 38.463,
+    "stdout": "oak> \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-_ia4lg1r",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-_ia4lg1r/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash"
+    ],
+    "ms": 2.127,
+    "stdout": "oak> \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-zsnc3o7y",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-zsnc3o7y/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "oak> \n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "oak> \n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

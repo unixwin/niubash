@@ -1,0 +1,524 @@
+{
+  "case": {
+    "id": "E05",
+    "name": "failed source retains old claim",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": ". ~/a.sh",
+    "lines": [
+      ". ~/bad.sh",
+      ". ~/b.sh"
+    ],
+    "files": {
+      "a.sh": "PS1='oak> '",
+      "b.sh": "PS1='elm> '",
+      "bad.sh": "printf \"load failed\\n\" >&2; return 8"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        23.073,
+        "pty",
+        16
+      ],
+      [
+        51.853,
+        "pty",
+        8
+      ],
+      [
+        51.922,
+        "pty",
+        6
+      ],
+      [
+        51.936,
+        "pty",
+        4
+      ],
+      [
+        51.943,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        52.233,
+        "pty",
+        79
+      ],
+      [
+        87.391,
+        "in",
+        ". ~/bad.sh\r"
+      ],
+      [
+        88.154,
+        "pty",
+        114
+      ],
+      [
+        90.621,
+        "pty",
+        21
+      ],
+      [
+        92.534,
+        "pty",
+        8
+      ],
+      [
+        92.583,
+        "pty",
+        6
+      ],
+      [
+        92.594,
+        "pty",
+        4
+      ],
+      [
+        92.599,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        92.723,
+        "pty",
+        79
+      ],
+      [
+        129.055,
+        "in",
+        ". ~/b.sh\r"
+      ],
+      [
+        130.393,
+        "pty",
+        112
+      ],
+      [
+        134.819,
+        "pty",
+        16
+      ],
+      [
+        134.875,
+        "pty",
+        6
+      ],
+      [
+        134.888,
+        "pty",
+        4
+      ],
+      [
+        134.894,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        135.282,
+        "pty",
+        79
+      ],
+      [
+        170.443,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        171.586,
+        "pty",
+        99
+      ],
+      [
+        171.623,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36m.\u001b[0m \u001b[4;36m~/bad.sh\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004lload failed\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36m.\u001b[0m \u001b[4;36m~/b.sh\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92melm> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92melm> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-dgum2bgi",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-dgum2bgi/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          21.61,
+          "stdout",
+          16
+        ],
+        [
+          48.294,
+          "stderr",
+          6
+        ],
+        [
+          48.311,
+          "stdout",
+          12
+        ],
+        [
+          48.334,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          48.717,
+          "stderr",
+          79
+        ],
+        [
+          83.868,
+          "in",
+          ". ~/bad.sh\r"
+        ],
+        [
+          85.23,
+          "stderr",
+          114
+        ],
+        [
+          85.249,
+          "stdout",
+          8
+        ],
+        [
+          87.471,
+          "stderr",
+          13
+        ],
+        [
+          89.738,
+          "stderr",
+          6
+        ],
+        [
+          89.751,
+          "stdout",
+          12
+        ],
+        [
+          89.779,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          89.952,
+          "stderr",
+          79
+        ],
+        [
+          125.226,
+          "in",
+          ". ~/b.sh\r"
+        ],
+        [
+          126.409,
+          "stderr",
+          107
+        ],
+        [
+          126.461,
+          "stderr",
+          5
+        ],
+        [
+          126.465,
+          "stdout",
+          8
+        ],
+        [
+          130.407,
+          "stdout",
+          8
+        ],
+        [
+          130.426,
+          "stderr",
+          6
+        ],
+        [
+          130.429,
+          "stdout",
+          4
+        ],
+        [
+          130.452,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          130.761,
+          "stderr",
+          79
+        ],
+        [
+          165.913,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          192.324,
+          "stderr",
+          94
+        ],
+        [
+          192.367,
+          "stderr",
+          5
+        ],
+        [
+          192.372,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36m.\u001b[0m \u001b[4;36m~/bad.sh\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\nload failed\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92moak> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36m.\u001b[0m \u001b[4;36m~/b.sh\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92melm> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92melm> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-bl2djhux",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-bl2djhux/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        5.334,
+        "pty",
+        13
+      ],
+      [
+        40.56,
+        "in",
+        ". ~/bad.sh\r"
+      ],
+      [
+        40.739,
+        "pty",
+        12
+      ],
+      [
+        40.864,
+        "pty",
+        22
+      ],
+      [
+        40.902,
+        "pty",
+        8
+      ],
+      [
+        40.92,
+        "pty",
+        5
+      ],
+      [
+        76.113,
+        "in",
+        ". ~/b.sh\r"
+      ],
+      [
+        76.337,
+        "pty",
+        27
+      ],
+      [
+        76.36,
+        "pty",
+        5
+      ],
+      [
+        111.558,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        111.65,
+        "pty",
+        8
+      ],
+      [
+        111.716,
+        "pty",
+        15
+      ]
+    ],
+    "pty": "\u001b[?2004hoak> . ~/bad.sh\r\n\u001b[?2004l\rload failed\r\n\u001b[?2004hoak> . ~/b.sh\r\n\u001b[?2004l\r\u001b[?2004helm> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-7xzo5pig/.niubashrc",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-7xzo5pig",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-7xzo5pig/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          6.605,
+          "stderr",
+          8
+        ],
+        [
+          6.841,
+          "stderr",
+          5
+        ],
+        [
+          41.998,
+          "in",
+          ". ~/bad.sh\r"
+        ],
+        [
+          42.141,
+          "stderr",
+          21
+        ],
+        [
+          42.352,
+          "stderr",
+          13
+        ],
+        [
+          42.391,
+          "stderr",
+          8
+        ],
+        [
+          42.401,
+          "stderr",
+          5
+        ],
+        [
+          77.586,
+          "in",
+          ". ~/b.sh\r"
+        ],
+        [
+          77.745,
+          "stderr",
+          19
+        ],
+        [
+          77.867,
+          "stderr",
+          13
+        ],
+        [
+          113.919,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          114.125,
+          "stderr",
+          17
+        ],
+        [
+          114.162,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004hoak> . ~/bad.sh\r\n\u001b[?2004l\rload failed\r\n\u001b[?2004hoak> . ~/b.sh\r\n\u001b[?2004l\r\u001b[?2004helm> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-ia5mva2w/.niubashrc",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-ia5mva2w",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-ia5mva2w/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "payload": [
+        "oak> ",
+        "oak> ",
+        "elm> "
+      ],
+      "diagnostics": [
+        "",
+        "load failed\r\n",
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "payload": [
+        "oak> ",
+        "oak> ",
+        "elm> "
+      ],
+      "diagnostics": [
+        "",
+        "load failed\r\n",
+        ""
+      ]
+    }
+  }
+}

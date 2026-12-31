@@ -1,0 +1,57 @@
+{
+  "case": {
+    "id": "P07",
+    "name": "switch before EXIT",
+    "ref": "preview",
+    "mode": "cmd",
+    "code": "PS1=oil; trap 'echo done' EXIT; PS1=wine",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "expected": {
+      "stdout": "__NIU_PS1_BEGIN__\nwine\n__NIU_PS1_END__\ndone\n",
+      "stderr": "",
+      "exit": 0
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1=oil; trap 'echo done' EXIT; PS1=wine"
+    ],
+    "ms": 19.322,
+    "stdout": "__NIU_PS1_BEGIN__\nwine\n__NIU_PS1_END__\ndone\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-e8of5046",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-e8of5046/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\nwine\n__NIU_PS1_END__\ndone\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\nwine\n__NIU_PS1_END__\ndone\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

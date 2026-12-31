@@ -1,0 +1,72 @@
+{
+  "case": {
+    "id": "B18",
+    "name": "promptvars disabled",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "shopt -u promptvars; PS1='$(printf elm)$USER'; printf '%s\\n' \"${PS1@P}\" "
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "shopt -u promptvars; PS1='$(printf elm)$USER'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 11.415,
+    "stdout": "$(printf elm)$USER\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-mij43klv",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-mij43klv/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "shopt -u promptvars; PS1='$(printf elm)$USER'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 3.859,
+    "stdout": "$(printf elm)$USER\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-uqljn160",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-uqljn160/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "$(printf elm)$USER\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "$(printf elm)$USER\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

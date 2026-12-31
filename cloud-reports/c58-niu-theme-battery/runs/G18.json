@@ -1,0 +1,284 @@
+{
+  "case": {
+    "id": "G18",
+    "name": "no_color aware external helper",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "paint() { if [[ -n $NO_COLOR ]]; then git branch; else printf '\\033[32m'; fi; }\nPS1='$(paint)> '",
+    "lines": [],
+    "env": {
+      "NO_COLOR": "1"
+    },
+    "git": "fast"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        11.13,
+        "pty",
+        16
+      ],
+      [
+        47.596,
+        "pty",
+        18
+      ],
+      [
+        47.622,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        48.054,
+        "pty",
+        81
+      ],
+      [
+        83.285,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        84.567,
+        "pty",
+        109
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mshoal> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mshoal> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-l968z3za",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-l968z3za/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-l968z3za/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          12.911,
+          "stdout",
+          16
+        ],
+        [
+          110.299,
+          "stderr",
+          6
+        ],
+        [
+          110.323,
+          "stdout",
+          12
+        ],
+        [
+          110.353,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          110.76,
+          "stderr",
+          81
+        ],
+        [
+          145.913,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          147.352,
+          "stderr",
+          96
+        ],
+        [
+          147.412,
+          "stderr",
+          5
+        ],
+        [
+          147.416,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mshoal> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mshoal> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-cq8njipt",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-cq8njipt/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1"
+      },
+      "cwd": "/tmp/c58-cq8njipt/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        10.011,
+        "pty",
+        15
+      ],
+      [
+        45.216,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        45.365,
+        "pty",
+        17
+      ],
+      [
+        45.443,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004hshoal> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-j9d3fy49/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-j9d3fy49",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-j9d3fy49/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-j9d3fy49/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          8.807,
+          "stderr",
+          15
+        ],
+        [
+          44.014,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          44.126,
+          "stderr",
+          17
+        ],
+        [
+          44.197,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004hshoal> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-8qb1o_rb/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-8qb1o_rb",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-8qb1o_rb/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1"
+      },
+      "cwd": "/tmp/c58-8qb1o_rb/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start branch",
+        "finish 0"
+      ],
+      "payload": [
+        "shoal> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start branch",
+        "finish 0"
+      ],
+      "payload": [
+        "shoal> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    }
+  }
+}

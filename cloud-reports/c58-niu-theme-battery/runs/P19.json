@@ -1,0 +1,83 @@
+{
+  "case": {
+    "id": "P19",
+    "name": "two distinct shell helpers",
+    "ref": "render",
+    "mode": "cmd",
+    "code": "PS1='$(printf A >&2)$(printf B >&2)end'",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "expected": {
+      "stdout": "__NIU_PS1_BEGIN__\nend\n__NIU_PS1_END__\n",
+      "stderr": "AB",
+      "exit": 0
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) (one @P) + UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='$(printf A >&2)$(printf B >&2)end'"
+    ],
+    "ms": 17.757,
+    "stdout": "__NIU_PS1_BEGIN__\nend\n__NIU_PS1_END__\n",
+    "stderr": "ABAB",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-hizwosst",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-hizwosst/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='$(printf A >&2)$(printf B >&2)end'; printf '__NIU_PS1_BEGIN__\\n%s\\n__NIU_PS1_END__\\n' \"${PS1@P}\" "
+    ],
+    "ms": 3.456,
+    "stdout": "__NIU_PS1_BEGIN__\nend\n__NIU_PS1_END__\n",
+    "stderr": "AB",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-yoxhoqdm",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-yoxhoqdm/surf"
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "stderr"
+    ],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\nend\n__NIU_PS1_END__\n",
+      "stderr": "ABAB",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\nend\n__NIU_PS1_END__\n",
+      "stderr": "AB",
+      "exit": 0
+    }
+  }
+}

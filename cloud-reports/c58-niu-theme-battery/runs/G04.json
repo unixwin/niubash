@@ -1,0 +1,277 @@
+{
+  "case": {
+    "id": "G04",
+    "name": "guarded git slow",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[$(git branch --show-current 2>/dev/null || printf offline)]> '",
+    "lines": [],
+    "git": "slow"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        16.987,
+        "pty",
+        16
+      ],
+      [
+        287.585,
+        "pty",
+        18
+      ],
+      [
+        287.627,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        288.26,
+        "pty",
+        84
+      ],
+      [
+        323.405,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        324.402,
+        "pty",
+        112
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[lagoon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[lagoon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-s3ia15ot",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-s3ia15ot/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-s3ia15ot/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          16.581,
+          "stdout",
+          16
+        ],
+        [
+          294.134,
+          "stdout",
+          12
+        ],
+        [
+          294.17,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          294.224,
+          "stderr",
+          6
+        ],
+        [
+          294.504,
+          "stderr",
+          84
+        ],
+        [
+          329.647,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          331.127,
+          "stderr",
+          99
+        ],
+        [
+          331.205,
+          "stderr",
+          5
+        ],
+        [
+          331.209,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[lagoon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[lagoon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-v6yqoirn",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-v6yqoirn/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-v6yqoirn/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        239.879,
+        "pty",
+        18
+      ],
+      [
+        275.082,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        275.201,
+        "pty",
+        17
+      ],
+      [
+        275.246,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004h[lagoon]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-pzx01h1v/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-pzx01h1v",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-pzx01h1v/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-pzx01h1v/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          242.689,
+          "stderr",
+          18
+        ],
+        [
+          277.874,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          278.121,
+          "stderr",
+          17
+        ],
+        [
+          278.172,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[lagoon]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-pocbx5o7/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-pocbx5o7",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-pocbx5o7/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-pocbx5o7/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "payload": [
+        "[lagoon]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "payload": [
+        "[lagoon]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    }
+  }
+}

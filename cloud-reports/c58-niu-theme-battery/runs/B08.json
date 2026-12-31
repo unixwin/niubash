@@ -1,0 +1,77 @@
+{
+  "case": {
+    "id": "B08",
+    "name": "sourcing returns the theme error",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": ". ~/bad.sh",
+    "files": {
+      "a.sh": "PS1='oak> '",
+      "b.sh": "PS1='elm> '",
+      "bad.sh": "printf \"load failed\\n\" >&2; return 8"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      ". ~/bad.sh"
+    ],
+    "ms": 15.534,
+    "stdout": "",
+    "stderr": "load failed\n",
+    "exit": 8,
+    "env": {
+      "HOME": "/tmp/c58-z3rn4r92",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-z3rn4r92/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      ". ~/bad.sh"
+    ],
+    "ms": 2.778,
+    "stdout": "",
+    "stderr": "load failed\n",
+    "exit": 8,
+    "env": {
+      "HOME": "/tmp/c58-oweywl3a",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-oweywl3a/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "",
+      "stderr": "load failed\n",
+      "exit": 8
+    },
+    "target": {
+      "stdout": "",
+      "stderr": "load failed\n",
+      "exit": 8
+    }
+  }
+}

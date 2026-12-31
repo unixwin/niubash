@@ -1,0 +1,72 @@
+{
+  "case": {
+    "id": "B16",
+    "name": "failure guard",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='a$(false || printf ok)b'; printf '%s\\n' \"${PS1@P}\" "
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='a$(false || printf ok)b'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 12.269,
+    "stdout": "aokb\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-h0qpw3f6",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-h0qpw3f6/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='a$(false || printf ok)b'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 3.661,
+    "stdout": "aokb\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-cea0kxil",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-cea0kxil/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "aokb\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "aokb\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

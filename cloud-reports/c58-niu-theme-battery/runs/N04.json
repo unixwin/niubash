@@ -1,0 +1,173 @@
+{
+  "case": {
+    "id": "N04",
+    "name": "delayed executable",
+    "ref": "native_git",
+    "mode": "pty",
+    "expected": [
+      "~/surf|%"
+    ],
+    "lines": [],
+    "rc": "",
+    "env": {
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "dir git",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "promptchar"
+    },
+    "git": "slow"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 config_resolve.rs:97-101, prompt_segments_content.rs:271-289 (non-Windows), docs/src/configuration.md:50-74",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        16.094,
+        "pty",
+        16
+      ],
+      [
+        52.468,
+        "pty",
+        18
+      ],
+      [
+        52.494,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        55.146,
+        "pty",
+        114
+      ],
+      [
+        91.244,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        91.955,
+        "pty",
+        169
+      ],
+      [
+        91.979,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;120H\u001b[37m%\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;120H\u001b[37m%\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;120H\u001b[35m\u001b[37m%\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-5mdidbka",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-5mdidbka/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "dir git",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "promptchar"
+    },
+    "cwd": "/tmp/c58-5mdidbka/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.425,
+          "stdout",
+          16
+        ],
+        [
+          57.97,
+          "stderr",
+          6
+        ],
+        [
+          58.001,
+          "stdout",
+          12
+        ],
+        [
+          58.032,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          58.818,
+          "stderr",
+          114
+        ],
+        [
+          100.152,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          100.273,
+          "stderr",
+          169
+        ],
+        [
+          100.284,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;120H\u001b[37m%\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[44;37m~/surf\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;120H\u001b[37m%\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;120H\u001b[35m\u001b[37m%\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [],
+      "env": {
+        "HOME": "/tmp/c58-kq4ohs19",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-kq4ohs19/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "lean",
+        "NIU_PROMPT_LEFT_ELEMENTS": "dir git",
+        "NIU_PROMPT_RIGHT_ELEMENTS": "promptchar"
+      },
+      "cwd": "/tmp/c58-kq4ohs19/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [],
+      "visible": [
+        "~/surf|%"
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "~/surf|%"
+      ],
+      "calls": []
+    }
+  }
+}

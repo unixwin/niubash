@@ -1,0 +1,57 @@
+{
+  "case": {
+    "id": "P02",
+    "name": "interactive guard sees i",
+    "ref": "preview",
+    "mode": "cmd",
+    "code": "case $- in *i*) PS1=kelp;; esac",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "expected": {
+      "stdout": "__NIU_PS1_BEGIN__\nkelp\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "case $- in *i*) PS1=kelp;; esac"
+    ],
+    "ms": 17.501,
+    "stdout": "__NIU_PS1_BEGIN__\nkelp\n__NIU_PS1_END__\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-xa133rxc",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-xa133rxc/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\nkelp\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\nkelp\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

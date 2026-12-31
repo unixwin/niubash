@@ -1,0 +1,73 @@
+{
+  "case": {
+    "id": "B11",
+    "name": "stdin explicit color in NO_COLOR",
+    "ref": "gnu",
+    "mode": "stdin",
+    "code": "PS1='\\[\\e[95m\\]sea\\[\\e[0m\\] '; printf '%s\\n' \"${PS1@P}\" ",
+    "env": {
+      "NO_COLOR": "1"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu"
+    ],
+    "ms": 10.997,
+    "stdout": "\u001b[95msea\u001b[0m \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-zbq8avzj",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-zbq8avzj/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash"
+    ],
+    "ms": 2.788,
+    "stdout": "\u001b[95msea\u001b[0m \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-n_gv_46s",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-n_gv_46s/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "\u001b[95msea\u001b[0m \n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "\u001b[95msea\u001b[0m \n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

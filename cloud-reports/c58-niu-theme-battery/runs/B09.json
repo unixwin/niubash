@@ -1,0 +1,70 @@
+{
+  "case": {
+    "id": "B09",
+    "name": "PROMPT_COMMAND is data in scripts",
+    "ref": "gnu",
+    "mode": "script",
+    "code": "PS1=ash; PROMPT_COMMAND='PS1=fir'; printf '%s\\n' \"${PS1@P}\" "
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "check.sh"
+    ],
+    "ms": 10.497,
+    "stdout": "ash\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-4d01zfy2",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-4d01zfy2/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "check.sh"
+    ],
+    "ms": 2.535,
+    "stdout": "ash\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-bz00zu_g",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-bz00zu_g/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "ash\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "ash\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

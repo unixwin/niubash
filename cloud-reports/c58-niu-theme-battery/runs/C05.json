@@ -1,0 +1,182 @@
+{
+  "case": {
+    "id": "C05",
+    "name": "claim suppresses own ANSI",
+    "ref": "no_color",
+    "mode": "pty",
+    "expected": [
+      "dry"
+    ],
+    "lines": [],
+    "rc": "if [[ -n $NO_COLOR ]]; then PS1=dry; else PS1=wet; fi",
+    "env": {
+      "NO_COLOR": "1"
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/audit/adversarial-matrix.md:235-262 AM05 (zero SGR), docs/src/configuration.md:50-74",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        20.97,
+        "pty",
+        16
+      ],
+      [
+        47.919,
+        "pty",
+        18
+      ],
+      [
+        47.955,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        48.297,
+        "pty",
+        77
+      ],
+      [
+        83.434,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        84.884,
+        "pty",
+        92
+      ],
+      [
+        84.906,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mdry\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mdry\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-5p5i50t9",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-5p5i50t9/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          15.481,
+          "stdout",
+          16
+        ],
+        [
+          55.653,
+          "stdout",
+          8
+        ],
+        [
+          55.694,
+          "stdout",
+          4
+        ],
+        [
+          55.708,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          55.713,
+          "stderr",
+          6
+        ],
+        [
+          55.954,
+          "stderr",
+          77
+        ],
+        [
+          93.895,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          98.522,
+          "stderr",
+          92
+        ],
+        [
+          98.543,
+          "stdout",
+          8
+        ],
+        [
+          98.546,
+          "stderr",
+          5
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mdry\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mdry\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-aymb8sng",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1"
+      },
+      "cwd": "/tmp/c58-aymb8sng/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "sgr"
+    ],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "dry"
+      ],
+      "sgr": [
+        [
+          "\u001b[0m",
+          "\u001b[92m",
+          "\u001b[39m",
+          "\u001b[35m",
+          "\u001b[0m",
+          "\u001b[0m"
+        ]
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "dry"
+      ],
+      "sgr": [
+        []
+      ]
+    }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "case": {
+    "id": "C11",
+    "name": "right side only color",
+    "ref": "no_color",
+    "mode": "pty",
+    "expected": [
+      "%|~/surf"
+    ],
+    "lines": [],
+    "rc": "",
+    "env": {
+      "NO_COLOR": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "dir"
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/audit/adversarial-matrix.md:235-262 AM05 (zero SGR), docs/src/configuration.md:50-74",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        11.332,
+        "pty",
+        16
+      ],
+      [
+        37.599,
+        "pty",
+        18
+      ],
+      [
+        37.62,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        37.981,
+        "pty",
+        114
+      ],
+      [
+        73.122,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        73.999,
+        "pty",
+        177
+      ],
+      [
+        74.428,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;115H\u001b[35m\u001b[44;37m~/surf\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-bzfopnlg",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "dir"
+    },
+    "cwd": "/tmp/c58-bzfopnlg/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          13.649,
+          "stdout",
+          16
+        ],
+        [
+          41.885,
+          "stdout",
+          12
+        ],
+        [
+          41.911,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          41.92,
+          "stderr",
+          6
+        ],
+        [
+          42.439,
+          "stderr",
+          114
+        ],
+        [
+          77.641,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          78.919,
+          "stderr",
+          177
+        ],
+        [
+          78.943,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;115H\u001b[35m\u001b[44;37m~/surf\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-18_opi30",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "lean",
+        "NIU_PROMPT_LEFT_ELEMENTS": "promptchar",
+        "NIU_PROMPT_RIGHT_ELEMENTS": "dir"
+      },
+      "cwd": "/tmp/c58-18_opi30/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "sgr"
+    ],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "%|~/surf"
+      ],
+      "sgr": [
+        [
+          "\u001b[0m",
+          "\u001b[92m",
+          "\u001b[37m",
+          "\u001b[0m",
+          "\u001b[39m",
+          "\u001b[35m",
+          "\u001b[44;37m",
+          "\u001b[0m",
+          "\u001b[0m",
+          "\u001b[0m"
+        ]
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "%|~/surf"
+      ],
+      "sgr": [
+        []
+      ]
+    }
+  }
+}

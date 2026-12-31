@@ -1,0 +1,364 @@
+{
+  "case": {
+    "id": "S19",
+    "name": "stateful PS1 across actual passes",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='$(if [[ -e flag ]]; then echo B; else : >flag; echo A; fi)'",
+    "lines": [
+      ":"
+    ]
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        15.109,
+        "pty",
+        16
+      ],
+      [
+        43.079,
+        "pty",
+        8
+      ],
+      [
+        43.11,
+        "pty",
+        10
+      ],
+      [
+        43.124,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        43.485,
+        "pty",
+        75
+      ],
+      [
+        81.334,
+        "in",
+        ":\r"
+      ],
+      [
+        82.004,
+        "pty",
+        85
+      ],
+      [
+        82.046,
+        "pty",
+        13
+      ],
+      [
+        86.403,
+        "pty",
+        18
+      ],
+      [
+        86.437,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        86.63,
+        "pty",
+        75
+      ],
+      [
+        121.774,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        122.478,
+        "pty",
+        90
+      ],
+      [
+        122.519,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mA\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mA\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36m:\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mB\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mB\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-a_fnz3az",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-a_fnz3az/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          10.862,
+          "stdout",
+          16
+        ],
+        [
+          110.164,
+          "stderr",
+          6
+        ],
+        [
+          110.182,
+          "stdout",
+          12
+        ],
+        [
+          110.194,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          110.471,
+          "stderr",
+          75
+        ],
+        [
+          145.626,
+          "in",
+          ":\r"
+        ],
+        [
+          146.127,
+          "stderr",
+          90
+        ],
+        [
+          146.153,
+          "stdout",
+          8
+        ],
+        [
+          149.471,
+          "stderr",
+          6
+        ],
+        [
+          149.487,
+          "stdout",
+          12
+        ],
+        [
+          149.51,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          149.675,
+          "stderr",
+          75
+        ],
+        [
+          184.833,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          185.96,
+          "stderr",
+          90
+        ],
+        [
+          185.985,
+          "stderr",
+          5
+        ],
+        [
+          185.989,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mA\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mA\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36m:\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mB\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mB\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-nasu8kfa",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-nasu8kfa/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        9.322,
+        "pty",
+        9
+      ],
+      [
+        44.479,
+        "in",
+        ":\r"
+      ],
+      [
+        44.6,
+        "pty",
+        12
+      ],
+      [
+        45.254,
+        "pty",
+        9
+      ],
+      [
+        80.59,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        80.69,
+        "pty",
+        17
+      ],
+      [
+        80.724,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004hA:\r\n\u001b[?2004l\r\u001b[?2004hBexit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-7pqj5mkr/.niubashrc",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-7pqj5mkr",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-7pqj5mkr/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          7.403,
+          "stderr",
+          9
+        ],
+        [
+          42.601,
+          "in",
+          ":\r"
+        ],
+        [
+          42.738,
+          "stderr",
+          3
+        ],
+        [
+          42.806,
+          "stderr",
+          9
+        ],
+        [
+          43.565,
+          "stderr",
+          9
+        ],
+        [
+          78.73,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          78.853,
+          "stderr",
+          17
+        ],
+        [
+          78.893,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004hA:\r\n\u001b[?2004l\r\u001b[?2004hBexit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-2ia0a7na/.niubashrc",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-2ia0a7na",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-2ia0a7na/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "payload": [
+        "A",
+        "B"
+      ],
+      "diagnostics": [
+        "",
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "payload": [
+        "A",
+        "B"
+      ],
+      "diagnostics": [
+        "",
+        ""
+      ]
+    }
+  }
+}

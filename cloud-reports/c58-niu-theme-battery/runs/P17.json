@@ -1,0 +1,83 @@
+{
+  "case": {
+    "id": "P17",
+    "name": "first draw changes state",
+    "ref": "render",
+    "mode": "cmd",
+    "code": "PS1='$(if [[ -e flag ]]; then echo B; else : >flag; echo A; fi)'",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "expected": {
+      "stdout": "__NIU_PS1_BEGIN__\nA\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) (one @P) + UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='$(if [[ -e flag ]]; then echo B; else : >flag; echo A; fi)'"
+    ],
+    "ms": 19.598,
+    "stdout": "__NIU_PS1_BEGIN__\nB\n__NIU_PS1_END__\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-jorcqr42",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-jorcqr42/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='$(if [[ -e flag ]]; then echo B; else : >flag; echo A; fi)'; printf '__NIU_PS1_BEGIN__\\n%s\\n__NIU_PS1_END__\\n' \"${PS1@P}\" "
+    ],
+    "ms": 7.317,
+    "stdout": "__NIU_PS1_BEGIN__\nA\n__NIU_PS1_END__\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-3c40eupx",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-3c40eupx/surf"
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "stdout"
+    ],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\nB\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\nA\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

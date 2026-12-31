@@ -1,0 +1,62 @@
+{
+  "case": {
+    "id": "P14",
+    "name": "no prompt on failed source",
+    "ref": "preview",
+    "mode": "cmd",
+    "code": ". ~/bad.sh",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "expected": {
+      "stdout": "",
+      "stderr": "load failed\n",
+      "exit": 8
+    },
+    "files": {
+      "a.sh": "PS1='oak> '",
+      "b.sh": "PS1='elm> '",
+      "bad.sh": "printf \"load failed\\n\" >&2; return 8"
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      ". ~/bad.sh"
+    ],
+    "ms": 12.164,
+    "stdout": "",
+    "stderr": "load failed\n",
+    "exit": 8,
+    "env": {
+      "HOME": "/tmp/c58-mm80u77g",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-mm80u77g/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "",
+      "stderr": "load failed\n",
+      "exit": 8
+    },
+    "target": {
+      "stdout": "",
+      "stderr": "load failed\n",
+      "exit": 8
+    }
+  }
+}

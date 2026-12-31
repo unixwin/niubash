@@ -1,0 +1,75 @@
+{
+  "case": {
+    "id": "B24",
+    "name": "no implicit git evaluation on exit",
+    "ref": "gnu",
+    "mode": "stdin",
+    "code": "PS1='$(git branch)'; exit 5",
+    "git": "slow"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu"
+    ],
+    "ms": 14.465,
+    "stdout": "",
+    "stderr": "",
+    "exit": 5,
+    "path_has_git": true,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-o0kqdmoy",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-o0kqdmoy/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-o0kqdmoy/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash"
+    ],
+    "ms": 47.084,
+    "stdout": "",
+    "stderr": "",
+    "exit": 5,
+    "path_has_git": true,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-s2k8ul_7",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-s2k8ul_7/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-s2k8ul_7/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "",
+      "stderr": "",
+      "exit": 5,
+      "calls": []
+    },
+    "target": {
+      "stdout": "",
+      "stderr": "",
+      "exit": 5,
+      "calls": []
+    }
+  }
+}

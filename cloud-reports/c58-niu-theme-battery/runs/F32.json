@@ -1,0 +1,177 @@
+{
+  "case": {
+    "id": "F32",
+    "name": "all names unknown on left",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "|~/surf"
+    ],
+    "lines": [],
+    "rc": "",
+    "env": {
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "kelp",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "dir"
+    },
+    "marker": [
+      "unknown prompt segment 'kelp'",
+      1
+    ]
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        11.528,
+        "pty",
+        82
+      ],
+      [
+        37.659,
+        "pty",
+        18
+      ],
+      [
+        37.679,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        38.12,
+        "pty",
+        104
+      ],
+      [
+        73.343,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        74.006,
+        "pty",
+        119
+      ],
+      [
+        74.078,
+        "pty",
+        56
+      ]
+    ],
+    "pty": "niubash: NIU_PROMPT_LEFT_ELEMENTS: unknown prompt segment 'kelp'\r\nNiubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;115H\u001b[35m\u001b[44;37m~/surf\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-qem6pd5i",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "kelp",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "dir"
+    },
+    "cwd": "/tmp/c58-qem6pd5i/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          13.954,
+          "stderr",
+          66
+        ],
+        [
+          13.97,
+          "stdout",
+          16
+        ],
+        [
+          47.502,
+          "stderr",
+          6
+        ],
+        [
+          47.538,
+          "stdout",
+          12
+        ],
+        [
+          47.565,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          47.827,
+          "stderr",
+          104
+        ],
+        [
+          83.133,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          85.72,
+          "stderr",
+          167
+        ],
+        [
+          85.782,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "niubash: NIU_PROMPT_LEFT_ELEMENTS: unknown prompt segment 'kelp'\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[39m\u001b[35m\u001b7\u001b[1;115H\u001b[44;37m~/surf\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;115H\u001b[35m\u001b[44;37m~/surf\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-3wax0py_",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "lean",
+        "NIU_PROMPT_LEFT_ELEMENTS": "kelp",
+        "NIU_PROMPT_RIGHT_ELEMENTS": "dir"
+      },
+      "cwd": "/tmp/c58-3wax0py_/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "|~/surf"
+      ],
+      "diagnostic_count": 1
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "|~/surf"
+      ],
+      "diagnostic_count": 1
+    }
+  }
+}

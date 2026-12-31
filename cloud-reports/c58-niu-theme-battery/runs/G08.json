@@ -1,0 +1,277 @@
+{
+  "case": {
+    "id": "G08",
+    "name": "guarded git empty",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[$(git branch --show-current 2>/dev/null || printf offline)]> '",
+    "lines": [],
+    "git": "empty"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        13.044,
+        "pty",
+        16
+      ],
+      [
+        47.446,
+        "pty",
+        18
+      ],
+      [
+        47.556,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        47.979,
+        "pty",
+        78
+      ],
+      [
+        83.171,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        84.197,
+        "pty",
+        93
+      ],
+      [
+        84.394,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-rfzyvc6t",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-rfzyvc6t/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-rfzyvc6t/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          20.846,
+          "stdout",
+          16
+        ],
+        [
+          82.84,
+          "stdout",
+          12
+        ],
+        [
+          82.868,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          82.898,
+          "stderr",
+          6
+        ],
+        [
+          83.188,
+          "stderr",
+          78
+        ],
+        [
+          118.373,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          119.362,
+          "stderr",
+          98
+        ],
+        [
+          119.388,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-qxg8sz_x",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-qxg8sz_x/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-qxg8sz_x/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        16.484,
+        "pty",
+        12
+      ],
+      [
+        51.762,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        51.917,
+        "pty",
+        17
+      ],
+      [
+        51.975,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004h[]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-_xaa14dl/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start branch --show-current",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-_xaa14dl",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-_xaa14dl/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-_xaa14dl/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          10.864,
+          "stderr",
+          12
+        ],
+        [
+          46.058,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          46.249,
+          "stderr",
+          17
+        ],
+        [
+          46.313,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-lf1gbgiq/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-lf1gbgiq",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-lf1gbgiq/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-lf1gbgiq/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "payload": [
+        "[]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start branch --show-current",
+        "finish 0"
+      ],
+      "payload": [
+        "[]> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    }
+  }
+}

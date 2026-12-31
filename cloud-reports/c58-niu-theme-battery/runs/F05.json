@@ -1,0 +1,170 @@
+{
+  "case": {
+    "id": "F05",
+    "name": "obsolete TOML cannot claim",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "ivy@bay ~/surf % "
+    ],
+    "lines": [],
+    "rc": "",
+    "files": {
+      ".niubash/config.toml": "[shell]\nprompt_style=\"segments\""
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        12.858,
+        "pty",
+        16
+      ],
+      [
+        14.877,
+        "pty",
+        166
+      ],
+      [
+        40.724,
+        "pty",
+        18
+      ],
+      [
+        40.752,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        41.143,
+        "pty",
+        133
+      ],
+      [
+        76.338,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        77.419,
+        "pty",
+        153
+      ],
+      [
+        77.448,
+        "pty",
+        8
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\nniubash: /tmp/c58-zkix9xf9/.niubash/config.toml is no longer read — run `niu config migrate` to move its settings into ~/.niubashrc (the old file is then renamed)\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-zkix9xf9",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-zkix9xf9/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.212,
+          "stdout",
+          16
+        ],
+        [
+          18.073,
+          "stderr",
+          166
+        ],
+        [
+          79.218,
+          "stderr",
+          6
+        ],
+        [
+          79.243,
+          "stdout",
+          12
+        ],
+        [
+          79.275,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          79.763,
+          "stderr",
+          133
+        ],
+        [
+          114.968,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          115.959,
+          "stderr",
+          148
+        ],
+        [
+          115.973,
+          "stderr",
+          5
+        ],
+        [
+          115.977,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "niubash: /tmp/c58-03ej61i4/.niubash/config.toml is no longer read — run `niu config migrate` to move its settings into ~/.niubashrc (the old file is then renamed)\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-03ej61i4",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-03ej61i4/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % "
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % "
+      ]
+    }
+  }
+}

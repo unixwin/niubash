@@ -1,0 +1,390 @@
+{
+  "case": {
+    "id": "G16",
+    "name": "failed git in prompt hook",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "hook() { PS1=$(git status 2>/dev/null) || PS1=port; }\nPROMPT_COMMAND=hook",
+    "lines": [
+      "false"
+    ],
+    "git": "fail"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        14.484,
+        "pty",
+        16
+      ],
+      [
+        53.63,
+        "pty",
+        18
+      ],
+      [
+        53.661,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        54.077,
+        "pty",
+        78
+      ],
+      [
+        89.211,
+        "in",
+        "false\r"
+      ],
+      [
+        89.873,
+        "pty",
+        105
+      ],
+      [
+        101.071,
+        "pty",
+        18
+      ],
+      [
+        101.103,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        101.293,
+        "pty",
+        78
+      ],
+      [
+        136.428,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        137.577,
+        "pty",
+        93
+      ],
+      [
+        137.603,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mfalse\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start status",
+      "finish 42",
+      "start status",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-bw1lgize",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-bw1lgize/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-bw1lgize/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.647,
+          "stdout",
+          16
+        ],
+        [
+          52.646,
+          "stdout",
+          12
+        ],
+        [
+          52.672,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          52.698,
+          "stderr",
+          6
+        ],
+        [
+          53.102,
+          "stderr",
+          78
+        ],
+        [
+          88.381,
+          "in",
+          "false\r"
+        ],
+        [
+          89.846,
+          "stderr",
+          92
+        ],
+        [
+          89.873,
+          "stderr",
+          5
+        ],
+        [
+          89.876,
+          "stdout",
+          8
+        ],
+        [
+          104.043,
+          "stderr",
+          6
+        ],
+        [
+          104.061,
+          "stdout",
+          12
+        ],
+        [
+          104.096,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          104.45,
+          "stderr",
+          78
+        ],
+        [
+          139.617,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          140.534,
+          "stderr",
+          93
+        ],
+        [
+          140.557,
+          "stderr",
+          5
+        ],
+        [
+          140.56,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mfalse\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mport\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start status",
+        "finish 42",
+        "start status",
+        "finish 42"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-he78jxu4",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-he78jxu4/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-he78jxu4/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        17.575,
+        "pty",
+        12
+      ],
+      [
+        52.874,
+        "in",
+        "false\r"
+      ],
+      [
+        53.046,
+        "pty",
+        16
+      ],
+      [
+        58.171,
+        "pty",
+        12
+      ],
+      [
+        93.351,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        98.419,
+        "pty",
+        23
+      ]
+    ],
+    "pty": "\u001b[?2004hportfalse\r\n\u001b[?2004l\r\u001b[?2004hportexit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-45atm3qt/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start status",
+      "finish 42",
+      "start status",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-45atm3qt",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-45atm3qt/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-45atm3qt/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          8.288,
+          "stderr",
+          12
+        ],
+        [
+          43.504,
+          "in",
+          "false\r"
+        ],
+        [
+          43.635,
+          "stderr",
+          16
+        ],
+        [
+          48.811,
+          "stderr",
+          12
+        ],
+        [
+          84.09,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          84.211,
+          "stderr",
+          17
+        ],
+        [
+          84.222,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004hportfalse\r\n\u001b[?2004l\r\u001b[?2004hportexit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-qpkb4hv2/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start status",
+        "finish 42",
+        "start status",
+        "finish 42"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-qpkb4hv2",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-qpkb4hv2/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-qpkb4hv2/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start status",
+        "finish 42",
+        "start status",
+        "finish 42"
+      ],
+      "payload": [
+        "port",
+        "port"
+      ],
+      "diagnostics": [
+        "",
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start status",
+        "finish 42",
+        "start status",
+        "finish 42"
+      ],
+      "payload": [
+        "port",
+        "port"
+      ],
+      "diagnostics": [
+        "",
+        ""
+      ]
+    }
+  }
+}

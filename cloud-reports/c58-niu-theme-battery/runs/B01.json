@@ -1,0 +1,78 @@
+{
+  "case": {
+    "id": "B01",
+    "name": "rc and hook stay dormant",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "printf \"%s\" \"${PS1-unset}\"",
+    "rc": "echo rc; PS1=wrong",
+    "env": {
+      "PROMPT_COMMAND": "echo hook"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "printf \"%s\" \"${PS1-unset}\""
+    ],
+    "ms": 13.323,
+    "stdout": "unset",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-ncbzk0v2",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "PROMPT_COMMAND": "echo hook"
+    },
+    "cwd": "/tmp/c58-ncbzk0v2/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "printf \"%s\" \"${PS1-unset}\""
+    ],
+    "ms": 8.174,
+    "stdout": "unset",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-6zdx44jq",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "PROMPT_COMMAND": "echo hook"
+    },
+    "cwd": "/tmp/c58-6zdx44jq/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "unset",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "unset",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

@@ -1,0 +1,469 @@
+{
+  "case": {
+    "id": "S08",
+    "name": "toggle promptvars",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[$(printf moon)]> '",
+    "lines": [
+      "shopt -u promptvars",
+      "shopt -s promptvars"
+    ]
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        19.123,
+        "pty",
+        16
+      ],
+      [
+        47.446,
+        "pty",
+        18
+      ],
+      [
+        47.475,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        47.712,
+        "pty",
+        82
+      ],
+      [
+        82.855,
+        "in",
+        "shopt -u promptvars\r"
+      ],
+      [
+        83.831,
+        "pty",
+        119
+      ],
+      [
+        83.846,
+        "pty",
+        5
+      ],
+      [
+        83.852,
+        "pty",
+        8
+      ],
+      [
+        86.892,
+        "pty",
+        8
+      ],
+      [
+        86.908,
+        "pty",
+        10
+      ],
+      [
+        86.927,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        87.131,
+        "pty",
+        92
+      ],
+      [
+        122.453,
+        "in",
+        "shopt -s promptvars\r"
+      ],
+      [
+        123.513,
+        "pty",
+        134
+      ],
+      [
+        123.541,
+        "pty",
+        8
+      ],
+      [
+        127.278,
+        "pty",
+        18
+      ],
+      [
+        127.336,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        129.182,
+        "pty",
+        82
+      ],
+      [
+        164.411,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        165.361,
+        "pty",
+        110
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mshopt\u001b[0m \u001b[34m-u\u001b[0m promptvars\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[$(printf moon)]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[$(printf moon)]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mshopt\u001b[0m \u001b[34m-s\u001b[0m promptvars\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-1f2ugbsh",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-1f2ugbsh/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          62.125,
+          "stdout",
+          16
+        ],
+        [
+          138.395,
+          "stdout",
+          8
+        ],
+        [
+          138.463,
+          "stderr",
+          6
+        ],
+        [
+          138.477,
+          "stdout",
+          4
+        ],
+        [
+          138.484,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          138.972,
+          "stderr",
+          82
+        ],
+        [
+          174.414,
+          "in",
+          "shopt -u promptvars\r"
+        ],
+        [
+          178.475,
+          "stderr",
+          124
+        ],
+        [
+          182.777,
+          "stdout",
+          8
+        ],
+        [
+          190.137,
+          "stdout",
+          8
+        ],
+        [
+          190.193,
+          "stderr",
+          6
+        ],
+        [
+          190.207,
+          "stdout",
+          4
+        ],
+        [
+          190.213,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          190.367,
+          "stderr",
+          92
+        ],
+        [
+          234.622,
+          "in",
+          "shopt -s promptvars\r"
+        ],
+        [
+          235.545,
+          "stderr",
+          134
+        ],
+        [
+          236.972,
+          "stdout",
+          8
+        ],
+        [
+          239.696,
+          "stdout",
+          8
+        ],
+        [
+          239.714,
+          "stderr",
+          6
+        ],
+        [
+          239.717,
+          "stdout",
+          4
+        ],
+        [
+          239.738,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          239.96,
+          "stderr",
+          82
+        ],
+        [
+          275.569,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          276.49,
+          "stderr",
+          102
+        ],
+        [
+          276.512,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mshopt\u001b[0m \u001b[34m-u\u001b[0m promptvars\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[$(printf moon)]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[$(printf moon)]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mshopt\u001b[0m \u001b[34m-s\u001b[0m promptvars\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[moon]> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-w3nbkk4f",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-w3nbkk4f/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        6.954,
+        "pty",
+        16
+      ],
+      [
+        45.319,
+        "in",
+        "shopt -u promptvars\r"
+      ],
+      [
+        53.952,
+        "pty",
+        30
+      ],
+      [
+        54.206,
+        "pty",
+        26
+      ],
+      [
+        89.334,
+        "in",
+        "shopt -s promptvars\r"
+      ],
+      [
+        89.468,
+        "pty",
+        30
+      ],
+      [
+        91.168,
+        "pty",
+        16
+      ],
+      [
+        133.842,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        133.925,
+        "pty",
+        8
+      ],
+      [
+        134.002,
+        "pty",
+        15
+      ]
+    ],
+    "pty": "\u001b[?2004h[moon]> shopt -u promptvars\r\n\u001b[?2004l\r\u001b[?2004h[$(printf moon)]> shopt -s promptvars\r\n\u001b[?2004l\r\u001b[?2004h[moon]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-5t229tsi/.niubashrc",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-5t229tsi",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-5t229tsi/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.221,
+          "stderr",
+          16
+        ],
+        [
+          49.41,
+          "in",
+          "shopt -u promptvars\r"
+        ],
+        [
+          49.559,
+          "stderr",
+          30
+        ],
+        [
+          49.643,
+          "stderr",
+          26
+        ],
+        [
+          84.851,
+          "in",
+          "shopt -s promptvars\r"
+        ],
+        [
+          85.183,
+          "stderr",
+          30
+        ],
+        [
+          85.821,
+          "stderr",
+          16
+        ],
+        [
+          120.997,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          121.125,
+          "stderr",
+          17
+        ],
+        [
+          121.172,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[moon]> shopt -u promptvars\r\n\u001b[?2004l\r\u001b[?2004h[$(printf moon)]> shopt -s promptvars\r\n\u001b[?2004l\r\u001b[?2004h[moon]> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-euociifm/.niubashrc",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-euociifm",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-euociifm/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "payload": [
+        "[moon]> ",
+        "[$(printf moon)]> ",
+        "[moon]> "
+      ],
+      "diagnostics": [
+        "",
+        "",
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "payload": [
+        "[moon]> ",
+        "[$(printf moon)]> ",
+        "[moon]> "
+      ],
+      "diagnostics": [
+        "",
+        "",
+        ""
+      ]
+    }
+  }
+}

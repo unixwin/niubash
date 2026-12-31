@@ -1,0 +1,459 @@
+{
+  "case": {
+    "id": "S09",
+    "name": "quoted path and basename",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='[\\W](\\w)> '",
+    "lines": [
+      "cd sand",
+      "cd .."
+    ]
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        22.426,
+        "pty",
+        16
+      ],
+      [
+        65.242,
+        "pty",
+        18
+      ],
+      [
+        65.279,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        66.939,
+        "pty",
+        90
+      ],
+      [
+        102.162,
+        "in",
+        "cd sand\r"
+      ],
+      [
+        103.137,
+        "pty",
+        117
+      ],
+      [
+        103.152,
+        "pty",
+        5
+      ],
+      [
+        103.157,
+        "pty",
+        8
+      ],
+      [
+        107.341,
+        "pty",
+        18
+      ],
+      [
+        108.131,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        108.173,
+        "pty",
+        95
+      ],
+      [
+        143.312,
+        "in",
+        "cd ..\r"
+      ],
+      [
+        144.001,
+        "pty",
+        120
+      ],
+      [
+        144.024,
+        "pty",
+        5
+      ],
+      [
+        144.032,
+        "pty",
+        8
+      ],
+      [
+        151.545,
+        "pty",
+        18
+      ],
+      [
+        151.572,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        151.79,
+        "pty",
+        90
+      ],
+      [
+        186.951,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        187.899,
+        "pty",
+        105
+      ],
+      [
+        187.911,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mcd\u001b[0m \u001b[4;36msand\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[sand](~/surf/sand)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[sand](~/surf/sand)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mcd\u001b[0m \u001b[4;36m..\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-vzw39kfg",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-vzw39kfg/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          12.896,
+          "stdout",
+          16
+        ],
+        [
+          49.941,
+          "stdout",
+          12
+        ],
+        [
+          49.96,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          49.97,
+          "stderr",
+          6
+        ],
+        [
+          50.372,
+          "stderr",
+          90
+        ],
+        [
+          89.091,
+          "in",
+          "cd sand\r"
+        ],
+        [
+          92.77,
+          "stdout",
+          8
+        ],
+        [
+          92.794,
+          "stderr",
+          122
+        ],
+        [
+          94.494,
+          "stdout",
+          12
+        ],
+        [
+          94.526,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          94.536,
+          "stderr",
+          6
+        ],
+        [
+          97.831,
+          "stderr",
+          95
+        ],
+        [
+          133.394,
+          "in",
+          "cd ..\r"
+        ],
+        [
+          138.055,
+          "stderr",
+          120
+        ],
+        [
+          143.846,
+          "stdout",
+          8
+        ],
+        [
+          143.863,
+          "stderr",
+          5
+        ],
+        [
+          191.373,
+          "stdout",
+          12
+        ],
+        [
+          191.406,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          191.412,
+          "stderr",
+          6
+        ],
+        [
+          191.744,
+          "stderr",
+          90
+        ],
+        [
+          228.731,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          228.777,
+          "stdout",
+          8
+        ],
+        [
+          228.784,
+          "stderr",
+          110
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mcd\u001b[0m \u001b[4;36msand\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[sand](~/surf/sand)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[sand](~/surf/sand)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mcd\u001b[0m \u001b[4;36m..\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m[surf](~/surf)> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-filtr_gv",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-filtr_gv/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        10.069,
+        "pty",
+        24
+      ],
+      [
+        45.591,
+        "in",
+        "cd sand\r"
+      ],
+      [
+        45.705,
+        "pty",
+        18
+      ],
+      [
+        45.807,
+        "pty",
+        29
+      ],
+      [
+        80.974,
+        "in",
+        "cd ..\r"
+      ],
+      [
+        81.082,
+        "pty",
+        16
+      ],
+      [
+        81.208,
+        "pty",
+        24
+      ],
+      [
+        117.136,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        117.34,
+        "pty",
+        17
+      ],
+      [
+        117.374,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004h[surf](~/surf)> cd sand\r\n\u001b[?2004l\r\u001b[?2004h[sand](~/surf/sand)> cd ..\r\n\u001b[?2004l\r\u001b[?2004h[surf](~/surf)> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-y7pqmc2j/.niubashrc",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-y7pqmc2j",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-y7pqmc2j/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          5.637,
+          "stderr",
+          24
+        ],
+        [
+          40.825,
+          "in",
+          "cd sand\r"
+        ],
+        [
+          40.94,
+          "stderr",
+          18
+        ],
+        [
+          41.059,
+          "stderr",
+          29
+        ],
+        [
+          76.546,
+          "in",
+          "cd ..\r"
+        ],
+        [
+          76.796,
+          "stderr",
+          16
+        ],
+        [
+          77.11,
+          "stderr",
+          24
+        ],
+        [
+          113.062,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          113.306,
+          "stderr",
+          23
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004h[surf](~/surf)> cd sand\r\n\u001b[?2004l\r\u001b[?2004h[sand](~/surf/sand)> cd ..\r\n\u001b[?2004l\r\u001b[?2004h[surf](~/surf)> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-lkortqly/.niubashrc",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-lkortqly",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-lkortqly/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "payload": [
+        "[surf](~/surf)> ",
+        "[sand](~/surf/sand)> ",
+        "[surf](~/surf)> "
+      ],
+      "diagnostics": [
+        "",
+        "",
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "payload": [
+        "[surf](~/surf)> ",
+        "[sand](~/surf/sand)> ",
+        "[surf](~/surf)> "
+      ],
+      "diagnostics": [
+        "",
+        "",
+        ""
+      ]
+    }
+  }
+}

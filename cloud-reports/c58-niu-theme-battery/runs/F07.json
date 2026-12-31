@@ -1,0 +1,232 @@
+{
+  "case": {
+    "id": "F07",
+    "name": "unset releases claim",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "thorn",
+      "ivy@bay ~/surf % "
+    ],
+    "lines": [
+      "unset PS1"
+    ],
+    "rc": "PS1=thorn"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        11.909,
+        "pty",
+        16
+      ],
+      [
+        39.481,
+        "pty",
+        18
+      ],
+      [
+        39.511,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        39.821,
+        "pty",
+        79
+      ],
+      [
+        74.974,
+        "in",
+        "unset PS1\r"
+      ],
+      [
+        76.107,
+        "pty",
+        97
+      ],
+      [
+        76.175,
+        "pty",
+        13
+      ],
+      [
+        79.586,
+        "pty",
+        18
+      ],
+      [
+        79.618,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        79.897,
+        "pty",
+        133
+      ],
+      [
+        116.028,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        117.261,
+        "pty",
+        148
+      ],
+      [
+        117.286,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mthorn\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mthorn\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36munset\u001b[0m PS1\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-0e2q6qle",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-0e2q6qle/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          15.507,
+          "stdout",
+          16
+        ],
+        [
+          45.975,
+          "stderr",
+          6
+        ],
+        [
+          45.996,
+          "stdout",
+          12
+        ],
+        [
+          46.012,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          46.278,
+          "stderr",
+          79
+        ],
+        [
+          81.474,
+          "in",
+          "unset PS1\r"
+        ],
+        [
+          82.446,
+          "stderr",
+          97
+        ],
+        [
+          82.466,
+          "stderr",
+          5
+        ],
+        [
+          82.472,
+          "stdout",
+          8
+        ],
+        [
+          85.595,
+          "stdout",
+          12
+        ],
+        [
+          85.625,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          85.643,
+          "stderr",
+          6
+        ],
+        [
+          86.034,
+          "stderr",
+          133
+        ],
+        [
+          121.247,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          122.343,
+          "stderr",
+          148
+        ],
+        [
+          122.362,
+          "stderr",
+          5
+        ],
+        [
+          122.364,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mthorn\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mthorn\u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36munset\u001b[0m PS1\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-sy_yxtsc",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-sy_yxtsc/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "thorn",
+        "ivy@bay ~/surf % "
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "thorn",
+        "ivy@bay ~/surf % "
+      ]
+    }
+  }
+}

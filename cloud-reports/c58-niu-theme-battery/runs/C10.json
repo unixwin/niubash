@@ -1,0 +1,173 @@
+{
+  "case": {
+    "id": "C10",
+    "name": "dumb git missing",
+    "ref": "no_color",
+    "mode": "pty",
+    "expected": [
+      "~/surf %"
+    ],
+    "lines": [],
+    "rc": "",
+    "env": {
+      "NO_COLOR": "1",
+      "TERM": "dumb",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "dir git promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "()"
+    },
+    "git": "absent"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/audit/adversarial-matrix.md:235-262 AM05 (zero SGR), docs/src/configuration.md:50-74",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        15.906,
+        "pty",
+        16
+      ],
+      [
+        44.851,
+        "pty",
+        14
+      ],
+      [
+        45.072,
+        "pty",
+        74
+      ],
+      [
+        80.202,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        91.688,
+        "pty",
+        93
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0m\u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0mexit 0\u001b[?25h\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": false,
+    "calls": [],
+    "env": {
+      "HOME": "/tmp/c58-4qiv3t3t",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "dumb",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-4qiv3t3t/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "dir git promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "()"
+    },
+    "cwd": "/tmp/c58-4qiv3t3t/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          25.79,
+          "stdout",
+          16
+        ],
+        [
+          56.7,
+          "stdout",
+          8
+        ],
+        [
+          57.176,
+          "stderr",
+          80
+        ],
+        [
+          92.38,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          103.468,
+          "stderr",
+          85
+        ],
+        [
+          103.481,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0m\u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[44;37m~/surf\u001b[0m\u001b[44;37m \u001b[0m\u001b[37m%\u001b[0mexit 0\u001b[?25h\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": false,
+      "calls": [],
+      "env": {
+        "HOME": "/tmp/c58-syi62ab3",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "dumb",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-syi62ab3/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "lean",
+        "NIU_PROMPT_LEFT_ELEMENTS": "dir git promptchar",
+        "NIU_PROMPT_RIGHT_ELEMENTS": "()"
+      },
+      "cwd": "/tmp/c58-syi62ab3/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "sgr"
+    ],
+    "actual": {
+      "exit": 0,
+      "calls": [],
+      "visible": [
+        "~/surf %"
+      ],
+      "sgr": [
+        [
+          "\u001b[0m",
+          "\u001b[44;37m",
+          "\u001b[0m",
+          "\u001b[44;37m",
+          "\u001b[0m",
+          "\u001b[37m",
+          "\u001b[0m"
+        ]
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "~/surf %"
+      ],
+      "sgr": [
+        []
+      ],
+      "calls": []
+    }
+  }
+}

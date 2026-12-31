@@ -1,0 +1,307 @@
+{
+  "case": {
+    "id": "G11",
+    "name": "failed git diagnostic and no fallback",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='L$(git status)R> '",
+    "lines": [],
+    "git": "fail"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        16.206,
+        "pty",
+        16
+      ],
+      [
+        49.368,
+        "pty",
+        9
+      ],
+      [
+        49.814,
+        "pty",
+        18
+      ],
+      [
+        49.831,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        50.155,
+        "pty",
+        78
+      ],
+      [
+        88.332,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        88.666,
+        "pty",
+        106
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\nGIT_ERR\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mLR> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mLR> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start status",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-fac0jmu5",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-fac0jmu5/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-fac0jmu5/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          13.721,
+          "stdout",
+          16
+        ],
+        [
+          54.072,
+          "stderr",
+          9
+        ],
+        [
+          54.442,
+          "stdout",
+          8
+        ],
+        [
+          54.47,
+          "stderr",
+          6
+        ],
+        [
+          54.474,
+          "stdout",
+          4
+        ],
+        [
+          54.493,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          54.817,
+          "stderr",
+          78
+        ],
+        [
+          89.958,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          90.938,
+          "stderr",
+          93
+        ],
+        [
+          90.954,
+          "stderr",
+          5
+        ],
+        [
+          90.958,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "GIT_ERR\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mLR> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mLR> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start status",
+        "finish 42"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-mrqxbq4u",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-mrqxbq4u/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-mrqxbq4u/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        14.802,
+        "pty",
+        9
+      ],
+      [
+        15.517,
+        "pty",
+        8
+      ],
+      [
+        15.865,
+        "pty",
+        4
+      ],
+      [
+        51.025,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        51.136,
+        "pty",
+        17
+      ],
+      [
+        51.23,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "GIT_ERR\r\n\u001b[?2004hLR> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-rxk7uz1x/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start status",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-rxk7uz1x",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-rxk7uz1x/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-rxk7uz1x/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.381,
+          "stderr",
+          9
+        ],
+        [
+          14.742,
+          "stderr",
+          8
+        ],
+        [
+          14.757,
+          "stderr",
+          4
+        ],
+        [
+          49.918,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          50.127,
+          "stderr",
+          23
+        ]
+      ],
+      "stdout": "",
+      "stderr": "GIT_ERR\r\n\u001b[?2004hLR> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-xzewmtku/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start status",
+        "finish 42"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-xzewmtku",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-xzewmtku/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-xzewmtku/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start status",
+        "finish 42"
+      ],
+      "payload": [
+        "LR> "
+      ],
+      "diagnostics": [
+        "GIT_ERR\r\n"
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start status",
+        "finish 42"
+      ],
+      "payload": [
+        "LR> "
+      ],
+      "diagnostics": [
+        "GIT_ERR\r\n"
+      ]
+    }
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "case": {
+    "id": "F31",
+    "name": "drop unknown right segment only",
+    "ref": "floor",
+    "mode": "pty",
+    "expected": [
+      "%|ivy@bay"
+    ],
+    "lines": [],
+    "rc": "",
+    "env": {
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "kelp,context"
+    },
+    "marker": [
+      "unknown prompt segment 'kelp'",
+      1
+    ]
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/configuration.md:3-74, docs/src/advanced-usage.md:322-345, config_resolve.rs:77-174, prompt_segments.rs:37-111,146-185,340-395, prompt_segments_render.rs:1-89 and prompt_segments_content.rs:16-158",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        9.51,
+        "pty",
+        67
+      ],
+      [
+        11.138,
+        "pty",
+        16
+      ],
+      [
+        36.17,
+        "pty",
+        18
+      ],
+      [
+        36.192,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        36.634,
+        "pty",
+        112
+      ],
+      [
+        73.695,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        74.45,
+        "pty",
+        127
+      ],
+      [
+        74.548,
+        "pty",
+        54
+      ]
+    ],
+    "pty": "niubash: NIU_PROMPT_RIGHT_ELEMENTS: unknown prompt segment 'kelp'\r\nNiubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;114H\u001b[36mivy@bay\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;114H\u001b[36mivy@bay\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;114H\u001b[35m\u001b[36mivy@bay\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-xtmvb3k8",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PROMPT_STYLE": "segments",
+      "NIU_PROMPT_SEGMENT_PRESET": "lean",
+      "NIU_PROMPT_LEFT_ELEMENTS": "promptchar",
+      "NIU_PROMPT_RIGHT_ELEMENTS": "kelp,context"
+    },
+    "cwd": "/tmp/c58-xtmvb3k8/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          8.844,
+          "stderr",
+          67
+        ],
+        [
+          10.792,
+          "stdout",
+          16
+        ],
+        [
+          48.147,
+          "stdout",
+          12
+        ],
+        [
+          48.198,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          48.21,
+          "stderr",
+          6
+        ],
+        [
+          49.002,
+          "stderr",
+          112
+        ],
+        [
+          84.204,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          84.955,
+          "stderr",
+          127
+        ],
+        [
+          84.98,
+          "stdout",
+          8
+        ],
+        [
+          84.985,
+          "stderr",
+          46
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "niubash: NIU_PROMPT_RIGHT_ELEMENTS: unknown prompt segment 'kelp'\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;114H\u001b[36mivy@bay\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[37m%\u001b[0m\u001b[39m\u001b[35m\u001b7\u001b[1;114H\u001b[36mivy@bay\u001b[0m\u001b8\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\u001b7\u001b[1;114H\u001b[35m\u001b[36mivy@bay\u001b[0m\u001b[0m\u001b[0m\u001b8\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-1t58f2yq",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NIU_PROMPT_STYLE": "segments",
+        "NIU_PROMPT_SEGMENT_PRESET": "lean",
+        "NIU_PROMPT_LEFT_ELEMENTS": "promptchar",
+        "NIU_PROMPT_RIGHT_ELEMENTS": "kelp,context"
+      },
+      "cwd": "/tmp/c58-1t58f2yq/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "%|ivy@bay"
+      ],
+      "diagnostic_count": 1
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "%|ivy@bay"
+      ],
+      "diagnostic_count": 1
+    }
+  }
+}

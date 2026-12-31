@@ -1,0 +1,75 @@
+{
+  "case": {
+    "id": "B07",
+    "name": "failed theme load keeps last PS1",
+    "ref": "gnu",
+    "mode": "script",
+    "code": ". ~/b.sh; . ~/bad.sh; echo \"$?:$PS1\"",
+    "files": {
+      "a.sh": "PS1='oak> '",
+      "b.sh": "PS1='elm> '",
+      "bad.sh": "printf \"load failed\\n\" >&2; return 8"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "check.sh"
+    ],
+    "ms": 33.472,
+    "stdout": "8:elm> \n",
+    "stderr": "load failed\n",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-fwp0nfgn",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-fwp0nfgn/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "check.sh"
+    ],
+    "ms": 3.744,
+    "stdout": "8:elm> \n",
+    "stderr": "load failed\n",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-vkw6td8a",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-vkw6td8a/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "8:elm> \n",
+      "stderr": "load failed\n",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "8:elm> \n",
+      "stderr": "load failed\n",
+      "exit": 0
+    }
+  }
+}

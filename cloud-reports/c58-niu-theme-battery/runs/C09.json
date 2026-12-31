@@ -1,0 +1,158 @@
+{
+  "case": {
+    "id": "C09",
+    "name": "dumb plain claim",
+    "ref": "no_color",
+    "mode": "pty",
+    "expected": [
+      "sand"
+    ],
+    "lines": [],
+    "rc": "PS1=sand",
+    "env": {
+      "NO_COLOR": "1",
+      "TERM": "dumb"
+    }
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/audit/adversarial-matrix.md:235-262 AM05 (zero SGR), docs/src/configuration.md:50-74",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        12.481,
+        "pty",
+        16
+      ],
+      [
+        44.758,
+        "pty",
+        14
+      ],
+      [
+        45.055,
+        "pty",
+        37
+      ],
+      [
+        80.298,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        95.094,
+        "pty",
+        43
+      ],
+      [
+        95.151,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jsand\u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jsandexit 0\u001b[?25h\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-e52p3_r7",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "dumb",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-e52p3_r7/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          15.804,
+          "stdout",
+          16
+        ],
+        [
+          42.712,
+          "stdout",
+          8
+        ],
+        [
+          42.75,
+          "stderr",
+          6
+        ],
+        [
+          42.942,
+          "stderr",
+          37
+        ],
+        [
+          78.619,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          89.324,
+          "stderr",
+          48
+        ],
+        [
+          89.348,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jsand\u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jsandexit 0\u001b[?25h\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-4mzagyvd",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "dumb",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1"
+      },
+      "cwd": "/tmp/c58-4mzagyvd/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "sgr"
+    ],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "sand"
+      ],
+      "sgr": [
+        [
+          "\u001b[0m"
+        ]
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "sand"
+      ],
+      "sgr": [
+        []
+      ]
+    }
+  }
+}

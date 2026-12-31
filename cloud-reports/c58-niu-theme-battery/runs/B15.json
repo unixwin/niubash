@@ -1,0 +1,72 @@
+{
+  "case": {
+    "id": "B15",
+    "name": "failing command with partial output",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='a$(printf saw; false)b'; printf '%s\\n' \"${PS1@P}\" "
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='a$(printf saw; false)b'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 10.874,
+    "stdout": "asawb\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-yzf7cbjn",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-yzf7cbjn/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='a$(printf saw; false)b'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 3.324,
+    "stdout": "asawb\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-vgtgrt7p",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-vgtgrt7p/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "asawb\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "asawb\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

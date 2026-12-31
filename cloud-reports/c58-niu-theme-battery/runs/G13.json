@@ -1,0 +1,304 @@
+{
+  "case": {
+    "id": "G13",
+    "name": "two segments on one draw",
+    "ref": "gnu",
+    "mode": "pty",
+    "rc": "PS1='$(git a)/$(git b)> '",
+    "lines": [],
+    "git": "slow"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        9.77,
+        "pty",
+        16
+      ],
+      [
+        512.215,
+        "pty",
+        18
+      ],
+      [
+        512.239,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        512.604,
+        "pty",
+        89
+      ],
+      [
+        547.849,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        549.531,
+        "pty",
+        104
+      ],
+      [
+        549.563,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mlagoon/lagoon> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mlagoon/lagoon> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start a",
+      "finish 0",
+      "start b",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-_oyi_4qy",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-_oyi_4qy/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-_oyi_4qy/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          15.481,
+          "stdout",
+          16
+        ],
+        [
+          537.837,
+          "stderr",
+          6
+        ],
+        [
+          537.871,
+          "stdout",
+          12
+        ],
+        [
+          538.099,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          538.709,
+          "stderr",
+          89
+        ],
+        [
+          574.861,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          576.976,
+          "stderr",
+          104
+        ],
+        [
+          577.32,
+          "stderr",
+          5
+        ],
+        [
+          577.329,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mlagoon/lagoon> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92mlagoon/lagoon> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start a",
+        "finish 0",
+        "start b",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-4r5uy9yj",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-4r5uy9yj/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-4r5uy9yj/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        480.224,
+        "pty",
+        23
+      ],
+      [
+        515.719,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        516.449,
+        "pty",
+        17
+      ],
+      [
+        516.487,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "\u001b[?2004hlagoon/lagoon> exit 0\r\n\u001b[?2004l\rexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-sfjcyvle/.niubashrc",
+      "-i"
+    ],
+    "path_has_git": true,
+    "calls": [
+      "start a",
+      "finish 0",
+      "start b",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-sfjcyvle",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-sfjcyvle/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-sfjcyvle/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          477.854,
+          "stderr",
+          23
+        ],
+        [
+          513.167,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          513.218,
+          "stderr",
+          6
+        ],
+        [
+          513.24,
+          "stderr",
+          2
+        ],
+        [
+          513.251,
+          "stderr",
+          9
+        ],
+        [
+          513.838,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "\u001b[?2004hlagoon/lagoon> exit 0\r\n\u001b[?2004l\rexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-b_vvjc0l/.niubashrc",
+        "-i"
+      ],
+      "path_has_git": true,
+      "calls": [
+        "start a",
+        "finish 0",
+        "start b",
+        "finish 0"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-b_vvjc0l",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/tmp/c58-b_vvjc0l/tools",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-b_vvjc0l/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "exit": 0,
+      "calls": [
+        "start a",
+        "finish 0",
+        "start b",
+        "finish 0"
+      ],
+      "payload": [
+        "lagoon/lagoon> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "calls": [
+        "start a",
+        "finish 0",
+        "start b",
+        "finish 0"
+      ],
+      "payload": [
+        "lagoon/lagoon> "
+      ],
+      "diagnostics": [
+        ""
+      ]
+    }
+  }
+}

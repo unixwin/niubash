@@ -1,0 +1,75 @@
+{
+  "case": {
+    "id": "B19",
+    "name": "multiline prompt under dumb",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='1\\n2\\r3'; printf '%s\\n' \"${PS1@P}\" ",
+    "env": {
+      "TERM": "dumb"
+    }
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='1\\n2\\r3'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 11.475,
+    "stdout": "1\n2\r3\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-gro00yyx",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "dumb",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-gro00yyx/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='1\\n2\\r3'; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 2.416,
+    "stdout": "1\n2\r3\n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-m3sdjx13",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "dumb",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-m3sdjx13/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "1\n2\r3\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "1\n2\r3\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

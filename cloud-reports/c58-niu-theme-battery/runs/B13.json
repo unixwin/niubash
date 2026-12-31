@@ -1,0 +1,72 @@
+{
+  "case": {
+    "id": "B13",
+    "name": "directory escapes",
+    "ref": "gnu",
+    "mode": "cmd",
+    "code": "PS1='\\w/\\W> '; cd sand; printf '%s\\n' \"${PS1@P}\" "
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='\\w/\\W> '; cd sand; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 12.393,
+    "stdout": "~/surf/sand/sand> \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-h5lybusn",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-h5lybusn/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='\\w/\\W> '; cd sand; printf '%s\\n' \"${PS1@P}\" "
+    ],
+    "ms": 2.487,
+    "stdout": "~/surf/sand/sand> \n",
+    "stderr": "",
+    "exit": 0,
+    "env": {
+      "HOME": "/tmp/c58-1t5h3z9l",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-1t5h3z9l/surf"
+  },
+  "comparison": {
+    "verdict": "MATCH",
+    "differences": [],
+    "actual": {
+      "stdout": "~/surf/sand/sand> \n",
+      "stderr": "",
+      "exit": 0
+    },
+    "target": {
+      "stdout": "~/surf/sand/sand> \n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}
