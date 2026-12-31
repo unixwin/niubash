@@ -50,7 +50,7 @@ def describe(key, raw):
     if key in ("N2", "N3", "N4", "N11", "N12"):
         lines = rows(raw, rb"w\d\d")
         counts = [len(re.findall(rb"w\d\d", line)) for line in lines]
-        spans = [line.rfind(b"w") + 3 - line.index(b"w") for line in lines]
+        spans = [line.rfind(b"w") + 3 - re.search(rb"w\d\d", line).start() for line in lines]
         return f"{counts} items per row, longest span {max(spans, default=0)}"
     return repr(raw)
 
