@@ -1,0 +1,32 @@
+{"id": "R01", "covers": ["N02"], "mode": "command", "env": {"PS1": "x"}, "source": "echo \"$PS1\""}
+{"id": "R02", "covers": ["N02"], "mode": "command", "env": {"PS2": "x"}, "source": "echo \"$PS2\""}
+{"id": "R03", "covers": ["N16"], "mode": "command", "env": {"x": "\\#"}, "source": "echo \"${x@P}\""}
+{"id": "R04", "covers": ["P24", "P26"], "mode": "plain", "rc": "PS1='\\#'", "keys": [], "cols": 80}
+{"id": "R05", "covers": ["P25", "P26", "P27"], "mode": "plain", "rc": "PS1='\\!'", "keys": [":\r"], "cols": 80}
+{"id": "R06", "covers": ["P36"], "mode": "plain", "rc": "unset PS1", "keys": [], "cols": 80}
+{"id": "R07", "covers": ["P37", "P39"], "mode": "plain", "rc": "PS1=", "keys": [], "cols": 80}
+{"id": "R08", "covers": ["P38"], "mode": "plain", "env": {"PS1": "x"}, "rc": "", "keys": [], "cols": 80}
+{"id": "R09", "covers": ["P40"], "mode": "plain", "rc": "", "keys": [], "cols": 80}
+{"id": "R10", "covers": ["F15"], "mode": "plain", "rc": "PS1='$(echo \"\\\\u\")'", "keys": [], "cols": 80}
+{"id": "R11", "covers": ["S04"], "mode": "edit", "rc": "PS1=p", "keys": ["printf x\r"], "cols": 60}
+{"id": "R12", "covers": ["S23"], "mode": "edit", "rc": "PS1=p; PS2='$((++n))'", "keys": [": '\r", "\r", "'\r"], "cols": 60}
+{"id": "R13", "covers": ["S24"], "mode": "edit", "rc": "PS1=p; PS2='\\#'", "keys": [": '\r", "'\r"], "cols": 60}
+{"id": "R14", "covers": ["S26"], "mode": "edit", "rc": "PS1=p; PS2='$(echo x >&2)'", "keys": [], "cols": 60}
+{"id": "R15", "covers": ["C02"], "mode": "plain", "rc": "PS1=p; PS2=s", "keys": ["\\\r", ":\r"], "cols": 80}
+{"id": "R16", "covers": ["C07"], "mode": "plain", "rc": "PS1=p; PS2=", "keys": ["\\\r", ":\r"], "cols": 80}
+{"id": "R17", "covers": ["C08"], "mode": "plain", "rc": "PS1=p; PS2='> '; PROMPT_COMMAND='echo h'", "keys": ["\\\r", ":\r"], "cols": 80}
+{"id": "R18", "covers": ["C09"], "mode": "plain", "rc": "PS1=p; PS2='$(echo x >&2)'", "keys": [], "cols": 80}
+{"id": "R19", "covers": ["C10"], "mode": "plain", "rc": "PS1=p; PS2='$((++n))'", "keys": ["echo $n\r"], "cols": 80}
+{"id": "R20", "covers": ["C11"], "mode": "plain", "rc": "PS1='$((++n))'; PS2='> '", "keys": ["\\\r", ":\r"], "cols": 80}
+{"id": "R21", "covers": ["C12"], "mode": "plain", "rc": "PS1=p; PS2='$?'", "keys": ["\\\r", ":\r"], "cols": 80}
+{"id": "R22", "covers": ["W03"], "mode": "edit", "rc": "PS1='\\e[0mp'", "keys": [": a", "\u0001", "\r"], "cols": 6}
+{"id": "R23", "covers": ["W06"], "mode": "edit", "rc": "PS1=p", "keys": ["!x\r"], "cols": 60}
+{"id": "R24", "covers": ["W10", "D02"], "mode": "edit", "rc": "PS1=p", "keys": [":\r"], "cols": 2}
+{"id": "R25", "covers": ["W21"], "mode": "edit", "rc": "PS1='\\[x\\]p'", "keys": [": a", "\u0001", "\u0005", "\r"], "cols": 3}
+{"id": "R26", "covers": ["D05"], "mode": "edit", "rc": "PS1='\\#'", "keys": [], "cols": 60}
+{"id": "R27", "covers": ["D06"], "mode": "edit", "rc": "PS1='\\!'", "keys": [":\r"], "cols": 60}
+{"id": "R28", "covers": ["D08"], "mode": "plain", "routing": true, "rc": "PS1=p", "keys": [], "cols": 80}
+{"id": "R29", "covers": ["C01"], "mode": "plain", "rc": "PS1=p; PS2=s", "keys": [": '\r", "'\r"], "cols": 80}
+{"id": "R30", "covers": ["C03"], "mode": "plain", "rc": "PS1=p; PS2=s", "keys": [":|\r", ":\r"], "cols": 80}
+{"id": "R31", "covers": ["C04"], "mode": "plain", "rc": "PS1=p; PS2=s", "keys": ["if :;then\r", ":;fi\r"], "cols": 80}
+{"id": "R32", "covers": ["C05"], "mode": "plain", "rc": "PS1=p; PS2=s", "keys": [": <<x\r", "x\r"], "cols": 80}
