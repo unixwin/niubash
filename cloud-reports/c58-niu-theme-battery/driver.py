@@ -49,7 +49,8 @@ def terminal(argv, env, cwd, lines, split, cols):
         return round((CLOCK() - start) / 1e6, 3)
 
     def send(data):
-        assert os.write(m, data) == len(data)
+        written = os.write(m, data)
+        assert written == len(data)
         events.append([elapsed(), 'in', data.decode()])
 
     def stop():
@@ -61,11 +62,14 @@ def terminal(argv, env, cwd, lines, split, cols):
         for line in [*lines, None]:
             deadline = time.monotonic() + 8
             part = bytearray()
+            before = {fd: len(data) for fd, data in buffers.items()}
             while live:
                 ready = False
                 if line is not None:
                     if argv[0] == str(NIU):
-                        ready = part.endswith((b'\033[?2026l', b'\033[?25h'))
+                        display = buffers[m][before[m]:]
+                        ready = (PASTE in buffers[aux][before[aux]:] and
+                                 display.endswith((b'\033[?2026l', b'\033[?25h')))
                     elif env['TERM'] == 'dumb':
                         ready = bool(part.rsplit(b'\n', 1)[-1])
                     else:
@@ -114,8 +118,10 @@ def terminal(argv, env, cwd, lines, split, cols):
 
 
 def pipe(argv, env, cwd, data=b''):
+    start = CLOCK()
     child = sp.run(argv, input=data, env=env, cwd=cwd, capture_output=True, timeout=9)
-    return dict(argv=argv, stdout=child.stdout.decode(), stderr=child.stderr.decode(),
+    return dict(argv=argv, ms=round((CLOCK() - start) / 1e6, 3),
+                stdout=child.stdout.decode(), stderr=child.stderr.decode(),
                 exit=child.returncode)
 
 
