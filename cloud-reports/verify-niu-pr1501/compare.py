@@ -42,9 +42,11 @@ def describe(key, raw):
     if key in ("A6", "N13", "N14"):
         names = re.findall(rb"foo\d{3}", raw)
         expected = [f"foo{i:03}".encode() for i in range(110)]
-        if names != expected[:len(names)]:
-            raise ValueError(f"out of order or duplicated candidates in {key}")
-        return f"{len(names)} matches"
+        if sorted(names) != expected[:len(names)]:
+            raise ValueError(f"missing or duplicated candidates in {key}")
+        counts = [len(re.findall(rb"foo\d{3}", line)) for line in rows(raw, rb"foo\d{3}")]
+        return (f"{len(names)} matches over {len(counts)} rows, "
+                f"max {max(counts, default=0)} per row, sequential={names == sorted(names)}")
     if key in ("N2", "N3", "N4", "N11", "N12"):
         lines = rows(raw, rb"w\d\d")
         counts = [len(re.findall(rb"w\d\d", line)) for line in lines]
