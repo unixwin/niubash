@@ -2133,22 +2133,78 @@ fn single_file_path_installs_as_a_wild_source() {
 
 #[cfg(unix)]
 #[test]
-fn source_tree_rejects_file_and_directory_symlinks() {
-    for directory in [false, true] {
-        let tmp = tempfile::tempdir().unwrap();
-        let src = tmp.path().join("src");
-        let dest = tmp.path().join("dest");
-        let outside = tmp.path().join("outside");
-        fs::create_dir(&src).unwrap();
-        fs::write(&outside, "outside").unwrap();
-        let target = if directory { &src } else { &outside };
-        std::os::unix::fs::symlink(target, src.join("alias")).unwrap();
-        for error in [
-            copy_tree(&src, &dest).unwrap_err(),
-            tree_sha256(&src).unwrap_err(),
-        ] {
-            assert!(error.to_string().contains("symbolic link"), "{error}");
-        }
-        assert!(!dest.join("alias").exists());
+fn source_tree_tolerates_symlink_entries_without_following_them() {
+    // The bash-it shape (niubash#1514): a source tree carrying a symlink
+    // entry whose target is another in-tree file (git mode 120000) must
+    // hash and stage. The staged entry is the link-target text as a plain
+    // file — the core.symlinks=false checkout degradation — and the
+    // staged tree hashes to the very digest the linked tree produced.
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("src");
+    fs::create_dir(&src).unwrap();
+    fs::write(src.join("real.txt"), "real content\n").unwrap();
+    std::os::unix::fs::symlink("real.txt", src.join("alias")).unwrap();
+
+    let digest = tree_sha256(&src).unwrap();
+    let dest = tmp.path().join("dest");
+    copy_tree(&src, &dest).unwrap();
+    let staged = dest.join("alias");
+    assert!(staged.is_file() && !staged.is_symlink());
+    assert_eq!(fs::read_to_string(&staged).unwrap(), "real.txt");
+    assert_eq!(tree_sha256(&dest).unwrap(), digest);
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_entry_hashes_like_its_target_text_file() {
+    // core.symlinks=true materializes a mode-120000 entry as a real
+    // symlink; core.symlinks=false (the Windows default) as a plain file
+    // holding the target text. Both checkouts of the same tree must hash
+    // identically, or the install-time checksum pin depends on the
+    // checkout mode (niubash#1514).
+    let tmp = tempfile::tempdir().unwrap();
+    let linked = tmp.path().join("linked");
+    let plain = tmp.path().join("plain");
+    for tree in [&linked, &plain] {
+        fs::create_dir(tree).unwrap();
+        fs::write(tree.join("real.txt"), "real content\n").unwrap();
     }
+    std::os::unix::fs::symlink("real.txt", linked.join("alias")).unwrap();
+    fs::write(plain.join("alias"), "real.txt").unwrap();
+    assert_eq!(tree_sha256(&linked).unwrap(), tree_sha256(&plain).unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn source_tree_never_reads_through_an_escaping_symlink() {
+    // A link pointing outside the tree contributes only its target text:
+    // the outside file's content must enter neither the checksum nor the
+    // staged tree. A link back to an ancestor directory is a leaf entry,
+    // never a recursion out of (or back into) the tree.
+    let tmp = tempfile::tempdir().unwrap();
+    let outside = tmp.path().join("outside.txt");
+    fs::write(&outside, "OUTSIDE SENTINEL").unwrap();
+    let src = tmp.path().join("src");
+    fs::create_dir(&src).unwrap();
+    fs::write(src.join("real.txt"), "real content\n").unwrap();
+    std::os::unix::fs::symlink(&outside, src.join("escape")).unwrap();
+    std::os::unix::fs::symlink("..", src.join("up")).unwrap();
+
+    // Same digest as the tree where both links are plain target-text
+    // files — proof the outside content was never read into the hash.
+    let plain = tmp.path().join("plain");
+    fs::create_dir(&plain).unwrap();
+    fs::write(plain.join("real.txt"), "real content\n").unwrap();
+    fs::write(plain.join("escape"), outside.to_string_lossy().into_owned()).unwrap();
+    fs::write(plain.join("up"), "..").unwrap();
+    assert_eq!(tree_sha256(&src).unwrap(), tree_sha256(&plain).unwrap());
+
+    let dest = tmp.path().join("dest");
+    copy_tree(&src, &dest).unwrap();
+    assert_eq!(
+        fs::read_to_string(dest.join("escape")).unwrap(),
+        outside.to_string_lossy(),
+        "the staged escape entry is the target text, not the outside content"
+    );
+    assert_eq!(fs::read_to_string(dest.join("up")).unwrap(), "..");
 }
