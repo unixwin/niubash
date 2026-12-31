@@ -874,8 +874,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 [[package]]
 name = "readline-abi"
 version = "0.1.0"
-source = "git+https://github.com/unixwin/ruline?rev=ff34aee5504e490842b813bab2f2c32570d76610#ff34aee5504e490842b813bab2f2c32570d76610"
+source = "git+https://github.com/unixwin/ruline?rev=dc8f16bd5515950870df118386e523faac8511b2#dc8f16bd5515950870df118386e523faac8511b2"
 dependencies = [
+ "crossterm 0.29.0",
  "libc",
  "ruline",
 ]
@@ -974,7 +975,7 @@ version = "1.5.7"
 [[package]]
 name = "ruline"
 version = "0.1.0"
-source = "git+https://github.com/unixwin/ruline?rev=ff34aee5504e490842b813bab2f2c32570d76610#ff34aee5504e490842b813bab2f2c32570d76610"
+source = "git+https://github.com/unixwin/ruline?rev=dc8f16bd5515950870df118386e523faac8511b2#dc8f16bd5515950870df118386e523faac8511b2"
 dependencies = [
  "arboard",
  "crossterm 0.29.0",
