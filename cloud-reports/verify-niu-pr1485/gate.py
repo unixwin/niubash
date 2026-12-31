@@ -10,7 +10,9 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("bash", type=Path, help="external Bash mirror checkout")
 parser.add_argument("output", type=Path, help="new scratch directory")
-parser.add_argument("--full", action="store_true")
+selection = parser.add_mutually_exclusive_group()
+selection.add_argument("--full", action="store_true")
+selection.add_argument("--runners", nargs="+", help="focused control run")
 args = parser.parse_args()
 out = args.output.resolve()
 out.mkdir(parents=True)
@@ -46,6 +48,12 @@ def gate(name, tree, *runners, rc=0):
                 f"- Failed: {counts['FAIL']}\n").encode() in p.stdout
     return rows
 
+
+if args.runners:
+    rows = gate("control", fixture, *args.runners)
+    assert [r for r, _, _ in rows] == args.runners
+    print(rows)
+    raise SystemExit
 
 if args.full:
     rows = gate("default", fixture)
