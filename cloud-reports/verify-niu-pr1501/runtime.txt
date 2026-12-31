@@ -1,0 +1,55 @@
+main 9432a81c366baecc0e9d732aca37cac77cfb7b69
+completion::gnu_menu::tests::
+running 34 tests
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 1116 filtered out; finished in 0.02s
+repl::tests::
+running 140 tests
+test repl::tests::issue832_every_completion_style_raises_the_menu_open_flag ... ok
+test result: ok. 140 passed; 0 failed; 0 ignored; 0 measured; 1010 filtered out; finished in 2.60s
+all
+running 1150 tests
+test repl::tests::issue832_every_completion_style_raises_the_menu_open_flag ... ok
+test result: FAILED. 1134 passed; 12 failed; 4 ignored; 0 measured; 0 filtered out; finished in 19.25s
+Full library failure IDs
+associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats
+associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up
+associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership
+git_prompt_cache::tests::issue643_bare_repo_yields_no_segment
+git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment
+plugins::distros::tests::apply_activates_assets_on_an_installed_manager
+plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget
+plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default
+shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch
+shell::tests::issue2859_background_jobs_segment_follows_session_jobs
+winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations
+winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations
+
+head 2c8d723f7b5dc8b9322b964d43c1b28a13c49a75
+completion::gnu_menu::tests::
+running 36 tests
+test completion::gnu_menu::tests::dumb_unpaged_listing_prints_all_rows_once_per_tab_only_for_ambiguity ... ok
+test completion::gnu_menu::tests::show_all_lists_on_first_tab_and_keeps_the_prefix_edit ... ok
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 1116 filtered out; finished in 0.02s
+repl::tests::
+running 140 tests
+test repl::tests::issue832_every_completion_style_raises_the_menu_open_flag ... ok
+test result: ok. 140 passed; 0 failed; 0 ignored; 0 measured; 1012 filtered out; finished in 2.77s
+all
+running 1152 tests
+test completion::gnu_menu::tests::dumb_unpaged_listing_prints_all_rows_once_per_tab_only_for_ambiguity ... ok
+test completion::gnu_menu::tests::show_all_lists_on_first_tab_and_keeps_the_prefix_edit ... ok
+test repl::tests::issue832_every_completion_style_raises_the_menu_open_flag ... ok
+test result: FAILED. 1136 passed; 12 failed; 4 ignored; 0 measured; 0 filtered out; finished in 23.55s
+Full library failure IDs
+associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats
+associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up
+associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership
+git_prompt_cache::tests::issue643_bare_repo_yields_no_segment
+git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment
+plugins::distros::tests::apply_activates_assets_on_an_installed_manager
+plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget
+plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default
+shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch
+shell::tests::issue2859_background_jobs_segment_follows_session_jobs
+winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations
+winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations
