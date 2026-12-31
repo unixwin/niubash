@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B05",
+    "title": "One bind invocation with the queried function, map or dump flag.",
+    "script": "bind -q backward-word",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "backward-word can be invoked via \"\\e\\e[D\", \"\\e[1;3D\", \"\\e[1;5D\", \"\\e[5D\", \"\\eb\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "backward-word can be invoked via \"\\e[1;3D\", \"\\e[1;5D\", \"\\eb\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}

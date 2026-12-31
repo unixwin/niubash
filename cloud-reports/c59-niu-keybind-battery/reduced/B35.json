@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B35",
+    "title": "One widget and one listing suffice. No replacement needed.",
+    "script": "bind -x '\"g\":x'; bind -X",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "\"g\" \"x\"\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "\"g\": \"x\"\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}

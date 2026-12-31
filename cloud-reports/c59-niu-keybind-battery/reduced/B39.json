@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B39",
+    "title": "No prior vi selection or function name needed.",
+    "script": "set -o emacs; bind -X",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "",
+    "stderr": "",
+    "status": 0
+  },
+  "differences": [
+    "stderr"
+  ],
+  "verdict": "DIVERGENCE"
+}

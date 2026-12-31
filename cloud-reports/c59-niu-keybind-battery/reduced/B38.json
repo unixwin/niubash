@@ -1,0 +1,24 @@
+{
+  "case": {
+    "id": "B38",
+    "title": "One mode selection and its query retain both the warning and the displayed key.",
+    "script": "set -o vi; bind -q vi-movement-mode",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "vi-movement-mode can be invoked via \"\\e\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "vi-movement-mode can be invoked via \"\\e\\000\".\n",
+    "stderr": "",
+    "status": 0
+  },
+  "differences": [
+    "stdout",
+    "stderr"
+  ],
+  "verdict": "DIVERGENCE"
+}

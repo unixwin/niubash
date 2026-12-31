@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B02",
+    "title": "One bind invocation with the queried function, map or dump flag.",
+    "script": "bind -q end-of-line",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "end-of-line can be invoked via \"\\C-e\", \"\\eOF\", \"\\e[4~\", \"\\e[F\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "end-of-line can be invoked via \"\\C-e\", \"\\eOF\", \"\\e[F\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}
