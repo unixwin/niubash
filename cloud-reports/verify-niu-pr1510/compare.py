@@ -79,17 +79,39 @@ def compare(main, pr):
         print(name, case["exit"], *[len(case[k].encode()) for k in ("stdout", "stderr")])
     print("suite: passed failed ignored measured filtered")
     mismatch = []
-    for suite in ("runtime", "wizard", "issue195_setup_help_plain",
+    runtime = []
+    for suite in ("runtime", "runtime-2", "runtime-3", "wizard", "issue195_setup_help_plain",
                   "issue531_backup_retention", "rc_readonly_loader", "startup_files"):
         a, b = [test_result(root, suite) for root in (main, pr)]
         print(suite, a[0], b[0], "symmetric differences (failed, ignored, all)",
               [len(left ^ right) for left, right in zip(a[1:], b[1:])])
-        if a[1] or b[1]:
-            print("common failures", *sorted(a[1] & b[1]), sep="\n  ")
+        if a[1] != b[1]:
             print("main only", sorted(a[1] - b[1]), "PR only", sorted(b[1] - a[1]))
+        if suite.startswith("runtime"):
+            assert a[2:] == b[2:] == test_result(main, "runtime")[2:]
+            runtime.append((a[1], b[1]))
         if a != b:
             mismatch.append(suite)
-    assert not mismatch, mismatch
+
+    print("Differences in same-numbered runs:", mismatch)
+    by_side = list(zip(*runtime))
+    unions = [set.union(*runs) for runs in by_side]
+    stable = [set.intersection(*runs) for runs in by_side]
+    print("Failed at least once (main, PR)", *map(len, unions),
+          "symmetric difference", sorted(unions[0] ^ unions[1]))
+    print("Failed every time (main, PR)", *map(len, stable),
+          "symmetric difference", sorted(stable[0] ^ stable[1]))
+    print("Full-suite failures (main, PR, P = pass, F = fail)")
+    for name in sorted(set.union(*unions)):
+        print(*["".join("F" if name in run else "P" for run in side) for side in by_side], name)
+    for key in ("1131", "2859"):
+        for folder in (main, pr):
+            trials = [test_result(folder, f"job-{key}-{i}") for i in range(1, 21)]
+            statuses = "".join("F" if t[1] else "P" for t in trials)
+            print(key, folder.name, statuses, statuses.count("P"), "passed", statuses.count("F"), "failed")
+    # Do not hide a difference between paired runs, even when the unions match.
+    if mismatch:
+        sys.exit("Paired test results differ: " + ", ".join(mismatch))
 
 
 if __name__ == "__main__":

@@ -36,8 +36,13 @@ do
     python3 scripts/count_code_size.py --threshold 0 --json > "$out/$side/census.json"
     python3 "$scripts/cli.py" "$out/$side"
     sh "$scripts/tests.sh" "$out/$side"
+    if [ "$side" = pr ]; then
+        python3 -B "$scripts/repeat.py" "$out/pr"
+    fi
     if [ -f .niubash_history ]; then
         mv .niubash_history "$out/$side/"
     fi
 done
+git switch --detach "$main"
+python3 -B "$scripts/repeat.py" "$out/main"
 python3 -B "$scripts/compare.py" "$out/main" "$out/pr"
