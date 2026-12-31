@@ -16,11 +16,16 @@ def run(shell, case):
         env = dict(HOME=tmp, PATH="/usr/bin:/bin", LC_ALL="C", BASH_ENV=str(home / "old"))
         (home / "old").write_text(case.init)
         (home / "new").write_text(REPLACEMENT)
+        if case.indirect:
+            env["C47_FILE"] = env["BASH_ENV"]
+            env["BASH_ENV"] = "${C47_FILE}"
         if case.niu_env:
             (home / "host").write_text("echo host\n")
             env["NIU_ENV"] = str(home / "host")
         if case.ps1 is not None:
             env["PS1"] = case.ps1
+        if case.ps2 is not None:
+            env["PS2"] = case.ps2
         args = [shell]
         if case.profile:
             (home / case.profile_name).write_text(case.profile + "\n")

@@ -22,6 +22,8 @@ class Case:
     body: str = STATE
     niu_env: bool = False
     ps1: str | None = None
+    ps2: str | None = None
+    indirect: bool = False
 
 
 CASES = [
@@ -33,9 +35,11 @@ CASES = [
     # NIU_ENV is a host extension. After it is unset, BASH_ENV should win.
     Case("I5", profile="unset NIU_ENV", niu_env=True),
     Case("I6", profile="unset NIU_ENV BASH_ENV", niu_env=True),
+    Case("I7", profile="unset C47_FILE", indirect=True),
     Case("I-empty", profile="BASH_ENV="),
     Case("I-replace", profile='BASH_ENV="$HOME/new"'),
     Case("I-keep", profile=":"),
+    Case("I-expand", profile=":", indirect=True),
     Case("J1", ps1="from-env", init=OBSERVE, body=BODY),
     Case("J2", "file", ps1="", init=OBSERVE, body=BODY),
     Case("J3", "stdin", ps1="from-env", init=OBSERVE + "PS1=local\n", body=BODY),
@@ -45,6 +49,10 @@ CASES = [
     Case("J5", ps1="from-env", init="/usr/bin/printenv PS1\necho child=$?\n",
          body=BODY),
     Case("J6", ps1="from-env", init="if [[ -v PS1 ]]; then echo prompt >&2; exit 23; fi\n",
+         body=BODY),
+    Case("J7", ps1="one", ps2="two", init='echo "${PS1-unset}/${PS2-unset}"\n',
+         body=BODY),
+    Case("J8", ps1="from-env", init="PS1=local\n/usr/bin/printenv PS1\necho child=$?\n",
          body=BODY),
     Case("J-absent", init=OBSERVE, body=BODY),
     Case("J-export", ps1="from-env", init="export PS1=chosen\n",
