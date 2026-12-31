@@ -42,6 +42,7 @@ def channels(trace):
     out = {1: bytearray(), 2: bytearray()}
     combined = bytearray()
     pending = {}
+    writes = []
     for line in trace.read_text().splitlines():
         tid, call = line.split(None, 1)
         if call.endswith("<unfinished ...>"):
@@ -59,8 +60,9 @@ def channels(trace):
         assert len(payload) >= size, call
         out[int(m[1])].extend(payload[:size])
         combined.extend(payload[:size])
+        writes.append([int(m[1]), size])
     assert not pending
-    return bytes(out[1]), bytes(out[2]), bytes(combined)
+    return bytes(out[1]), bytes(out[2]), bytes(combined), writes
 
 
 def check_wire(writes, wire):
@@ -80,7 +82,7 @@ def interactive(shell, home, env, case):
     rc = home / "rc"
     rc.write_text(RC + "".join(x + "\n" for x in case["setup"]))
     trace = home / "writes"
-    args = [STRACE, "-qq", "-f", "-xx", "-s", "1048576", "-e", "trace=write,writev",
+    args = [STRACE, "--seccomp-bpf", "-qq", "-f", "-xx", "-s", "1048576", "-e", "trace=write,writev",
             "-o", str(trace), str(shell), "--noprofile", "--rcfile", str(rc), "-i"]
     pid, fd = pty.fork()
     if not pid:
@@ -96,7 +98,8 @@ def interactive(shell, home, env, case):
 
     def send(data, kind):
         events.append([round((monotonic_ns() - origin) / 1e6, 3), len(wire), kind, unpack(data)])
-        assert os.write(fd, data) == len(data)
+        if os.write(fd, data) != len(data):
+            raise IOError("short PTY input write")
 
     def pump(ms, start=None):
         nonlocal eof, answered
@@ -127,15 +130,32 @@ def interactive(shell, home, env, case):
         if start is not None:
             raise TimeoutError(f"{case['id']} {shell.name}, prompt missing: {wire[-400:]!r}")
 
+    retries = []
+    replies = []
     try:
         pump(5000, 0)
-        for line in case["turns"]:
+        for number, line in enumerate(case["turns"], 1):
+            if "read" in case:
+                start = len(wire)
+                send(case["read"].encode("ascii") + b"\r", "read")
+                pump(350)
+                if b"I9> " not in wire[start:].partition(OFF)[2]:
+                    raise TimeoutError("read did not prompt")
             for keys, delay_ms in line:
                 send(keys.encode("latin1"), "keys")
                 pump(delay_ms)
             before = len(wire)
             send(b"\r", "accept")
-            pump(3000, before)
+            try:
+                pump(1800, before)
+            except TimeoutError:
+                # Search can consume CR to leave the minibuffer without executing.
+                if eof or ON in wire[before:]:
+                    raise
+                retries.append(number)
+                send(b"\r", "retry")
+                pump(3000, before)
+            replies.append(response(wire[before:], shell, "read" in case))
         send(b"exit\r", "exit")
         pump(4000)
         if not eof:
@@ -149,18 +169,26 @@ def interactive(shell, home, env, case):
         os.close(fd)
         status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 
-    stdout, stderr, all_writes = channels(trace)
+    stdout, stderr, all_writes, writes = channels(trace)
     check_wire(all_writes, wire)
     history = Path(env["HISTFILE"]).read_bytes()
-    # Exact accepted lines, plus the command output between editor turns.
-    # The reference emits a bare CR after disabling bracketed paste.
-    replies = []
-    for part in bytes(wire).split(OFF)[1:-1]:
-        reply, sep, _ = part.partition(ON)
-        assert sep
-        replies.append(unpack(reply.removeprefix(b"\r") if shell == BASH else reply))
     return dict(stdout=unpack(stdout), stderr=unpack(stderr), status=status,
-                pty=unpack(wire), input=events, history=unpack(history), replies=replies)
+                pty=unpack(wire), writes=writes, input=events, history=unpack(history),
+                replies=replies, retries=retries)
+
+
+def response(window, shell, reading):
+    if reading:
+        # read -e can paint its own editor without a second paste enable/disable.
+        result = re.search(rb"(<[^\n]*>\r\n)" + re.escape(ON), window)
+        assert result, window
+        return unpack(result[1])
+    # Use the command phase after accept. Widgets can also toggle paste during edits.
+    _, sep, phase = bytes(window).rpartition(OFF)
+    assert sep
+    reply, sep, _ = phase.partition(ON)
+    assert sep
+    return unpack(reply.removeprefix(b"\r") if shell == BASH else reply)
 
 
 def run_one(shell, case):
@@ -179,7 +207,7 @@ def run_one(shell, case):
 
 def observe(result):
     if "pty" in result:
-        return {k: result[k] for k in ("history", "replies", "status")}
+        return {k: result[k] for k in ("history", "replies", "retries", "status")}
     return result
 
 
