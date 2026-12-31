@@ -2,8 +2,7 @@ diff --git a/src/executor/env_helpers_export.rs b/src/executor/env_helpers_expor
 index 03e0a7b85..323bca605 100644
 --- a/src/executor/env_helpers_export.rs
 +++ b/src/executor/env_helpers_export.rs
-@@ -39,12 +39,19 @@ pub(in crate::executor) fn mark_initial_exported_vars(
- }
+@@ -40,10 +40,17 @@ pub(in crate::executor) fn mark_initial_exported_vars(
 
  pub(in crate::executor) fn initialize_shell_level(env_vars: &mut VarTable) {
 -    let next_level = env_vars
@@ -26,4 +25,3 @@ index 03e0a7b85..323bca605 100644
 +    let next_level = inherited.saturating_add(1).max(0);
      env_vars.insert("SHLVL".to_string(), next_level.to_string());
  }
-

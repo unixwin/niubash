@@ -1,0 +1,69 @@
+diff --git a/docs/api-ledger.md b/docs/api-ledger.md
+index 7b657c562..4aae36c90 100644
+--- a/docs/api-ledger.md
++++ b/docs/api-ledger.md
+@@ -1900,4 +1900,5 @@ method rubash::api::Session::expand_prompt
+ method rubash::api::Session::expand_shell_words
+ method rubash::api::Session::find_script_on_path
++method rubash::api::Session::enter_script_reader
+ method rubash::api::Session::finish_invocation_startup
+ method rubash::api::Session::functions
+diff --git a/src/api/session/mod.rs b/src/api/session/mod.rs
+index ab2034a2f..5773283d3 100644
+--- a/src/api/session/mod.rs
++++ b/src/api/session/mod.rs
+@@ -1207,4 +1207,12 @@ impl Session {
+     }
+
++    /// Enter the non-terminal script reader after startup and a successful
++    /// file open. This lasts through the EXIT trap. As in GNU shell.c:1863
++    /// init_interactive_script, the invocation stays interactive but the
++    /// reader no longer emits a farewell (builtins/exit.def:59).
++    pub fn enter_script_reader(&mut self) {
++        self.executor.shell_state.reading_script_file = true;
++    }
++
+     /// Remove a name from the session's environment table with
+     /// restore-grade semantics (niubash#863 GAP-12): a pure lift
+diff --git a/src/executor/init/mod.rs b/src/executor/init/mod.rs
+index b7df1af09..afa2ae81c 100644
+--- a/src/executor/init/mod.rs
++++ b/src/executor/init/mod.rs
+@@ -1270,4 +1270,5 @@ impl Executor {
+                 invocation_interactive: false,
+                 invocation_login: respawn_login_shell,
++                reading_script_file: false,
+                 // rubash#2961: forced_interactive is seeded by the
+                 // same funnels that seed invocation_interactive
+diff --git a/src/executor/printf_path_builtins.rs b/src/executor/printf_path_builtins.rs
+index fba58880b..d148b7fb2 100644
+--- a/src/executor/printf_path_builtins.rs
++++ b/src/executor/printf_path_builtins.rs
+@@ -224,4 +224,5 @@ impl Executor {
+         // subshell_depth carries that distinction.
+         if self.invocation_interactive()
++            && !self.shell_state.reading_script_file
+             && self.get_env("__RUBASH_INTERACTIVE_FLAG_OFF").is_none()
+             && self.get_env("__RUBASH_IN_SOURCE").is_none()
+diff --git a/src/shell/state/mod.rs b/src/shell/state/mod.rs
+index 1fecef4c4..27eed28a2 100644
+--- a/src/shell/state/mod.rs
++++ b/src/shell/state/mod.rs
+@@ -421,4 +421,7 @@ pub struct ShellState {
+     pub(crate) invocation_interactive: bool,
+     pub(crate) invocation_login: bool,
++    /// A non-terminal script has taken over from interactive startup.
++    /// Keep this separate from the invocation and its visible flags.
++    pub(crate) reading_script_file: bool,
+     /// rubash#2961: GNU's `forced_interactive` (flags.c:174) — the
+     /// state `which_set_flags` renders the `i` letter of `$-` from.
+diff --git a/src/shell/state/snapshot_and_clone.rs b/src/shell/state/snapshot_and_clone.rs
+index b4c2fd743..8f13f5c07 100644
+--- a/src/shell/state/snapshot_and_clone.rs
++++ b/src/shell/state/snapshot_and_clone.rs
+@@ -410,4 +410,5 @@ impl Clone for ShellState {
+             invocation_interactive: self.invocation_interactive,
+             invocation_login: self.invocation_login,
++            reading_script_file: self.reading_script_file,
+             forced_interactive: self.forced_interactive,
+             history_comment_char_armed: self.history_comment_char_armed,

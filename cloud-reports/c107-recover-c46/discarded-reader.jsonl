@@ -1,0 +1,2 @@
+{"id": "reader/private-state", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "echo \"${__RUBASH_INTERACTIVE_FLAG_OFF-unset}\"\n"}, "stdin": "", "bash": ["unset\n", "", 0], "niu": ["1\n", "", 0], "match": false}
+{"id": "limit/syntax", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "foo )\n"}, "stdin": "", "bash": ["", "niu: f: line 1: syntax error near unexpected token `)'\nniu: f: line 1: `foo )'\n", 2], "niu": ["", "f: line 1: syntax error near unexpected token `)'\n", 2], "match": false}

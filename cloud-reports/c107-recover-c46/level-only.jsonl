@@ -20,6 +20,13 @@
 {"id": "reader/diagnostic", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "printf 'sentinel\\n' >&2; exit 5\n"}, "stdin": "", "bash": ["", "sentinel\n", 5], "niu": ["", "sentinel\nexit\n", 5], "match": false}
 {"id": "reader/function", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "bye() { exit 7; }; bye\n"}, "stdin": "", "bash": ["", "", 7], "niu": ["", "exit\n", 7], "match": false}
 {"id": "reader/trap", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "trap 'echo trap' EXIT; exit 6\n"}, "stdin": "", "bash": ["trap\n", "", 6], "niu": ["trap\n", "exit\n", 6], "match": false}
+{"id": "reader/exit-in-trap", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "trap 'exit 5' EXIT; exit 6\n"}, "stdin": "", "bash": ["", "", 5], "niu": ["", "exit\nexit\n", 5], "match": false}
+{"id": "reader/private-state", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "echo \"${__RUBASH_INTERACTIVE_FLAG_OFF-unset}\"\n"}, "stdin": "", "bash": ["unset\n", "", 0], "niu": ["unset\n", "", 0], "match": true}
+{"id": "reader/bad-status", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "exit bad\n"}, "stdin": "", "bash": ["", "niu: exit: bad: numeric argument required\n", 2], "niu": ["", "niu: exit: bad: numeric argument required\n", 2], "match": true}
+{"id": "reader/too-many", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "exit 2 3\necho ok\n"}, "stdin": "", "bash": ["ok\n", "niu: exit: too many arguments\n", 0], "niu": ["ok\n", "niu: exit: too many arguments\n", 0], "match": true}
+{"id": "reader/redirect", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "echo ok; exit 6 2>/dev/null\n"}, "stdin": "", "bash": ["ok\n", "", 6], "niu": ["ok\n", "", 6], "match": true}
+{"id": "reader/missing-command", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "nosuchcommand\n"}, "stdin": "", "bash": ["", "niu: nosuchcommand: command not found\n", 127], "niu": ["", "niu: nosuchcommand: command not found\n", 127], "match": true}
+{"id": "reader/flags", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "echo \"$-\"\n"}, "stdin": "", "bash": ["himBH\n", "", 0], "niu": ["himBH\n", "", 0], "match": true}
 {"id": "reader/implicit", "argv": ["niu", "--norc", "-i", "f"], "env": {}, "files": {"f": "false\n"}, "stdin": "", "bash": ["", "", 1], "niu": ["", "", 1], "match": true}
 {"id": "reader/plain", "argv": ["niu", "f"], "env": {}, "files": {"f": "exit 17\n"}, "stdin": "", "bash": ["", "", 17], "niu": ["", "", 17], "match": true}
 {"id": "reader/option", "argv": ["niu", "-u", "f"], "env": {}, "files": {"f": "exit 23\n"}, "stdin": "", "bash": ["", "", 23], "niu": ["", "", 23], "match": true}

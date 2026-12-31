@@ -1,0 +1,68 @@
+diff --git a/docs/api-ledger.md b/docs/api-ledger.md
+index 7b657c56..4aae36c9 100644
+--- a/docs/api-ledger.md
++++ b/docs/api-ledger.md
+@@ -1900,4 +1900,5 @@ method rubash::api::Session::expand_prompt
+ method rubash::api::Session::expand_shell_words
+ method rubash::api::Session::find_script_on_path
++method rubash::api::Session::enter_script_reader
+ method rubash::api::Session::finish_invocation_startup
+ method rubash::api::Session::functions
+diff --git a/src/main.rs b/src/main.rs
+index fc878f0c..ee995b6e 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -501,5 +501,5 @@ fn run(args: &[String]) -> anyhow::Result<()> {
+     {
+         let mut shell = niubash_runtime::Shell::new_for_command()?;
+-        let content = read_script_operand(&shell, first)?;
++        let (content, _) = read_script_operand(&shell, first)?;
+         shell.set_script_name(first);
+         shell.session_mut().inherit_process_stdin();
+@@ -556,5 +556,9 @@ fn invocation_argv0() -> String {
+ }
+
+-fn read_script_operand(shell: &niubash_runtime::Shell, name: &str) -> anyhow::Result<String> {
++fn read_script_operand(
++    shell: &niubash_runtime::Shell,
++    name: &str,
++) -> anyhow::Result<(String, bool)> {
++    use std::io::IsTerminal;
+     let mut script = script_arg_to_host_path(name);
+     if !script.exists() && !name.contains('/') && !name.contains('\\') {
+@@ -580,6 +584,11 @@ fn read_script_operand(shell: &niubash_runtime::Shell, name: &str) -> anyhow::Re
+         piped_stdout::finish_and_exit(126);
+     }
+-    let bytes = match std::fs::read(&script) {
+-        Ok(bytes) => bytes,
++    // Test the script descriptor itself, independent of the caller's stdin.
++    let (bytes, is_terminal) = match std::fs::File::open(&script).and_then(|mut file| {
++        let mut bytes = Vec::new();
++        file.read_to_end(&mut bytes)?;
++        Ok((bytes, file.is_terminal()))
++    }) {
++        Ok(input) => input,
+         Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+             eprintln!("{}: {name}: Permission denied", invocation_argv0());
+@@ -601,5 +610,8 @@ fn read_script_operand(shell: &niubash_runtime::Shell, name: &str) -> anyhow::Re
+         piped_stdout::finish_and_exit(126);
+     }
+-    Ok(rubash::script_driver::bytes_to_script_text(&bytes))
++    Ok((
++        rubash::script_driver::bytes_to_script_text(&bytes),
++        is_terminal,
++    ))
+ }
+
+@@ -1119,5 +1131,10 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
+         // old read_to_string fall-through (no PATH search; an ELF file
+         // parsed as script text, rc 127).
+-        let content = read_script_operand(&shell, &script_name)?;
++        let (content, is_terminal) = read_script_operand(&shell, &script_name)?;
++        if invocation.interactive && !is_terminal {
++            // GNU shell.c:1718,1863 init_interactive_script keeps the -i
++            // invocation but turns off the interactive reader for this file.
++            shell.session_mut().enter_script_reader();
++        }
+         let code = shell.execute_script(&content)?;
+         let code = shell.finish_with_engine_finish(code);

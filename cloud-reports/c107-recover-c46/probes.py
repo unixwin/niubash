@@ -37,6 +37,13 @@ def cases():
         ("diagnostic", opts, "printf 'sentinel\\n' >&2; exit 5\n"),
         ("function", opts, "bye() { exit 7; }; bye\n"),
         ("trap", opts, "trap 'echo trap' EXIT; exit 6\n"),
+        ("exit-in-trap", opts, "trap 'exit 5' EXIT; exit 6\n"),
+        ("private-state", opts, 'echo "${__RUBASH_INTERACTIVE_FLAG_OFF-unset}"\n'),
+        ("bad-status", opts, "exit bad\n"),
+        ("too-many", opts, "exit 2 3\necho ok\n"),
+        ("redirect", opts, "echo ok; exit 6 2>/dev/null\n"),
+        ("missing-command", opts, "nosuchcommand\n"),
+        ("flags", opts, 'echo "$-"\n'),
         ("implicit", opts, "false\n"), ("plain", [], "exit 17\n"),
         ("option", ["-u"], "exit 23\n"),
     ]:
@@ -49,6 +56,12 @@ def cases():
     yield "reader/flag", opts + ["f"], {}, {"f": 'case $- in *i*) echo interactive;; esac\nexit 2\n'}, ""
 
 
+def edges():
+    # Separate probes of adjacent behavior outside the two proposed changes.
+    yield "limit/high", ["-c", LEVEL], {"SHLVL": "999"}, {}, ""
+    yield "limit/syntax", ["--norc", "-i", "f"], {}, {"f": "foo )\n"}, ""
+
+
 def claim_tty():
     os.setsid()
     fcntl.ioctl(0, termios.TIOCSCTTY, 0)
@@ -59,18 +72,18 @@ def tty_run(cmd):
     # bytes, so we can drain after exit without a reader thread.
     masters, slaves = zip(os.openpty(), os.openpty())
     try:
-        for slave in slaves:
-            attrs = termios.tcgetattr(slave)
-            attrs[1] &= ~termios.OPOST
-            attrs[3] &= ~(termios.ECHO | termios.ECHONL)
-            termios.tcsetattr(slave, termios.TCSANOW, attrs)
-            termios.tcsetwinsize(slave, (24, 100))
-        proc = subprocess.run(**cmd, stdin=slaves[1], stderr=slaves[1], stdout=slaves[0],
-                              preexec_fn=claim_tty, timeout=10)
-    finally:
-        for fd in slaves:
-            os.close(fd)
-    try:
+        try:
+            for slave in slaves:
+                attrs = termios.tcgetattr(slave)
+                attrs[1] &= ~termios.OPOST
+                attrs[3] &= ~(termios.ECHO | termios.ECHONL)
+                termios.tcsetattr(slave, termios.TCSANOW, attrs)
+                termios.tcsetwinsize(slave, (24, 100))
+            proc = subprocess.run(**cmd, stdin=slaves[1], stderr=slaves[1], stdout=slaves[0],
+                                  preexec_fn=claim_tty, timeout=10)
+        finally:
+            for fd in slaves:
+                os.close(fd)
         return drain(masters[0]), drain(masters[1]), proc.returncode
     finally:
         for fd in masters:
@@ -109,6 +122,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bash", type=Path)
     parser.add_argument("niu", type=Path)
+    parser.add_argument("--edges", action="store_true", help="check only adjacent limitations")
     args = parser.parse_args()
     reference, candidate = args.bash.resolve(), args.niu.resolve()
     version = subprocess.check_output([reference, "--version"]).splitlines()[0].decode()
@@ -117,7 +131,7 @@ def main():
     print(json.dumps({"reference": version, "candidate": subprocess.check_output(
         [candidate, "--version"]).decode().splitlines()[:2], "base_env": BASE}))
     different = []
-    for name, argv, env, files, stdin in cases():
+    for name, argv, env, files, stdin in (edges() if args.edges else cases()):
         ref, actual = [run(exe, argv, env, files, stdin) for exe in (reference, candidate)]
         print(json.dumps(dict(id=name, argv=["niu", *argv], env=env, files=files, stdin=stdin,
                               bash=ref, niu=actual, match=ref == actual)))
