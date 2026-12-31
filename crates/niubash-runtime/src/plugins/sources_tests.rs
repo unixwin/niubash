@@ -2208,3 +2208,168 @@ fn source_tree_never_reads_through_an_escaping_symlink() {
     );
     assert_eq!(fs::read_to_string(dest.join("up")).unwrap(), "..");
 }
+
+#[test]
+fn link_target_separators_normalize_to_the_git_blob_form() {
+    // Windows materializes a relative link target with `\` separators
+    // (a `/` target does not resolve there), while the git blob — and
+    // the core.symlinks=false checkout file — holds the `/` form. The
+    // non-Unix target-text conversion normalizes back to the blob form
+    // so both checkout modes of the same tree hash and stage
+    // identically (niubash#1514, CR round on #1515).
+    assert_eq!(
+        normalize_link_target_separators("themes\\barbuk\\README.rst"),
+        "themes/barbuk/README.rst"
+    );
+    assert_eq!(
+        normalize_link_target_separators("..\\..\\outside.sh"),
+        "../../outside.sh"
+    );
+    assert_eq!(normalize_link_target_separators("plain.txt"), "plain.txt");
+}
+
+#[cfg(unix)]
+#[test]
+fn enabled_symlink_is_not_a_pinned_copy() {
+    // The enabled/ check compares entry CONTENT, and for a link the
+    // content read is the target TEXT — so a live link under enabled/
+    // whose target text happens to equal some pinned file's content
+    // would pass as a "byte-faithful copy", while the loader later
+    // follows the link and executes whatever it resolves to, possibly
+    // outside the pinned tree. Only regular files can be pinned copies
+    // (CR round on #1515; before #1515 the walk errored on the link and
+    // the check failed closed).
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("tree");
+    fs::create_dir_all(root.join("enabled")).unwrap();
+    fs::write(root.join("pinned.txt"), "../../outside.sh").unwrap();
+    // Positive control: a real byte-faithful copy under enabled/ passes.
+    fs::write(
+        root.join("enabled/000---copy.plugin.bash"),
+        "../../outside.sh",
+    )
+    .unwrap();
+    assert!(enabled_entries_are_pinned_copies(&root).unwrap());
+    // The same bytes as a live link must NOT pass.
+    std::os::unix::fs::symlink(
+        "../../outside.sh",
+        root.join("enabled/999---extra.plugin.bash"),
+    )
+    .unwrap();
+    assert!(!enabled_entries_are_pinned_copies(&root).unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn git_fetched_source_materializes_escaping_symlink_before_install() {
+    // The git fetch paths bypass copy_tree: a clone on a
+    // core.symlinks=true host lands real links in staging, and
+    // promotion is a rename, so a link to an outside file would survive
+    // live into the installed tree, where asset enumeration follows it
+    // and reads the outside content. The fetch pipeline must
+    // materialize links (target-text plain files) before detection and
+    // the checksum walk, exactly as the local snapshot path does
+    // through copy_tree (CR round on #1515).
+    let _env_lock = PROCESS_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let temp = unique_temp_dir("git-symlink-materialize");
+    // Park the process cwd in this test's own tree: earlier suite
+    // tests can leave it pointing at a deleted temp dir, and the
+    // spawned `git clone` inherits it and dies on getcwd.
+    let previous_cwd = std::env::current_dir().ok();
+    std::env::set_current_dir(&temp).unwrap();
+    // The outside file the link escapes to: shell content that asset
+    // enumeration would classify (and a loader could source) if any
+    // stage followed the link.
+    let sentinel = temp.join("sentinel.sh");
+    fs::write(
+        &sentinel,
+        "#!/bin/sh\ncomplete -F _sentinel sentinel\nSENTINEL=outside\n",
+    )
+    .unwrap();
+    let repo = temp.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    fs::write(repo.join("base.sh"), "base_fn() { :; }\n").unwrap();
+    std::os::unix::fs::symlink(&sentinel, repo.join("escape.sh")).unwrap();
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .status()
+            .expect("git must be available");
+        assert!(status.success(), "git {args:?} failed");
+    };
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    git(&[
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-q",
+        "-m",
+        "with link",
+    ]);
+    // The fixture only exercises the defect if git recorded a real
+    // mode-120000 entry for escape.sh.
+    let listed = Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["ls-files", "-s"])
+        .output()
+        .unwrap();
+    let listed = String::from_utf8_lossy(&listed.stdout);
+    assert!(
+        listed
+            .lines()
+            .any(|line| line.starts_with("120000") && line.contains("escape.sh")),
+        "fixture must carry a symlink entry: {listed}"
+    );
+
+    let root = temp.join("sources");
+    let _guard = EnvVarGuard::set("NIU_PLUGIN_SOURCES_ROOT", &root);
+    let record = add_source(SourceInstallRequest {
+        ref_name: Some("HEAD".to_string()),
+        ..local_request(&repo)
+    })
+    .expect("git install of a tree carrying an escaping symlink must succeed");
+
+    let installed = record.path.join("escape.sh");
+    let metadata = fs::symlink_metadata(&installed).unwrap();
+    assert!(
+        metadata.is_file() && !metadata.file_type().is_symlink(),
+        "the installed entry must be a plain file, not a live link"
+    );
+    assert_eq!(
+        fs::read_to_string(&installed).unwrap(),
+        sentinel.to_string_lossy(),
+        "the installed entry holds the link target text, not the outside content"
+    );
+    // Enumeration over the installed tree must not read through to the
+    // sentinel either: the escape.sh asset's bytes are the target text,
+    // and it must not classify from the sentinel's content.
+    let assets = crate::plugins::descriptors::enumerate_wild_candidates(&record.path);
+    let escape = assets
+        .iter()
+        .find(|asset| asset.name == "escape.sh")
+        .expect("escape.sh must be enumerated");
+    assert_eq!(
+        fs::read_to_string(&escape.path).unwrap(),
+        sentinel.to_string_lossy()
+    );
+    assert_ne!(
+        escape.kind.as_str(),
+        "completion",
+        "enumeration must not classify the outside sentinel through the link"
+    );
+    match previous_cwd {
+        Some(previous) => {
+            let _ = std::env::set_current_dir(previous);
+        }
+        None => {
+            let _ = std::env::set_current_dir(env!("CARGO_MANIFEST_DIR"));
+        }
+    }
+    let _ = fs::remove_dir_all(&temp);
+}

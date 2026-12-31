@@ -283,6 +283,9 @@ fn fetch_source_to_staging(request: &SourceInstallRequest) -> anyhow::Result<Fet
         };
         if commit.is_some() {
             git_fetch_commit_to(&staging, origin, commit.as_deref().unwrap(), limits)?;
+            // The clone's links land as the host materialized them;
+            // normalize before detection/checksum (see sources_tree).
+            materialize_symlinks(&staging)?;
         } else if ref_name == LOCAL_ORIGIN_REF && origin_path.is_file() {
             // Single-file wild source (niubash#300): snapshot the file into
             // its own tree, byte-faithful.
@@ -299,6 +302,7 @@ fn fetch_source_to_staging(request: &SourceInstallRequest) -> anyhow::Result<Fet
             copy_tree(origin_path, &staging)?;
         } else {
             git_clone_to(&staging, origin, &ref_name, limits)?;
+            materialize_symlinks(&staging)?;
         }
 
         let adapter = match &request.adapter {

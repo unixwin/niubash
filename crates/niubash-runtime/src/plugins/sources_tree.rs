@@ -88,7 +88,19 @@ fn os_str_bytes(value: &std::ffi::OsStr) -> Vec<u8> {
 
 #[cfg(not(unix))]
 fn os_str_bytes(value: &std::ffi::OsStr) -> Vec<u8> {
-    value.to_string_lossy().into_owned().into_bytes()
+    normalize_link_target_separators(&value.to_string_lossy()).into_bytes()
+}
+
+/// Windows materializes a relative link target with `\` separators (a
+/// `/` target does not resolve there), while the git blob — and the
+/// core.symlinks=false checkout file — holds the `/` form. Normalize
+/// the target text back to the blob form before it is hashed or
+/// staged, so both checkout modes of the same tree agree
+/// (niubash#1514). Only link target text passes through here; regular
+/// file content never does.
+#[cfg(any(not(unix), test))]
+fn normalize_link_target_separators(text: &str) -> String {
+    text.replace('\\', "/")
 }
 
 fn collect_relative_files(
@@ -153,7 +165,18 @@ fn enabled_entries_are_pinned_copies(root: &Path) -> anyhow::Result<bool> {
     for relative in enabled_files {
         // Walk-relative paths are relative to the tree root (the collector
         // strips `root`), so read through the root, not through enabled/.
-        let content = entry_content(&root.join(&relative))?;
+        let full = root.join(&relative);
+        // A link under enabled/ is not a copy of anything: its content
+        // here would be the target TEXT, but at startup the loader
+        // follows the link and executes whatever it resolves to —
+        // possibly outside the pinned tree. Only regular files can be
+        // byte-faithful copies.
+        let metadata = fs::symlink_metadata(&full)
+            .with_context(|| format!("failed to stat {}", full.display()))?;
+        if metadata.file_type().is_symlink() {
+            return Ok(false);
+        }
+        let content = entry_content(&full)?;
         if !pinned_contents.contains(&Sha256::digest(&content).to_vec()) {
             return Ok(false);
         }
@@ -185,6 +208,52 @@ fn copy_tree(src: &Path, dest: &Path) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Rewrite every symbolic-link entry under `root` in place as a plain
+/// file holding its target text — the core.symlinks=false checkout
+/// form. Git fetches land in staging exactly as the clone made them,
+/// bypassing copy_tree's materialization: on a core.symlinks=true
+/// host the clone carries real links, and promotion is a rename, so
+/// the links would survive live into the installed tree, where asset
+/// enumeration follows them and reads (and the loader can source)
+/// content outside the tree. Normalizing here — after every git
+/// fetch, before adapter detection and the checksum walk — gives the
+/// git paths the closed shape the local snapshot path already gets
+/// from copy_tree (niubash#1514). The checksum is unaffected: a link
+/// already hashes as exactly this target text, so a tree's digest is
+/// the same before and after materialization.
+fn materialize_symlinks(root: &Path) -> anyhow::Result<()> {
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        if entry.file_name() == ".git" {
+            continue;
+        }
+        let path = entry.path();
+        let kind = source_entry_type(&entry)?;
+        if kind.is_dir() {
+            materialize_symlinks(&path)?;
+        } else if kind.is_symlink() {
+            // Same materialization as copy_tree's link branch: the
+            // target text as a plain file; the target is never
+            // followed, so nothing outside the tree is read.
+            let link_target = fs::read_link(&path)?;
+            let bytes = os_str_bytes(link_target.as_os_str());
+            remove_link(&path)?;
+            fs::write(&path, bytes)?;
+        }
+    }
+    Ok(())
+}
+
+/// Remove a symbolic link itself (never its target). `remove_file`
+/// covers file links on every platform and all links on Unix; a
+/// Windows directory link needs `remove_dir` on the link instead.
+fn remove_link(path: &Path) -> std::io::Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(err) => fs::remove_dir(path).map_err(|_| err),
+    }
 }
 
 include!("sources_fetch.rs");
