@@ -1,0 +1,226 @@
+diff --git a/src/api/session/mod.rs b/src/api/session/mod.rs
+index ab2034a2f..ba969ac23 100644
+--- a/src/api/session/mod.rs
++++ b/src/api/session/mod.rs
+@@ -444,6 +444,29 @@ impl Session {
+         self.executor.expand_shell_words(line)
+     }
+
++    /// Expanded fields before shell-expand-line joins them. An editor
++    /// that requotes each field needs the original word boundaries.
++    pub fn expand_shell_fields(&self, line: &str) -> Vec<String> {
++        self.executor.expand_shell_fields(line)
++    }
++
++    /// Install the embedding editor's additional defuns and the fallback
++    /// used only when ~/.inputrc is missing. Neither sets a shell variable.
++    pub fn set_readline_defaults(
++        &mut self,
++        functions: &'static [&'static str],
++        inputrc: fn(Option<&Path>, Option<&Path>) -> Option<PathBuf>,
++    ) {
++        self.executor.host_readline_functions = functions;
++        self.executor.host_inputrc = Some(inputrc);
++    }
++
++    /// Select an alternate file for a missing ~/.bash_logout. The engine
++    /// still owns the exit/logout, subshell and sourced-once guards.
++    pub fn set_logout_fallback(&mut self, fallback: fn(&Path, Option<&Path>) -> PathBuf) {
++        self.executor.host_logout = Some(fallback);
++    }
++
+     /// Expand a prompt template and deliver the result through
+     /// the event observer's prompt channel (§5.4: prompts are
+     /// produced here and rendered by the host, never
+diff --git a/src/executor/bind_builtins/mod.rs b/src/executor/bind_builtins/mod.rs
+index 5ac463422..6459ff321 100644
+--- a/src/executor/bind_builtins/mod.rs
++++ b/src/executor/bind_builtins/mod.rs
+@@ -193,7 +193,12 @@ impl Executor {
+         });
+
+         if flags.list_functions {
+-            for name in crate::builtins::bind::READLINE_FUNCTIONS {
++            // rl_list_funmap_names includes the host's rl_add_defun entries.
++            let mut names = crate::builtins::bind::READLINE_FUNCTIONS.to_vec();
++            names.extend_from_slice(self.host_readline_functions);
++            names.sort_unstable();
++            names.dedup();
++            for name in names {
+                 let _ = writeln!(stdout, "{name}");
+             }
+         }
+@@ -384,7 +389,9 @@ impl Executor {
+         if let Some(name) = &flags.query {
+             // query_bindings (bind.def:344-367) — sets the return code
+             // and processing continues (bind.def:285 keeps going).
+-            if !crate::builtins::bind::is_known_function(name) {
++            if !crate::builtins::bind::is_known_function(name)
++                && !self.host_readline_functions.contains(&name.as_str())
++            {
+                 let _ = writeln!(
+                     stderr,
+                     "{prefix}bind: {}",
+@@ -418,7 +425,9 @@ impl Executor {
+         if let Some(name) = &flags.unbind_function {
+             // unbind_command (bind.def:375-393) — unknown names fail;
+             // processing continues.
+-            if !crate::builtins::bind::is_known_function(name) {
++            if !crate::builtins::bind::is_known_function(name)
++                && !self.host_readline_functions.contains(&name.as_str())
++            {
+                 let _ = writeln!(
+                     stderr,
+                     "{prefix}bind: {}",
+diff --git a/src/executor/bind_builtins/registry_and_runner/mod.rs b/src/executor/bind_builtins/registry_and_runner/mod.rs
+index 2d4899139..beba91fd6 100644
+--- a/src/executor/bind_builtins/registry_and_runner/mod.rs
++++ b/src/executor/bind_builtins/registry_and_runner/mod.rs
+@@ -150,7 +150,21 @@ impl Executor {
+                 } else {
+                     "/"
+                 };
+-                format!("{home}{separator}.inputrc")
++                let path = format!("{home}{separator}.inputrc");
++                match self.host_inputrc {
++                    Some(fallback)
++                        if matches!(std::path::Path::new(&path).try_exists(), Ok(false)) =>
++                    {
++                        use std::path::Path;
++                        fallback(
++                            Some(Path::new(&home)),
++                            self.get_env("XDG_CONFIG_HOME").map(Path::new),
++                        )
++                        .map(|file| file.to_string_lossy().into_owned())
++                        .unwrap_or(path)
++                    }
++                    _ => path,
++                }
+             }
+         };
+         let Ok(text) = std::fs::read_to_string(&path) else {
+diff --git a/src/executor/command_substitution/mod.rs b/src/executor/command_substitution/mod.rs
+index ce573b948..717406549 100644
+--- a/src/executor/command_substitution/mod.rs
++++ b/src/executor/command_substitution/mod.rs
+@@ -1631,6 +1631,9 @@ impl Executor {
+             // (subshell_environment check); inherit the parent's latch so a
+             // subshell logout cannot double-source it either.
+             bash_logout_sourced: true,
++            host_readline_functions: self.host_readline_functions,
++            host_inputrc: self.host_inputrc,
++            host_logout: self.host_logout,
+             shell_pid: self.shell_pid,
+             pending_fork_definitions: Default::default(),
+             // rubash#1095: a fork copy shares this process's pid, so the
+diff --git a/src/executor/expand_word/mod.rs b/src/executor/expand_word/mod.rs
+index 7a7376f9a..b2e7d4b7b 100644
+--- a/src/executor/expand_word/mod.rs
++++ b/src/executor/expand_word/mod.rs
+@@ -440,6 +440,10 @@ impl Executor {
+     /// stays one word); an unquoted one splits (`echo $v` → `echo
+     /// a b`).
+     pub(crate) fn expand_shell_words(&self, line: &str) -> String {
++        self.expand_shell_fields(line).join(" ")
++    }
++
++    pub(crate) fn expand_shell_fields(&self, line: &str) -> Vec<String> {
+         let ifs = self.shell_state.env_vars.get("IFS").map(String::as_str);
+         let mut fields: Vec<String> = Vec::new();
+         for (word, quoted) in
+@@ -454,7 +458,7 @@ impl Executor {
+                 ));
+             }
+         }
+-        fields.join(" ")
++        fields
+     }
+
+     pub(in crate::executor) fn expand_braced_parameter_word(
+diff --git a/src/executor/init/mod.rs b/src/executor/init/mod.rs
+index b7df1af09..643a4c594 100644
+--- a/src/executor/init/mod.rs
++++ b/src/executor/init/mod.rs
+@@ -1453,6 +1453,9 @@ impl Executor {
+             comsub_termsig_pending: Cell::new(None),
+             comsub_untrapped_termsig_pending: Cell::new(None),
+             bash_logout_sourced: false,
++            host_readline_functions: &[],
++            host_inputrc: None,
++            host_logout: None,
+             shell_pid,
+             pending_fork_definitions,
+             bashpid_origin_depth: bg_bashpid_base.unwrap_or(0),
+diff --git a/src/executor/mod.rs b/src/executor/mod.rs
+index 561de20b3..4c9fb8e2c 100644
+--- a/src/executor/mod.rs
++++ b/src/executor/mod.rs
+@@ -916,6 +916,12 @@ pub struct Executor {
+     /// GNU exit.def:52 (sourced_logout): ~/.bash_logout runs at most once
+     /// per shell process (bash_logout, exit.def:156-166).
+     bash_logout_sourced: bool,
++    /// Optional embedding policy. The standalone shell keeps its built-in
++    /// funmap and startup file names.
++    pub(crate) host_readline_functions: &'static [&'static str],
++    pub(crate) host_inputrc:
++        Option<fn(Option<&std::path::Path>, Option<&std::path::Path>) -> Option<PathBuf>>,
++    pub(crate) host_logout: Option<fn(&std::path::Path, Option<&std::path::Path>) -> PathBuf>,
+     shell_pid: u32,
+     /// rubash#1095: the subshell level this process's own pid answers for
+     /// $BASHPID. GNU variables.c:1511 get_bashpid is getpid() — every fork
+diff --git a/src/executor/printf_path_builtins.rs b/src/executor/printf_path_builtins.rs
+index fba58880b..14dea1141 100644
+--- a/src/executor/printf_path_builtins.rs
++++ b/src/executor/printf_path_builtins.rs
+@@ -305,21 +305,37 @@ impl Executor {
+     /// and subshell_environment guards for the cloned faces.
+     fn source_bash_logout_once(&mut self) -> Result<(), ExecuteError> {
+         if let Some(home) = self.shell_state.env_vars.get("HOME").cloned() {
+-            let logout_file = format!("{home}/.bash_logout");
+-            if !self.bash_logout_sourced
+-                && std::fs::metadata(shell_path_to_windows(
+-                    &logout_file,
+-                    &self.shell_state.env_vars,
+-                ))
+-                .is_ok()
+-            {
+-                self.bash_logout_sourced = true;
+-                let node = CommandNode {
+-                    words: vec![".".to_string(), logout_file],
+-                    ..Default::default()
+-                };
+-                self.execute_source_command(&node)?;
++            if self.bash_logout_sourced {
++                return Ok(());
+             }
++            let logout_file = format!("{home}/.bash_logout");
++            let exists = |name: &str| {
++                std::fs::metadata(shell_path_to_windows(name, &self.shell_state.env_vars))
++                    .map(|_| ())
++            };
++            let logout_file = match (exists(&logout_file), self.host_logout) {
++                (Ok(()), _) => logout_file,
++                (Err(err), Some(fallback)) if err.kind() == std::io::ErrorKind::NotFound => {
++                    use std::path::Path;
++                    let file = fallback(
++                        Path::new(&home),
++                        self.get_env("XDG_CONFIG_HOME").map(Path::new),
++                    )
++                    .to_string_lossy()
++                    .into_owned();
++                    if exists(&file).is_err() {
++                        return Ok(());
++                    }
++                    file
++                }
++                _ => return Ok(()),
++            };
++            self.bash_logout_sourced = true;
++            let node = CommandNode {
++                words: vec![".".to_string(), logout_file],
++                ..Default::default()
++            };
++            self.execute_source_command(&node)?;
+         }
+         Ok(())
+     }
