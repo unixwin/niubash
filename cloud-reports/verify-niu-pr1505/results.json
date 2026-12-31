@@ -1,0 +1,771 @@
+{
+  "purity": {
+    "numstat": [
+      "2\t192\tcrates/niubash-runtime/src/winuxcmd.rs",
+      "77\t0\tcrates/niubash-runtime/src/winuxcmd_inspect.rs",
+      "115\t0\tcrates/niubash-runtime/src/winuxcmd_path_inject.rs"
+    ],
+    "blocks": {
+      "winuxcmd_path_inject.rs": {
+        "start": 447,
+        "lines": 115,
+        "bytes": 4923,
+        "sha256": "82ce84c654e4ad7c9151ba3f036c6b8802160b7da3354aeddac59fe1c3b212e8"
+      },
+      "winuxcmd_inspect.rs": {
+        "start": 595,
+        "lines": 77,
+        "bytes": 2795,
+        "sha256": "cbea2f6b571f256b3e70e277eebee9fe30d81b09b49f5a4c5ce9e9cc29c9ebfc"
+      }
+    },
+    "removed": 192,
+    "moved": 192,
+    "distinct": 154,
+    "nonblank": 182,
+    "missing": 0,
+    "extra": 0,
+    "stripped_missing": 0,
+    "stripped_extra": 0,
+    "ordered_equal": true,
+    "main_sha256": "499149a06cb5ef3854fbbada3043e95d4dde09d708893a323a4957c46c412370",
+    "expanded_sha256": "499149a06cb5ef3854fbbada3043e95d4dde09d708893a323a4957c46c412370",
+    "parent_bytes": 25952
+  },
+  "main": {
+    "revisions": [
+      "9432a81c366baecc0e9d732aca37cac77cfb7b69",
+      "ae6bab4bb7b390ee767cba1c9457f844d78c3b97"
+    ],
+    "totals": [
+      1184,
+      11,
+      4
+    ],
+    "tests_sha256": "70da945097d45271aaed34e87832c722edb3826b5a22defecd2fa7c8540d8565",
+    "probes_sha256": "ffcbea450e23e8f339a09d53e922df9db9802f9063e3cacfdfa7748bb8710e77",
+    "exit_codes": {
+      "build": 0,
+      "windows": 0,
+      "tests": 101,
+      "focused": 101,
+      "windows-initial": 101
+    },
+    "suites": {
+      "src/lib.rs": [
+        1135,
+        11,
+        4
+      ],
+      "tests/api_seam_ratchet.rs": [
+        2,
+        0,
+        0
+      ],
+      "tests/completion.rs": [
+        9,
+        0,
+        0
+      ],
+      "tests/completion_ownership_ratchet.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/issue791_heredoc_fd_spacing.rs": [
+        4,
+        0,
+        0
+      ],
+      "tests/issue796_comsub_cd_exit_status.rs": [
+        6,
+        0,
+        0
+      ],
+      "tests/issue830_compspec_segment_probe.rs": [
+        2,
+        0,
+        0
+      ],
+      "tests/issue833_poisoned_completion_locks.rs": [
+        3,
+        0,
+        0
+      ],
+      "tests/issue838_bare_dollar_variables.rs": [
+        3,
+        0,
+        0
+      ],
+      "tests/issue918_drive_letter_completion.rs": [
+        7,
+        0,
+        0
+      ],
+      "tests/path_completion_menu_labels.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/winuxcmd_completions.rs": [
+        10,
+        0,
+        0
+      ],
+      "tests/winuxcmd_startup_alloc_pin.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/wt_shortcut_roundtrip.rs": [
+        0,
+        0,
+        0
+      ],
+      "Doc-tests niubash_runtime": [
+        0,
+        0,
+        0
+      ]
+    },
+    "failures": [
+      "src/lib.rs associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+      "src/lib.rs associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+      "src/lib.rs associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+      "src/lib.rs git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+      "src/lib.rs git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+      "src/lib.rs plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+      "src/lib.rs plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+      "src/lib.rs plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+      "src/lib.rs shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+      "src/lib.rs winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+    ],
+    "focused_totals": [
+      19,
+      2,
+      0
+    ],
+    "winuxcmd": {
+      "src/lib.rs winuxcmd::path_order_tests::issue1002_reconcile_env_faces_provisions_and_heals_env_exe": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_default_bundled_dirs_win_first_hit": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_switch_one_user_path_wins_bundled_stays_reachable": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_switch_zero_behaves_like_default": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_without_user_git_injection_is_pure_prepend": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_first_git_verdict_follows_first_hit": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_format_credential_helper_command_handles_spaces_and_quotes": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_gitconfig_detects_unscoped_credential_helper_only": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations": "FAILED",
+      "src/lib.rs winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations": "FAILED",
+      "src/lib.rs winuxcmd::path_order_tests::issue1110_seed_gate_judges_the_effective_path": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1144_seed_gate_judges_the_dual_layer_session_path": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::backup_copy_creates_once_and_preserves_an_occupied_name": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::backup_skips_dangling_symlink_without_overwriting": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::failed_restore_keeps_the_backup_and_reports_both_paths": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::metadata_failure_must_not_start_a_replacement": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::missing_target_needs_no_backup": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::partial_copy_failure_leaves_room_for_rollback": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::rename_without_overwrite_refuses_to_clobber_existing_file": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::replace_with_link_keeping_backup_advances_suffix_and_restores_on_failure": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::unsupported_atomic_rename_preserves_source_and_leaves_destination_absent": "ok"
+    },
+    "files": {
+      "winuxcmd.rs": {
+        "lines": 686,
+        "functions": 27,
+        "includes": {
+          "winuxcmd_bundled.rs": 584,
+          "winuxcmd_path_env.rs": 585
+        }
+      },
+      "winuxcmd_path_inject.rs": null,
+      "winuxcmd_inspect.rs": null
+    },
+    "helpers": {
+      "injected_path_dirs": [
+        "winuxcmd.rs",
+        450,
+        461,
+        12
+      ],
+      "prepend_root_dirs_to_path": [
+        "winuxcmd.rs",
+        463,
+        533,
+        71
+      ],
+      "prepend_session_link_dirs": [
+        "winuxcmd.rs",
+        540,
+        552,
+        13
+      ],
+      "user_path_first": [
+        "winuxcmd.rs",
+        557,
+        561,
+        5
+      ],
+      "command_links_ready": [
+        "winuxcmd.rs",
+        598,
+        602,
+        5
+      ],
+      "version": [
+        "winuxcmd.rs",
+        605,
+        616,
+        12
+      ],
+      "list_commands": [
+        "winuxcmd.rs",
+        620,
+        671,
+        52
+      ]
+    }
+  },
+  "process_triples": {
+    "P1": [
+      0,
+      "747265652f7573722f6c6f63616c2f62696e3a747265652f7573722f62696e3a747265652f62696e3a747265653a757365723a6f746865720a",
+      ""
+    ],
+    "P2": [
+      0,
+      "757365723a6f746865723a747265652f7573722f6c6f63616c2f62696e3a747265652f7573722f62696e3a747265652f62696e3a747265650a",
+      ""
+    ],
+    "P3": [
+      0,
+      "757365723a6f746865723a747265652f7573722f6c6f63616c2f62696e3a747265652f7573722f62696e3a747265652f62696e3a747265650a",
+      ""
+    ],
+    "P4": [
+      0,
+      "747265652f7573722f6c6f63616c2f62696e3a747265652f7573722f62696e3a747265652f62696e3a747265653a757365723a6f746865720a",
+      ""
+    ],
+    "P5": [
+      0,
+      "666c61740a",
+      ""
+    ],
+    "P6": [
+      0,
+      "747265652f7573722f6c6f63616c2f62696e3a747265652f7573722f62696e3a747265652f62696e3a747265653a757365723a6f746865720a747265652f7573722f6c6f63616c2f62696e3a747265652f7573722f62696e3a747265652f62696e3a747265653a757365723a6f746865720a",
+      ""
+    ],
+    "P7": [
+      0,
+      "757365723a6f746865723a666c61740a757365723a6f746865723a666c61740a",
+      ""
+    ],
+    "I1": [
+      0,
+      "536f6d65282276322e352022290a",
+      ""
+    ],
+    "I2": [
+      0,
+      "4e6f6e650a",
+      ""
+    ],
+    "I3": [
+      0,
+      "5b227a657461222c2022616c706861222c20227a657461225d0a",
+      ""
+    ],
+    "I4": [
+      0,
+      "5b225a756c75222c2022616c706861222c2022782e79225d0a",
+      ""
+    ],
+    "I5": [
+      0,
+      "5b225a756c75222c2022616c706861222c2022782e79225d0a",
+      ""
+    ],
+    "I6": [
+      0,
+      "5b5d0a",
+      ""
+    ],
+    "I7": [
+      0,
+      "747275650a",
+      ""
+    ],
+    "I8": [
+      0,
+      "66616c73650a",
+      ""
+    ],
+    "I9": [
+      0,
+      "66616c73650a",
+      ""
+    ],
+    "N1": [
+      0,
+      "747265652f7573722f62696e2f77696e7578636d642e6578650a",
+      ""
+    ],
+    "N2": [
+      1,
+      "",
+      "636f6e666967757265642077696e7578636d6420706174682027656d7074792720646f6573206e6f7420706f696e7420746f2077696e7578636d642e657865206f72206120636f6e7461696e696e67206469726563746f72793b20636865636b65643a20656d7074792f7573722f62696e2f77696e7578636d642e6578652c20656d7074792f77696e7578636d642e6578650a"
+    ],
+    "N3": [
+      0,
+      "73756974650a",
+      ""
+    ],
+    "N4": [
+      0,
+      "637265617465643d322063757272656e743d3020736b69707065643d30206661696c65643d300a637265617465643d302063757272656e743d3220736b69707065643d30206661696c65643d300a",
+      ""
+    ],
+    "G1": [
+      0,
+      "433a5c50726f6772616d2046696c65732f4769742f6d696e677736342f62696e2f6769742d63726564656e7469616c2d6d616e616765722e657865206d6174636865733d66616c73650a433a5c50726f6772616d2046696c65732f4769742f7563727436342f62696e2f6769742d63726564656e7469616c2d6d616e616765722e657865206d6174636865733d66616c73650a",
+      ""
+    ],
+    "S1": [
+      0,
+      "6c696e6b732f7573722f6c6f63616c2f62696e3a6c696e6b732f7573722f62696e3a6c696e6b732f62696e3a6c696e6b733a706b672f7573722f6c6f63616c2f62696e3a706b672f7573722f62696e3a706b672f62696e3a706b673a757365723a6f746865720a",
+      ""
+    ],
+    "S2": [
+      0,
+      "6c696e6b732f7573722f6c6f63616c2f62696e3a6c696e6b732f7573722f62696e3a6c696e6b732f62696e3a6c696e6b733a757365723a6f746865723a706b672f7573722f6c6f63616c2f62696e3a706b672f7573722f62696e3a706b672f62696e3a706b670a",
+      ""
+    ]
+  },
+  "head": {
+    "revisions": [
+      "40ecfb45b141e985438785b9ff0995827712b43a",
+      "83db5d8587549a0a6efec1c15e0ab5c5b300298b",
+      "e77e5d26e56c72c0155c6dfc622aa165dfa3f201"
+    ],
+    "totals": [
+      1179,
+      11,
+      4
+    ],
+    "tests_sha256": "d17c382c776a22bbae4dbcbffdf8c15c07ab9e1e74a91e739799c19b97411177",
+    "probes_sha256": "ffcbea450e23e8f339a09d53e922df9db9802f9063e3cacfdfa7748bb8710e77",
+    "exit_codes": {
+      "build": 0,
+      "windows": 0,
+      "tests": 101,
+      "focused": 101,
+      "windows-initial": 101,
+      "release": 101
+    },
+    "suites": {
+      "src/lib.rs": [
+        1130,
+        11,
+        4
+      ],
+      "tests/api_seam_ratchet.rs": [
+        2,
+        0,
+        0
+      ],
+      "tests/completion.rs": [
+        9,
+        0,
+        0
+      ],
+      "tests/completion_ownership_ratchet.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/issue791_heredoc_fd_spacing.rs": [
+        4,
+        0,
+        0
+      ],
+      "tests/issue796_comsub_cd_exit_status.rs": [
+        6,
+        0,
+        0
+      ],
+      "tests/issue830_compspec_segment_probe.rs": [
+        2,
+        0,
+        0
+      ],
+      "tests/issue833_poisoned_completion_locks.rs": [
+        3,
+        0,
+        0
+      ],
+      "tests/issue838_bare_dollar_variables.rs": [
+        3,
+        0,
+        0
+      ],
+      "tests/issue918_drive_letter_completion.rs": [
+        7,
+        0,
+        0
+      ],
+      "tests/path_completion_menu_labels.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/winuxcmd_completions.rs": [
+        10,
+        0,
+        0
+      ],
+      "tests/winuxcmd_startup_alloc_pin.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/wt_shortcut_roundtrip.rs": [
+        0,
+        0,
+        0
+      ],
+      "Doc-tests niubash_runtime": [
+        0,
+        0,
+        0
+      ]
+    },
+    "failures": [
+      "src/lib.rs associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+      "src/lib.rs associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+      "src/lib.rs associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+      "src/lib.rs git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+      "src/lib.rs git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+      "src/lib.rs plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+      "src/lib.rs plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+      "src/lib.rs plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+      "src/lib.rs shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+      "src/lib.rs winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+    ],
+    "focused_totals": [
+      19,
+      2,
+      0
+    ],
+    "winuxcmd": {
+      "src/lib.rs winuxcmd::path_order_tests::issue1002_reconcile_env_faces_provisions_and_heals_env_exe": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_default_bundled_dirs_win_first_hit": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_switch_one_user_path_wins_bundled_stays_reachable": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_switch_zero_behaves_like_default": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_without_user_git_injection_is_pure_prepend": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_first_git_verdict_follows_first_hit": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_format_credential_helper_command_handles_spaces_and_quotes": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_gitconfig_detects_unscoped_credential_helper_only": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations": "FAILED",
+      "src/lib.rs winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations": "FAILED",
+      "src/lib.rs winuxcmd::path_order_tests::issue1110_seed_gate_judges_the_effective_path": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1144_seed_gate_judges_the_dual_layer_session_path": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::backup_copy_creates_once_and_preserves_an_occupied_name": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::backup_skips_dangling_symlink_without_overwriting": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::failed_restore_keeps_the_backup_and_reports_both_paths": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::metadata_failure_must_not_start_a_replacement": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::missing_target_needs_no_backup": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::partial_copy_failure_leaves_room_for_rollback": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::rename_without_overwrite_refuses_to_clobber_existing_file": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::replace_with_link_keeping_backup_advances_suffix_and_restores_on_failure": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::unsupported_atomic_rename_preserves_source_and_leaves_destination_absent": "ok"
+    },
+    "files": {
+      "winuxcmd.rs": {
+        "lines": 496,
+        "functions": 20,
+        "includes": {
+          "winuxcmd_path_inject.rs": 447,
+          "winuxcmd_bundled.rs": 470,
+          "winuxcmd_path_env.rs": 471,
+          "winuxcmd_inspect.rs": 481
+        }
+      },
+      "winuxcmd_path_inject.rs": {
+        "lines": 115,
+        "functions": 4,
+        "includes": {}
+      },
+      "winuxcmd_inspect.rs": {
+        "lines": 77,
+        "functions": 3,
+        "includes": {}
+      }
+    },
+    "helpers": {
+      "injected_path_dirs": [
+        "winuxcmd_path_inject.rs",
+        4,
+        15,
+        12
+      ],
+      "prepend_root_dirs_to_path": [
+        "winuxcmd_path_inject.rs",
+        17,
+        87,
+        71
+      ],
+      "prepend_session_link_dirs": [
+        "winuxcmd_path_inject.rs",
+        94,
+        106,
+        13
+      ],
+      "user_path_first": [
+        "winuxcmd_path_inject.rs",
+        111,
+        115,
+        5
+      ],
+      "command_links_ready": [
+        "winuxcmd_inspect.rs",
+        4,
+        8,
+        5
+      ],
+      "version": [
+        "winuxcmd_inspect.rs",
+        11,
+        22,
+        12
+      ],
+      "list_commands": [
+        "winuxcmd_inspect.rs",
+        26,
+        77,
+        52
+      ]
+    }
+  },
+  "base": {
+    "revisions": [
+      "57cbbf51143e068f99028e08702f710c6a5fb2fc",
+      "83db5d8587549a0a6efec1c15e0ab5c5b300298b",
+      "e77e5d26e56c72c0155c6dfc622aa165dfa3f201"
+    ],
+    "totals": [
+      1179,
+      11,
+      4
+    ],
+    "tests_sha256": "d17c382c776a22bbae4dbcbffdf8c15c07ab9e1e74a91e739799c19b97411177",
+    "probes_sha256": "ffcbea450e23e8f339a09d53e922df9db9802f9063e3cacfdfa7748bb8710e77",
+    "exit_codes": {
+      "build": 0,
+      "windows": 0,
+      "tests": 101,
+      "focused": 101,
+      "windows-initial": 101,
+      "release": 101
+    },
+    "suites": {
+      "src/lib.rs": [
+        1130,
+        11,
+        4
+      ],
+      "tests/api_seam_ratchet.rs": [
+        2,
+        0,
+        0
+      ],
+      "tests/completion.rs": [
+        9,
+        0,
+        0
+      ],
+      "tests/completion_ownership_ratchet.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/issue791_heredoc_fd_spacing.rs": [
+        4,
+        0,
+        0
+      ],
+      "tests/issue796_comsub_cd_exit_status.rs": [
+        6,
+        0,
+        0
+      ],
+      "tests/issue830_compspec_segment_probe.rs": [
+        2,
+        0,
+        0
+      ],
+      "tests/issue833_poisoned_completion_locks.rs": [
+        3,
+        0,
+        0
+      ],
+      "tests/issue838_bare_dollar_variables.rs": [
+        3,
+        0,
+        0
+      ],
+      "tests/issue918_drive_letter_completion.rs": [
+        7,
+        0,
+        0
+      ],
+      "tests/path_completion_menu_labels.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/winuxcmd_completions.rs": [
+        10,
+        0,
+        0
+      ],
+      "tests/winuxcmd_startup_alloc_pin.rs": [
+        1,
+        0,
+        0
+      ],
+      "tests/wt_shortcut_roundtrip.rs": [
+        0,
+        0,
+        0
+      ],
+      "Doc-tests niubash_runtime": [
+        0,
+        0,
+        0
+      ]
+    },
+    "failures": [
+      "src/lib.rs associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+      "src/lib.rs associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+      "src/lib.rs associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+      "src/lib.rs git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+      "src/lib.rs git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+      "src/lib.rs plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+      "src/lib.rs plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+      "src/lib.rs plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+      "src/lib.rs shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+      "src/lib.rs winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+    ],
+    "focused_totals": [
+      19,
+      2,
+      0
+    ],
+    "winuxcmd": {
+      "src/lib.rs winuxcmd::path_order_tests::issue1002_reconcile_env_faces_provisions_and_heals_env_exe": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_default_bundled_dirs_win_first_hit": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_switch_one_user_path_wins_bundled_stays_reachable": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_switch_zero_behaves_like_default": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1050_without_user_git_injection_is_pure_prepend": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_first_git_verdict_follows_first_hit": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_format_credential_helper_command_handles_spaces_and_quotes": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_gitconfig_detects_unscoped_credential_helper_only": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations": "FAILED",
+      "src/lib.rs winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations": "FAILED",
+      "src/lib.rs winuxcmd::path_order_tests::issue1110_seed_gate_judges_the_effective_path": "ok",
+      "src/lib.rs winuxcmd::path_order_tests::issue1144_seed_gate_judges_the_dual_layer_session_path": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::backup_copy_creates_once_and_preserves_an_occupied_name": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::backup_skips_dangling_symlink_without_overwriting": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::failed_restore_keeps_the_backup_and_reports_both_paths": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::metadata_failure_must_not_start_a_replacement": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::missing_target_needs_no_backup": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::partial_copy_failure_leaves_room_for_rollback": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::rename_without_overwrite_refuses_to_clobber_existing_file": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::replace_with_link_keeping_backup_advances_suffix_and_restores_on_failure": "ok",
+      "src/lib.rs winuxcmd::winuxcmd_shims::tests::unsupported_atomic_rename_preserves_source_and_leaves_destination_absent": "ok"
+    },
+    "files": {
+      "winuxcmd.rs": {
+        "lines": 686,
+        "functions": 27,
+        "includes": {
+          "winuxcmd_bundled.rs": 584,
+          "winuxcmd_path_env.rs": 585
+        }
+      },
+      "winuxcmd_path_inject.rs": null,
+      "winuxcmd_inspect.rs": null
+    },
+    "helpers": {
+      "injected_path_dirs": [
+        "winuxcmd.rs",
+        450,
+        461,
+        12
+      ],
+      "prepend_root_dirs_to_path": [
+        "winuxcmd.rs",
+        463,
+        533,
+        71
+      ],
+      "prepend_session_link_dirs": [
+        "winuxcmd.rs",
+        540,
+        552,
+        13
+      ],
+      "user_path_first": [
+        "winuxcmd.rs",
+        557,
+        561,
+        5
+      ],
+      "command_links_ready": [
+        "winuxcmd.rs",
+        598,
+        602,
+        5
+      ],
+      "version": [
+        "winuxcmd.rs",
+        605,
+        616,
+        12
+      ],
+      "list_commands": [
+        "winuxcmd.rs",
+        620,
+        671,
+        52
+      ]
+    }
+  },
+  "main_vs_head": {
+    "only_before": [
+      "src/lib.rs plugins::sources::tests::enabled_symlink_is_not_a_pinned_copy",
+      "src/lib.rs plugins::sources::tests::git_fetched_source_materializes_escaping_symlink_before_install",
+      "src/lib.rs plugins::sources::tests::link_target_separators_normalize_to_the_git_blob_form",
+      "src/lib.rs plugins::sources::tests::source_tree_never_reads_through_an_escaping_symlink",
+      "src/lib.rs plugins::sources::tests::source_tree_tolerates_symlink_entries_without_following_them",
+      "src/lib.rs plugins::sources::tests::symlink_entry_hashes_like_its_target_text_file"
+    ],
+    "only_head": [
+      "src/lib.rs plugins::sources::tests::source_tree_rejects_file_and_directory_symlinks"
+    ],
+    "shared": 1193,
+    "changed": [],
+    "failures_equal": true
+  },
+  "base_vs_head": {
+    "only_before": [],
+    "only_head": [],
+    "shared": 1194,
+    "changed": [],
+    "failures_equal": true
+  }
+}
