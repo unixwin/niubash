@@ -1,0 +1,255 @@
+GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-gnu)
+
+[A1 bare and repeat] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nbar\r\nfoo\r\n/@testcmd '
+b'\t' => b'\r\nbar\r\nfoo\r\n/@testcmd '
+b'\r' => b'\r\n<>\r\n/@'
+
+[A2 growing] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo1 foo2\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd f' => b'testcmd f'
+b'\t' => b'\r\nfoo1\r\nfoo2\r\n/@testcmd foo'
+b'\r' => b'\r\n<foo>\r\n/@'
+
+[A3 unchanged] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo1 foo2\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd foo' => b'testcmd foo'
+b'\t' => b'\r\nfoo1\r\nfoo2\r\n/@testcmd foo'
+b'\r' => b'\r\n<foo>\r\n/@'
+
+[A4 positive] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 11\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'ant bee cat dog eel\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 11\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nant  dog\r\nbee  eel\r\ncat  \r\n/@testcmd '
+
+[A5 show off] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous off\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous off\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b''
+b'\t' => b'\r\nbar\r\nfoo\r\n/@testcmd '
+
+[A6 long list] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo000 foo001 foo002 foo003 foo004 foo005 foo006 foo007 foo008 foo009 foo010 foo011 foo012 foo013 foo014 foo015 foo016 foo017 foo018 foo019 foo020 foo021 foo022 foo023 foo024 foo025 foo026 foo027 foo028 foo029 foo030 foo031 foo032 foo033 foo034 foo035 foo036 foo037 foo038 foo039 foo040 foo041 foo042 foo043 foo044 foo045 foo046 foo047 foo048 foo049 foo050 foo051 foo052 foo053 foo054 foo055 foo056 foo057 foo058 foo059 foo060 foo061 foo062 foo063 foo064 foo065 foo066 foo067 foo068 foo069 foo070 foo071 foo072 foo073 foo074 foo075 foo076 foo077 foo078 foo079 foo080 foo081 foo082 foo083 foo084 foo085 foo086 foo087 foo088 foo089 foo090 foo091 foo092 foo093 foo094 foo095 foo096 foo097 foo098 foo099 foo100 foo101 foo102 foo103 foo104 foo105 foo106 foo107 foo108 foo109\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nfoo000\r\nfoo001\r\nfoo002\r\nfoo003\r\nfoo004\r\nfoo005\r\nfoo006\r\nfoo007\r\nfoo008\r\nfoo009\r\nfoo010\r\nfoo011\r\nfoo012\r\nfoo013\r\nfoo014\r\nfoo015\r\nfoo016\r\nfoo017\r\nfoo018\r\nfoo019\r\nfoo020\r\nfoo021\r\nfoo022\r\nfoo023\r\nfoo024\r\nfoo025\r\nfoo026\r\nfoo027\r\nfoo028\r\nfoo029\r\nfoo030\r\nfoo031\r\nfoo032\r\nfoo033\r\nfoo034\r\nfoo035\r\nfoo036\r\nfoo037\r\nfoo038\r\nfoo039\r\nfoo040\r\nfoo041\r\nfoo042\r\nfoo043\r\nfoo044\r\nfoo045\r\nfoo046\r\nfoo047\r\nfoo048\r\nfoo049\r\nfoo050\r\nfoo051\r\nfoo052\r\nfoo053\r\nfoo054\r\nfoo055\r\nfoo056\r\nfoo057\r\nfoo058\r\nfoo059\r\nfoo060\r\nfoo061\r\nfoo062\r\nfoo063\r\nfoo064\r\nfoo065\r\nfoo066\r\nfoo067\r\nfoo068\r\nfoo069\r\nfoo070\r\nfoo071\r\nfoo072\r\nfoo073\r\nfoo074\r\nfoo075\r\nfoo076\r\nfoo077\r\nfoo078\r\nfoo079\r\nfoo080\r\nfoo081\r\nfoo082\r\nfoo083\r\nfoo084\r\nfoo085\r\nfoo086\r\nfoo087\r\nfoo088\r\nfoo089\r\nfoo090\r\nfoo091\r\nfoo092\r\nfoo093\r\nfoo094\r\nfoo095\r\nfoo096\r\nfoo097\r\nfoo098\r\nfoo099\r\nfoo100\r\nfoo101\r\nfoo102\r\nfoo103\r\nfoo104\r\nfoo105\r\nfoo106\r\nfoo107\r\nfoo108\r\nfoo109\r\n/@testcmd foo'
+b'\t' => b'\r\nfoo000\r\nfoo001\r\nfoo002\r\nfoo003\r\nfoo004\r\nfoo005\r\nfoo006\r\nfoo007\r\nfoo008\r\nfoo009\r\nfoo010\r\nfoo011\r\nfoo012\r\nfoo013\r\nfoo014\r\nfoo015\r\nfoo016\r\nfoo017\r\nfoo018\r\nfoo019\r\nfoo020\r\nfoo021\r\nfoo022\r\nfoo023\r\nfoo024\r\nfoo025\r\nfoo026\r\nfoo027\r\nfoo028\r\nfoo029\r\nfoo030\r\nfoo031\r\nfoo032\r\nfoo033\r\nfoo034\r\nfoo035\r\nfoo036\r\nfoo037\r\nfoo038\r\nfoo039\r\nfoo040\r\nfoo041\r\nfoo042\r\nfoo043\r\nfoo044\r\nfoo045\r\nfoo046\r\nfoo047\r\nfoo048\r\nfoo049\r\nfoo050\r\nfoo051\r\nfoo052\r\nfoo053\r\nfoo054\r\nfoo055\r\nfoo056\r\nfoo057\r\nfoo058\r\nfoo059\r\nfoo060\r\nfoo061\r\nfoo062\r\nfoo063\r\nfoo064\r\nfoo065\r\nfoo066\r\nfoo067\r\nfoo068\r\nfoo069\r\nfoo070\r\nfoo071\r\nfoo072\r\nfoo073\r\nfoo074\r\nfoo075\r\nfoo076\r\nfoo077\r\nfoo078\r\nfoo079\r\nfoo080\r\nfoo081\r\nfoo082\r\nfoo083\r\nfoo084\r\nfoo085\r\nfoo086\r\nfoo087\r\nfoo088\r\nfoo089\r\nfoo090\r\nfoo091\r\nfoo092\r\nfoo093\r\nfoo094\r\nfoo095\r\nfoo096\r\nfoo097\r\nfoo098\r\nfoo099\r\nfoo100\r\nfoo101\r\nfoo102\r\nfoo103\r\nfoo104\r\nfoo105\r\nfoo106\r\nfoo107\r\nfoo108\r\nfoo109\r\n/@testcmd foo'
+
+[A7 paged] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions on\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions on\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nbar\r\nfoo\r\n/@testcmd '
+
+[A8 query equal] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items 2\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 2\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nDisplay all 2 possibilities? (y or n)'
+
+[A9 below query] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items 3\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 3\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nbar\r\nfoo\r\n/@testcmd '
+
+[A10 defaults] 24x240 style=gnu
+inputrc b'set bell-style none\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions on\nset show-all-if-ambiguous off\nset bell-style none\nset completion-display-width -1\nset completion-query-items 100\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b''
+b'\t' => b'\r\nbar  foo  \r\n/@testcmd '
+
+[A11 no match] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd x' => b'testcmd x'
+b'\t' => b''
+b'\r' => b'\r\n<x>\r\n/@'
+
+[A12 lone match] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd b' => b'testcmd b'
+b'\t' => b'ar '
+b'\r' => b'\r\n<bar>\r\n/@'
+
+[N1 exact fit] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 10\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'ant bee cat dog eel\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 10\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nant\r\nbee\r\ncat\r\ndog\r\neel\r\n/@testcmd '
+
+[N2 narrow terminal] 24x32 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width -1\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'w00 w01 w02 w03 w04 w05 w06 w07 w08 w09 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width -1\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nw00  w04  w08  w12  w16  \r\nw01  w05  w09  w13  w17  \r\nw02  w06  w10  w14  w18  \r\nw03  w07  w11  w15  w19  \r\n/@testcmd w'
+
+[N3 wide terminal] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 101\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'w00 w01 w02 w03 w04 w05 w06 w07 w08 w09 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 101\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nw00  w01  w02  w03  w04  w05  w06  w07  w08  w09  w10  w11  w12  w13  w14  w15  w16  w17  w18  w19\r\n/@testcmd w'
+
+[N4 over terminal] 24x32 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 101\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'w00 w01 w02 w03 w04 w05 w06 w07 w08 w09 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 101\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nw00  w04  w08  w12  w16  \r\nw01  w05  w09  w13  w17  \r\nw02  w06  w10  w14  w18  \r\nw03  w07  w11  w15  w19  \r\n/@testcmd w'
+
+[N5 list only] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo1 foo2\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd f' => b'testcmd f'
+b'\x1b?' => b'\r\nfoo1\r\nfoo2\r\n/@testcmd f'
+b'\r' => b'\r\n<f>\r\n/@'
+
+[N6 middle] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo1 foo2\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd f zz' => b'testcmd f zz'
+b'\x02' => b'\x08'
+b'\x02' => b'\x08'
+b'\x02' => b'\x08'
+b'\t' => b'\r\nfoo1\r\nfoo2\r\n/@testcmd foo zz\x08\x08\x08'
+b'\r' => b'\r\n<foo>\r\n<zz>\r\n/@'
+
+[N7 live bind] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous off\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\nbind \'set show-all-if-ambiguous on\'\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nbar\r\nfoo\r\n/@testcmd '
+
+[N9 edit to unique] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo bar\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nbar\r\nfoo\r\n/@testcmd '
+b'b' => b'b'
+b'\t' => b'ar '
+b'\r' => b'\r\n<bar>\r\n/@'
+
+[N10 unicode] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width 11\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'aaa \xe7\x95\x8ca bbb \xe7\x95\x8cb\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 11\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\naaa  \xe7\x95\x8ca\r\nbbb  \xe7\x95\x8cb\r\n/@testcmd '
+
+[N11 second Tab narrow] 24x32 style=gnu
+inputrc b'set show-all-if-ambiguous off\nset bell-style none\nset completion-query-items -1\nset page-completions off\nset completion-display-width -1\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'w00 w01 w02 w03 w04 w05 w06 w07 w08 w09 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous off\nset bell-style none\nset completion-display-width -1\nset completion-query-items 0\n'
+b'testcmd w' => b'testcmd w'
+b'\t' => b''
+b'\t' => b'\r\nw00  w04  w08  w12  w16  \r\nw01  w05  w09  w13  w17  \r\nw02  w06  w10  w14  w18  \r\nw03  w07  w11  w15  w19  \r\n/@testcmd w'
+
+[N12 painter narrow] 24x32 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items -1\nset page-completions on\nset completion-display-width 101\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'w00 w01 w02 w03 w04 w05 w06 w07 w08 w09 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions on\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 101\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nw00  w04  w08  w12  w16  \r\nw01  w05  w09  w13  w17  \r\nw02  w06  w10  w14  w18  \r\nw03  w07  w11  w15  w19  \r\n/@testcmd w'
+
+[N13 query clipping] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items 100\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo000 foo001 foo002 foo003 foo004 foo005 foo006 foo007 foo008 foo009 foo010 foo011 foo012 foo013 foo014 foo015 foo016 foo017 foo018 foo019 foo020 foo021 foo022 foo023 foo024 foo025 foo026 foo027 foo028 foo029 foo030 foo031 foo032 foo033 foo034 foo035 foo036 foo037 foo038 foo039 foo040 foo041 foo042 foo043 foo044 foo045 foo046 foo047 foo048 foo049 foo050 foo051 foo052 foo053 foo054 foo055 foo056 foo057 foo058 foo059 foo060 foo061 foo062 foo063 foo064 foo065 foo066 foo067 foo068 foo069 foo070 foo071 foo072 foo073 foo074 foo075 foo076 foo077 foo078 foo079 foo080 foo081 foo082 foo083 foo084 foo085 foo086 foo087 foo088 foo089 foo090 foo091 foo092 foo093 foo094 foo095 foo096 foo097 foo098 foo099 foo100 foo101 foo102 foo103 foo104 foo105 foo106 foo107 foo108 foo109\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 100\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nDisplay all 110 possibilities? (y or n)'
+
+[N14 query zero] 24x240 style=gnu
+inputrc b'set show-all-if-ambiguous on\nset bell-style none\nset completion-query-items 0\nset page-completions off\nset completion-display-width 0\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo000 foo001 foo002 foo003 foo004 foo005 foo006 foo007 foo008 foo009 foo010 foo011 foo012 foo013 foo014 foo015 foo016 foo017 foo018 foo019 foo020 foo021 foo022 foo023 foo024 foo025 foo026 foo027 foo028 foo029 foo030 foo031 foo032 foo033 foo034 foo035 foo036 foo037 foo038 foo039 foo040 foo041 foo042 foo043 foo044 foo045 foo046 foo047 foo048 foo049 foo050 foo051 foo052 foo053 foo054 foo055 foo056 foo057 foo058 foo059 foo060 foo061 foo062 foo063 foo064 foo065 foo066 foo067 foo068 foo069 foo070 foo071 foo072 foo073 foo074 foo075 foo076 foo077 foo078 foo079 foo080 foo081 foo082 foo083 foo084 foo085 foo086 foo087 foo088 foo089 foo090 foo091 foo092 foo093 foo094 foo095 foo096 foo097 foo098 foo099 foo100 foo101 foo102 foo103 foo104 foo105 foo106 foo107 foo108 foo109\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions off\nset show-all-if-ambiguous on\nset bell-style none\nset completion-display-width 0\nset completion-query-items 0\n'
+b'testcmd ' => b'testcmd '
+b'\t' => b'\r\nfoo000\r\nfoo001\r\nfoo002\r\nfoo003\r\nfoo004\r\nfoo005\r\nfoo006\r\nfoo007\r\nfoo008\r\nfoo009\r\nfoo010\r\nfoo011\r\nfoo012\r\nfoo013\r\nfoo014\r\nfoo015\r\nfoo016\r\nfoo017\r\nfoo018\r\nfoo019\r\nfoo020\r\nfoo021\r\nfoo022\r\nfoo023\r\nfoo024\r\nfoo025\r\nfoo026\r\nfoo027\r\nfoo028\r\nfoo029\r\nfoo030\r\nfoo031\r\nfoo032\r\nfoo033\r\nfoo034\r\nfoo035\r\nfoo036\r\nfoo037\r\nfoo038\r\nfoo039\r\nfoo040\r\nfoo041\r\nfoo042\r\nfoo043\r\nfoo044\r\nfoo045\r\nfoo046\r\nfoo047\r\nfoo048\r\nfoo049\r\nfoo050\r\nfoo051\r\nfoo052\r\nfoo053\r\nfoo054\r\nfoo055\r\nfoo056\r\nfoo057\r\nfoo058\r\nfoo059\r\nfoo060\r\nfoo061\r\nfoo062\r\nfoo063\r\nfoo064\r\nfoo065\r\nfoo066\r\nfoo067\r\nfoo068\r\nfoo069\r\nfoo070\r\nfoo071\r\nfoo072\r\nfoo073\r\nfoo074\r\nfoo075\r\nfoo076\r\nfoo077\r\nfoo078\r\nfoo079\r\nfoo080\r\nfoo081\r\nfoo082\r\nfoo083\r\nfoo084\r\nfoo085\r\nfoo086\r\nfoo087\r\nfoo088\r\nfoo089\r\nfoo090\r\nfoo091\r\nfoo092\r\nfoo093\r\nfoo094\r\nfoo095\r\nfoo096\r\nfoo097\r\nfoo098\r\nfoo099\r\nfoo100\r\nfoo101\r\nfoo102\r\nfoo103\r\nfoo104\r\nfoo105\r\nfoo106\r\nfoo107\r\nfoo108\r\nfoo109\r\n/@testcmd foo'
+
+[N15 default growth] 24x240 style=gnu
+inputrc b'set bell-style none\n'
+setup b'testcmd() { printf \'<%s>\\n\' "$@"; }\ncomplete -W \'foo1 foo2\' testcmd\n\nbind -v > vars\n'
+start b'/@'
+b'. ./s\r' => b'. ./s\r\n/@'
+bind -v (selected) b'set page-completions on\nset show-all-if-ambiguous off\nset bell-style none\nset completion-display-width -1\nset completion-query-items 100\n'
+b'testcmd f' => b'testcmd f'
+b'\t' => b'oo'
+b'\t' => b''
+b'\t' => b'\r\nfoo1  foo2  \r\n/@testcmd foo'

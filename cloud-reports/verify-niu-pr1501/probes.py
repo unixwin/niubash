@@ -14,11 +14,13 @@ SMALL = "foo bar"
 GRID = "ant bee cat dog eel"
 MANY = " ".join(f"foo{n:03}" for n in range(110))
 WIDE = " ".join(f"w{n:02}" for n in range(20))
-DEFAULT = dict([
-    ("show-all-if-ambiguous", "on"), ("bell-style", "none"),
-    ("completion-query-items", "-1"), ("page-completions", "off"),
-    ("completion-display-width", "0"),
-])
+DEFAULT = {
+    "show-all-if-ambiguous": "on",
+    "bell-style": "none",
+    "completion-query-items": "-1",
+    "page-completions": "off",
+    "completion-display-width": "0",
+}
 
 
 def case(label, words=SMALL, line="testcmd ", keys=(TAB,), *, width=0, cols=240,
@@ -53,6 +55,11 @@ CASES = [
     case("N8 inline", style="inline", keys=(TAB, TAB)),
     case("N9 edit to unique", keys=(TAB, b"b", TAB, ENTER)),
     case("N10 unicode", "aaa 界a bbb 界b", width=11),
+    case("N11 second Tab narrow", WIDE, "testcmd w", width=-1, cols=32, show="off", keys=(TAB, TAB)),
+    case("N12 painter narrow", WIDE, width=101, cols=32, page="on"),
+    case("N13 query clipping", MANY, query=100),
+    case("N14 query zero", MANY, query=0),
+    case("N15 default growth", "foo1 foo2", "testcmd f", (TAB, TAB, TAB), defaults=True),
 ]
 
 
