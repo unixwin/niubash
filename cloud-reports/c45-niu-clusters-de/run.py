@@ -34,6 +34,9 @@ def probes():
     local = "f() { local BASH_ARGV0=seed; " + ENTRY + "; }\nf"
     yield "D14", ["-s"], "source ./name.sh\n" + NAME, local, {}
     yield "D15", ["-s"], "BASH_ARGV0=seed source ./missing\n" + NAME, ":", {}
+    yield "D16", ["--", "name.sh", "arg"], "", ENTRY, {}
+    yield "D17", ["--", "name.sh"], "", "unset BASH_ARGV0; BASH_ARGV0=seed\n" + ENTRY, {}
+    yield "D18", ["name.sh"], "", "unset BASH_ARGV0; BASH_ARGV0=seed", {}
     yield "E1", ["-c", BODY], "", FLAGS.format("unset BASH_EXECUTION_STRING"), {}
     yield "E2", ["-c", BODY, "named"], "", FLAGS.format("BASH_EXECUTION_STRING=late"), {}
     yield "E3", ["-s"], BODY, FLAGS.format("BASH_EXECUTION_STRING=late"), {}
@@ -47,10 +50,11 @@ def probes():
     yield "E9", ["-s"], BODY, FLAGS.format("unset BASH_EXECUTION_STRING"), {
         "BASH_EXECUTION_STRING": "inherited"
     }
-    # Controls for actual, persistent names, including a genuine inherited seed.
+    # Check inherited names, real assignments, and the file-only rebind.
     yield "C1", ["-s"], "source ./name.sh\n" + NAME, ENTRY, {"BASH_ARGV0": "inherited"}
     yield "C2", ["-s"], "source ./set.sh\n" + NAME, "", {}
     yield "C3", ["-c", NAME, "named", "one"], "", ENTRY, {"BASH_ARGV0": "inherited"}
+    yield "C4", ["name.sh"], "", "BASH_ARGV0=real\n" + ENTRY, {}
 
 
 def run(shell, args, stdin, env, cwd):
@@ -84,7 +88,7 @@ def main():
         print(key, "niu ", niu)
         if niu != ref:
             mismatches.append(key)
-    print(f"{count - len(mismatches)}/{count} identical. Differences: {' '.join(mismatches)}")
+    print(f"{count - len(mismatches)}/{count} identical. Differences: {' '.join(mismatches) or 'none'}")
     return bool(mismatches)
 
 
