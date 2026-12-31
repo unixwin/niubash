@@ -1,0 +1,188 @@
+{
+  "main": {
+    "commit": "9432a81c366baecc0e9d732aca37cac77cfb7b69",
+    "exits": {
+      "layout": 0,
+      "rustfmt": 0,
+      "build": 0,
+      "live": 0,
+      "runtime": 101,
+      "exports": 0,
+      "plugin": 0
+    },
+    "live": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0,
+      "failures": [],
+      "sha256": "e68322bd4672c9ab5470c55aefe7317133bb293a43e47a64fe4dec48983f0697"
+    },
+    "runtime": {
+      "passed": 1135,
+      "failed": 11,
+      "ignored": 4,
+      "failures": [
+        "associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+        "associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+        "associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+        "git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+        "git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+        "plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+        "plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+        "plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+        "shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+        "winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+        "winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+      ],
+      "sha256": "fa9b3a736e284762710cd6888b89ec76c169f00e0447886f2d770480829a1f42",
+      "assertion_sha256": "99b4c4164b47b32f8b01896d956619b97dce06307a591ba4b09b8f42079bb21a"
+    },
+    "exports": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0,
+      "failures": [],
+      "sha256": "22c0c2c481940b71f6870c91526ee79e58d2304418c3e292f7c43ee420dfbc81"
+    },
+    "plugin": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0,
+      "failures": [],
+      "sha256": "0e503ea3afea676532dd92c7e62a3308183768b8b2f15d9db7a227ff6fd13108"
+    },
+    "observations": {
+      "cases": 18,
+      "bytes": 1289,
+      "stdout_sha256": "f0dd01b485dfb680309b5d27135b5865f80a688abfd12e9f056fd197638243c9",
+      "stderr_bytes": 0,
+      "exit": 0
+    },
+    "sweep": {
+      "cases": 512,
+      "bytes": 50668,
+      "stdout_sha256": "20eef9ca01601c3b01fae614c7a2cead4aa795e54824d3cd90b96ebe693ecf60",
+      "stderr_bytes": 0,
+      "exit": 0
+    },
+    "live_pty": {
+      "bytes": 3368,
+      "sha256": "46d74dde750e3a8d0b1502cf8e8b2db773afe43538f80aa46fa408165b497fbd"
+    },
+    "plugin_captures": {
+      "niu-builtin.transcript": {
+        "bytes": 3366,
+        "sha256": "ab17c0453ed9f919010c71d3c7a1ab6ac5d57e8d22eadcb3c39fad13cad1d09d"
+      },
+      "inputrc.transcript": {
+        "bytes": 3922,
+        "sha256": "bef804037a9be7c17dc2932e5a4b415918ac8d41a1bafbb12cf3831c9f8ce595"
+      },
+      "logs/inputrc-startup.log": {
+        "bytes": 13179,
+        "sha256": "90ecbc4280557e57a2b943a0c8ab6ad6931ad375af77e35d28db0de1e6bcba5e"
+      }
+    },
+    "repeat-1": {
+      "inputrc.transcript": "c4c871d41ce693997b570e0391bb49b199b36152956e2e072b957a4765a3e1f8",
+      "niu-builtin.transcript": "46d74dde750e3a8d0b1502cf8e8b2db773afe43538f80aa46fa408165b497fbd"
+    },
+    "repeat-2": {
+      "inputrc.transcript": "c4c871d41ce693997b570e0391bb49b199b36152956e2e072b957a4765a3e1f8",
+      "niu-builtin.transcript": "46d74dde750e3a8d0b1502cf8e8b2db773afe43538f80aa46fa408165b497fbd"
+    }
+  },
+  "head": {
+    "commit": "8e0499d9dc2d28d5c6396f6423698e1680c6f8c3",
+    "exits": {
+      "layout": 0,
+      "rustfmt": 0,
+      "build": 0,
+      "live": 0,
+      "runtime": 101,
+      "exports": 0,
+      "plugin": 0
+    },
+    "live": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0,
+      "failures": [],
+      "sha256": "e68322bd4672c9ab5470c55aefe7317133bb293a43e47a64fe4dec48983f0697"
+    },
+    "runtime": {
+      "passed": 1135,
+      "failed": 11,
+      "ignored": 4,
+      "failures": [
+        "associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+        "associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+        "associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+        "git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+        "git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+        "plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+        "plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+        "plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+        "shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+        "winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+        "winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+      ],
+      "sha256": "fa9b3a736e284762710cd6888b89ec76c169f00e0447886f2d770480829a1f42",
+      "assertion_sha256": "99b4c4164b47b32f8b01896d956619b97dce06307a591ba4b09b8f42079bb21a"
+    },
+    "exports": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0,
+      "failures": [],
+      "sha256": "22c0c2c481940b71f6870c91526ee79e58d2304418c3e292f7c43ee420dfbc81"
+    },
+    "plugin": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0,
+      "failures": [],
+      "sha256": "0e503ea3afea676532dd92c7e62a3308183768b8b2f15d9db7a227ff6fd13108"
+    },
+    "observations": {
+      "cases": 18,
+      "bytes": 1289,
+      "stdout_sha256": "f0dd01b485dfb680309b5d27135b5865f80a688abfd12e9f056fd197638243c9",
+      "stderr_bytes": 0,
+      "exit": 0
+    },
+    "sweep": {
+      "cases": 512,
+      "bytes": 50668,
+      "stdout_sha256": "20eef9ca01601c3b01fae614c7a2cead4aa795e54824d3cd90b96ebe693ecf60",
+      "stderr_bytes": 0,
+      "exit": 0
+    },
+    "live_pty": {
+      "bytes": 3368,
+      "sha256": "46d74dde750e3a8d0b1502cf8e8b2db773afe43538f80aa46fa408165b497fbd"
+    },
+    "plugin_captures": {
+      "niu-builtin.transcript": {
+        "bytes": 3368,
+        "sha256": "46d74dde750e3a8d0b1502cf8e8b2db773afe43538f80aa46fa408165b497fbd"
+      },
+      "inputrc.transcript": {
+        "bytes": 3904,
+        "sha256": "c4c871d41ce693997b570e0391bb49b199b36152956e2e072b957a4765a3e1f8"
+      },
+      "logs/inputrc-startup.log": {
+        "bytes": 13179,
+        "sha256": "90ecbc4280557e57a2b943a0c8ab6ad6931ad375af77e35d28db0de1e6bcba5e"
+      }
+    },
+    "repeat-1": {
+      "inputrc.transcript": "c4c871d41ce693997b570e0391bb49b199b36152956e2e072b957a4765a3e1f8",
+      "niu-builtin.transcript": "46d74dde750e3a8d0b1502cf8e8b2db773afe43538f80aa46fa408165b497fbd"
+    },
+    "repeat-2": {
+      "inputrc.transcript": "c4c871d41ce693997b570e0391bb49b199b36152956e2e072b957a4765a3e1f8",
+      "niu-builtin.transcript": "46d74dde750e3a8d0b1502cf8e8b2db773afe43538f80aa46fa408165b497fbd"
+    }
+  }
+}

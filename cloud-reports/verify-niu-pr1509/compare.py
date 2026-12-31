@@ -72,6 +72,17 @@ def summary(out):
     pty = (out / "dev-pty/niu-builtin.transcript").read_bytes()
     assert (out / "dev-pty/results.tsv").read_text().startswith("PASS\tloadable-builtin-niu\t")
     result["live_pty"] = {"bytes": len(pty), "sha256": sha256(pty).hexdigest()}
+    # Retain raw sizes/digests on the repeated PTY runs too. Terminal echo
+    # timing can change the bytes independently of the plugin assertions.
+    result["plugin_captures"] = {}
+    for name in ("niu-builtin.transcript", "inputrc.transcript", "logs/inputrc-startup.log"):
+        data = (out / "plugin-data" / name).read_bytes()
+        result["plugin_captures"][name] = {"bytes": len(data), "sha256": sha256(data).hexdigest()}
+    for trial in sorted(out.glob("repeat-*/results.tsv")):
+        rows = [line.split("\t")[:2] for line in trial.read_text().splitlines()]
+        assert rows == [["PASS", "loadable-builtin-niu"], ["PASS", "inputrc-reread"]]
+        result[trial.parent.name] = {p.name: sha256(p.read_bytes()).hexdigest()
+                                     for p in sorted(trial.parent.glob("*.transcript"))}
     if result["runtime"]["failed"]:
         block = (out / "runtime").read_text().split("\n\nfailures:\n")[1]
         block = re.sub(r"\(\d+\) panicked at ", "(pid) panicked at ", block)
@@ -99,4 +110,6 @@ if __name__ == "__main__":
     assert (main / pty).read_bytes() == (head / pty).read_bytes(), pty
     for result in (first, second):
         assert all(result["exits"][k] == 0 for k in ("layout", "rustfmt", "build"))
-    print("Equal named outcomes and byte-identical probe streams.", file=sys.stderr)
+    print("Equal named outcomes, Rust traces and initial PTY. Later capture differences:",
+          [k for k, v in first["plugin_captures"].items() if v != second["plugin_captures"][k]],
+          file=sys.stderr)
