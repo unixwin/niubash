@@ -1,5 +1,5 @@
 //! niubash#588: NIU_ENV / BASH_ENV are looked up in the executor
-//! variable table first (process environment as fallback) — the same
+//! variable table after environment import — the same
 //! read as $ENV's execute_env_file — so a BASH_ENV exported BY the
 //! login profile takes effect, matching GNU (profile chain first, env
 //! file second). NIU_ENV keeps precedence over BASH_ENV.

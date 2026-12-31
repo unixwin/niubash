@@ -2717,7 +2717,7 @@ impl Shell {
             if let Some(status) = self.load_generated_plugin_loader(None) {
                 return Some(status);
             }
-            let exit = self.execute_env_file("ENV");
+            let exit = self.execute_env_file(&["ENV"]);
             if let Some(status) = exit {
                 // niubash#422: an ENV `exit` is a startup-file jump like any
                 // other (niubash#402) — return the status before the login
@@ -2965,27 +2965,18 @@ impl Shell {
             == Some("1")
     }
 
-    /// GNU shell.c:1103 execute_env_file: an unset or empty variable sources
-    /// nothing; otherwise the value is expanded and the file executed with
-    /// FEVAL_ENOENTOK (a missing file is silently skipped, evalfile.c:120).
-    /// Returns `Some(status)` when the file ended with a top-level `exit`
-    /// (niubash#399: GNU ends the shell with that status — an `exit` in a
-    /// posix `$ENV` file under `-i -c` terminates the invocation).
-    fn execute_env_file(&mut self, name: &str) -> Option<i32> {
-        // GNU get_string_value reads the shell variable table, which at
-        // startup-file time is the inherited environment; prefer the
-        // executor table so an earlier startup file could export it.
-        let raw = self
-            .session_mut()
-            .variables()
-            .resolved_value(name)
-            .or_else(|| std::env::var(name).ok())
-            .filter(|value| !value.trim().is_empty());
-        let raw = raw?;
-
-        let home_dir = self.home_dir.clone();
-        normalize_executor_home_env(self.session_mut(), &home_dir);
-        let path = self.resolve_non_interactive_env_path(&raw);
+    /// GNU shell.c:1103 execute_env_file. Select the first nonempty
+    /// variable in priority order. The session already imported the
+    /// environment and normalized HOME at construction. After a profile
+    /// runs, even an absent binding is authoritative (variables.c:2495
+    /// get_string_value). Re-reading the process would undo an unset.
+    fn execute_env_file(&mut self, names: &[&str]) -> Option<i32> {
+        let vars = self.session_mut().variables();
+        let raw = names.iter().find_map(|name| {
+            vars.resolved_value(name)
+                .filter(|value| !value.trim().is_empty())
+        })?;
+        let path = self.resolve_non_interactive_env_path(&raw)?;
         if !path.exists() {
             // GNU evalfile.c:120: ENOENT with FEVAL_ENOENTOK is silent.
             return None;
@@ -3048,6 +3039,13 @@ impl Shell {
             self.finish_startup();
             return None;
         }
+        // GNU shell.c:660-663 unbinds both prompts after import and
+        // before any startup file. Internal respawns above inherit the
+        // parent's post-startup state. A profile can set its own prompt.
+        let mut vars = self.session_mut().variables();
+        vars.unset("PS1");
+        vars.unset("PS2");
+
         let mut exit = if self.login_shell_active() {
             self.source_login_profile_files()
         } else {
@@ -3061,62 +3059,20 @@ impl Shell {
     }
 
     fn source_non_interactive_startup_file(&mut self) -> Option<i32> {
-        // niubash#588: GNU reads the shell variable table, which by the
-        // time the env file is considered already carries whatever the
-        // login profile exported (source_non_interactive_env runs the
-        // profile chain first, this gate second) — a profile that
-        // exports BASH_ENV points the shell at the file. Mirror the
-        // $ENV read in execute_env_file: executor table first, process
-        // environment as fallback. NIU_ENV keeps precedence over
-        // BASH_ENV in both sources.
-        let niu_raw = self
-            .session_mut()
-            .variables()
-            .resolved_value(NIU_ENV_VAR)
-            .or_else(|| std::env::var(NIU_ENV_VAR).ok())
-            .filter(|value| !value.trim().is_empty());
-        // GNU shell.c:1216 gates BASH_ENV on posixly_correct == 0 and
-        // act_like_sh == 0; NIU_ENV stays available as the niubash extension
-        // (agents invoke `niu -c`, never the sh shim).
-        let bash_raw = if self.posix_mode_active() {
-            None
+        // GNU shell.c:1216-1218 excludes BASH_ENV in posix/sh mode.
+        // NIU_ENV is a host extension and has priority in either mode.
+        if self.posix_mode_active() {
+            self.execute_env_file(&[NIU_ENV_VAR])
         } else {
-            self.session_mut()
-                .variables()
-                .resolved_value(BASH_ENV_VAR)
-                .or_else(|| std::env::var(BASH_ENV_VAR).ok())
-                .filter(|value| !value.trim().is_empty())
-        };
-        let raw = niu_raw.or(bash_raw)?;
-
-        let home_dir = self.home_dir.clone();
-        normalize_executor_home_env(self.session_mut(), &home_dir);
-        let path = self.resolve_non_interactive_env_path(&raw);
-        if !path.exists() {
-            // GNU maybe_execute_file passes FEVAL_ENOENTOK (evalfile.c:345):
-            // a missing BASH_ENV file is skipped silently, keeping `-c`
-            // stdout/stderr byte-stable for one-shot agents.
-            return None;
+            self.execute_env_file(&[NIU_ENV_VAR, BASH_ENV_VAR])
         }
-        // Only a directory is refused (see execute_env_file, niubash#512):
-        // /dev/null and other non-regular files are read like GNU does.
-        if path.is_dir() {
-            eprintln!("niu: {}: Is a directory", path.display());
-            return None;
-        }
-        // niubash#399: an `exit` in the env file is a jump like any other
-        // startup file's (GNU ends the shell with its status); propagate it
-        // so the invoker terminates before the command line runs.
-        let exit = self.source_startup_file(&path);
-        self.update_completion_state();
-        exit
     }
 
     /// Resolve a non-interactive environment file path from the raw value of
     /// NIU_ENV or BASH_ENV. A leading ~ expands against the shell home
     /// directory; the remainder goes through the executor's path resolver so
     /// /c/..., C:/..., and native backslash spellings all work.
-    fn resolve_non_interactive_env_path(&self, raw: &str) -> PathBuf {
+    fn resolve_non_interactive_env_path(&mut self, raw: &str) -> Option<PathBuf> {
         // niubash#589: GNU expands the env-file value before opening it
         // (tilde + parameter expansion against the shell variable
         // table); the old resolver expanded only "~" and "~/" and let
@@ -3124,6 +3080,11 @@ impl Shell {
         // path resolver literally, where the missing file was then
         // skipped silently — the startup file simply never ran.
         let expanded = self.expand_env_file_value(raw);
+        // shell.c:1110 checks the expanded string too. An empty name
+        // must not resolve to the working directory.
+        if expanded.is_empty() {
+            return None;
+        }
         let path = if expanded == "~" {
             self.home_dir.clone()
         } else if let Some(rest) = expanded.strip_prefix("~/") {
@@ -3133,26 +3094,23 @@ impl Shell {
         } else {
             PathBuf::from(shell_path_to_host_path(&expanded))
         };
-        self.session().resolve_shell_path(&path.to_string_lossy())
+        Some(self.session().resolve_shell_path(&path.to_string_lossy()))
     }
 
     /// Expand an env-file value (NIU_ENV / BASH_ENV / $ENV) the way GNU
     /// expands it before maybe_execute_file: a leading `~user` resolves
     /// against that user's home, then `$VAR` / `${VAR}` substitute from
-    /// the executor variable table (process environment as fallback —
-    /// the same read order as the variable lookup itself, niubash#588).
+    /// the same session variables used to select the startup file.
     /// Only the plain forms are expanded; a braced form that is not a
     /// plain name is left literal rather than half-expanded, and an
     /// unresolvable `~user` stays literal too (GNU leaves the tilde in
     /// place when no home can be found). Expansion is a single pass:
     /// substituted values are data, never re-expanded.
-    fn expand_env_file_value(&self, raw: &str) -> String {
+    fn expand_env_file_value(&mut self, raw: &str) -> String {
         let after_tilde = self.expand_env_file_tilde_user(raw);
+        let vars = self.session_mut().variables();
         expand_env_file_params(&after_tilde, |name| {
-            self.session()
-                .variable_value(name)
-                .or_else(|| std::env::var(name).ok())
-                .unwrap_or_default()
+            vars.resolved_value(name).unwrap_or_default()
         })
     }
 
@@ -4167,8 +4125,10 @@ impl Shell {
             if entry.is_empty() || entry.starts_with('#') {
                 continue;
             }
-            let candidate = self.resolve_non_interactive_env_path(entry);
-            if candidate.is_dir() {
+            if let Some(candidate) = self
+                .resolve_non_interactive_env_path(entry)
+                .filter(|path| path.is_dir())
+            {
                 compdef_dirs.push(candidate);
                 continue;
             }
