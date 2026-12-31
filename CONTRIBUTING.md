@@ -50,6 +50,8 @@ git checkout -b fix/your-fix-name
 
 #### 3. 开发并验证
 
+仅在 `codex/c99-b54-startup-editing` 分支上，请先将 `rubash` 和同名分支的 `ruline` 完整克隆到与 `niubash` 同级的目录，然后在 `niubash` 根目录运行一次 `python3 scripts/c99/prepare.py`。脚本只会在 `vendor/c99` 下的副本中应用补丁。详见 [C99 报告](cloud-reports/c99-report.md)。
+
 推荐测试驱动开发：先写失败测试，再实现，再跑绿。
 
 快速验证回路（提交前请至少跑这一组）：

@@ -34,7 +34,7 @@ rubash = { version = "1.5.10", git = "https://github.com/unixwin/rubash.git", br
 # `history_*` against this executable; build.rs anchors every exported symbol
 # in scripts/readline-abi-exports.txt. The lib name is `readline`
 # (readline_abi is the package name).
-readline-abi = { version = "0.1.0", git = "https://github.com/unixwin/ruline", rev = "df33eec5fb4da90062fd24c94fcd5f08fdaab50e" }
+readline-abi = { version = "0.1.0", git = "https://github.com/unixwin/ruline", rev = "ff34aee5504e490842b813bab2f2c32570d76610" }
 anyhow = "1.0"
 env_logger = "0.10"
 log = "0.4"
@@ -133,4 +133,4 @@ crossterm = { path = "vendor/crossterm-0.29.0" }
 # Same rev as the `readline-abi` dependency above: the ABI adapter's path
 # dependency on its workspace-root `ruline` must resolve to the copy niu
 # already links, or the graph carries two editors.
-ruline = { git = "https://github.com/unixwin/ruline", rev = "df33eec5fb4da90062fd24c94fcd5f08fdaab50e" }
+ruline = { git = "https://github.com/unixwin/ruline", rev = "ff34aee5504e490842b813bab2f2c32570d76610" }

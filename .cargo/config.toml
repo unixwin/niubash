@@ -13,3 +13,14 @@
 # Cost measured 2026-10-04: workspace tests 45s parallel -> 2m29s serial.
 [env]
 RUST_TEST_THREADS = "1"
+
+# C99 only. Run python3 scripts/c99/prepare.py once before Cargo.
+# Build the main pins with only the Group H changes in private checkouts.
+[patch."https://github.com/unixwin/rubash.git"]
+rubash = { path = "vendor/c99/rubash" }
+
+[patch."https://github.com/unixwin/ruline"]
+readline-abi = { path = "vendor/c99/ruline/readline-abi" }
+
+[patch.crates-io]
+ruline = { path = "vendor/c99/ruline" }
