@@ -81,13 +81,13 @@ sys.exit(7 if mode == "fail" else 0)
         (root / "scan" / item).touch()
 
 
-def capture(driver, cwd):
+def capture(driver, session, cwd):
     rows = {}
 
-    def probe(label, *args, **env):
+    def probe(label, *args, program=driver, **env):
         assert label not in rows
         result = subprocess.run(
-            [driver, *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True,
+            [program, *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True,
             env={"PATH": "user:other", "NIU_SKIP_WINUXCMD_ACTIVATION": "1",
                  "LC_ALL": "C", **env}, timeout=10)
         rows[label] = [result.returncode, result.stdout.hex(), result.stderr.hex()]
@@ -113,19 +113,44 @@ def capture(driver, cwd):
     probe("N2", "resolve", "empty", WINUXCMD_PATH="flat")
     probe("N3", "root", "suite/usr/local/bin/winuxcmd.exe")
     probe("N4", "repair", "repair")
+    probe("S1", program=session)
+    probe("S2", program=session, NIU_USER_PATH_FIRST="1")
     return rows
+
+
+def compile_drivers(dest):
+    debug = Path("target/debug")
+    # Support both the older flat deps/ and Cargo's per-unit output directories.
+    dirs = [debug / "deps", *sorted(debug.glob("build/*/*/out"))]
+    flags = [f"-Ldependency={p}" for p in dirs if p.exists()]
+    rustc = ["rustc", "--edition=2021", *flags]
+    subprocess.run([*rustc, HERE / "driver.rs", "--extern",
+                    "niubash_runtime=target/debug/libniubash_runtime.rlib",
+                    "-o", dest / "driver"], check=True)
+    injection = SRC / FILES[1]
+    if not injection.exists():
+        parent = (SRC / FILES[0]).read_bytes()
+        start = parent.index(b"/// Directories one installation contributes")
+        end = parent.index(b'\n#[path = "winuxcmd_niugit.rs"]', start)
+        injection = dest / "injection.rs"
+        injection.write_bytes(parent[start:end])
+    deps = []
+    for crate in ("log", "anyhow"):
+        lib = next(f for p in dirs for f in sorted(p.glob(f"lib{crate}-*.rlib")))
+        deps.extend(["--extern", f"{crate}={lib}"])
+    subprocess.run([*rustc, HERE / "session.rs", *deps, "-o", dest / "session"],
+                   env=dict(os.environ, INJECTION_SOURCE=str(injection.resolve()),
+                            PATH_ENV_SOURCE=str((SRC / "winuxcmd_path_env.rs").resolve())),
+                   check=True)
 
 
 def main(dest):
     result = layout()
     print(json.dumps(result, indent=2))
-    driver = dest / "driver"
-    subprocess.run(["rustc", "--edition=2021", HERE / "driver.rs",
-                    "--extern", "niubash_runtime=target/debug/libniubash_runtime.rlib",
-                    "-L", "dependency=target/debug/deps", "-o", driver], check=True)
+    compile_drivers(dest)
     with TemporaryDirectory(dir=dest) as tmp:
         fixtures(Path(tmp))
-        result["probes"] = capture(driver, tmp)
+        result["probes"] = capture(dest / "driver", dest / "session", tmp)
     (dest / "probes.json").write_text(json.dumps(result, indent=2) + "\n")
 
 

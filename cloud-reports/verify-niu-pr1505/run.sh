@@ -51,7 +51,24 @@ run_stage() (
     case "$2" in
         build) build ;;
         test) record tests cargo test -p niubash-runtime --locked --no-fail-fast || test "$?" = 101 ;;
-        windows) record windows cargo check --locked --workspace --tests --target x86_64-pc-windows-msvc ;;
+        windows)
+            # psm and stacker require an assembler and Windows headers even for check.
+            export CARGO_TARGET_DIR="$dest/windows-target"
+            local zig="$out/cross/ziglang/zig"
+            if [[ -x $zig ]]; then
+                export ZIG_GLOBAL_CACHE_DIR="$out/zig-cache"
+                # cc-rs asks clang for a Rust triple. Zig omits the PC vendor.
+                export ZIG="$zig"
+                cat > "$dest/zig-cc" <<'END'
+#!/usr/bin/env bash
+exec "$ZIG" cc -target x86_64-windows-gnu "${@/--target=x86_64-pc-windows-gnu/--target=x86_64-windows-gnu}"
+END
+                printf '%s\n' '#!/usr/bin/env bash' 'exec "$ZIG" ar "$@"' > "$dest/zig-ar"
+                chmod +x "$dest/zig-cc" "$dest/zig-ar"
+                export CC_x86_64_pc_windows_gnu="$dest/zig-cc"
+                export AR_x86_64_pc_windows_gnu="$dest/zig-ar"
+            fi
+            record windows cargo check --locked -p niubash-runtime --tests --target x86_64-pc-windows-gnu ;;
         probes) python3 "$here/probes.py" "$dest" ;;
         *) exit 2 ;;
     esac
