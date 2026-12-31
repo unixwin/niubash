@@ -32,31 +32,31 @@
     },
     {
       "name": "ripgrep",
-      "version": "15.2.0",
+      "version": "16.0.0",
       "license": "MIT OR Unlicense",
       "source": "https://github.com/BurntSushi/ripgrep",
       "commands": [
         "rg"
       ],
       "sha256": {
-        "windows-x64": "71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5",
-        "windows-arm64": "e4abca10c3a64ebea742667dd7009449d49403db5460dd6873e389fa2945360f"
+        "windows-x64": "f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931",
+        "windows-arm64": "3302ede09745d33ca2b287bf3c6434c54cb35c3b408a7d3a265939961add5a1a"
       },
-      "purpose": "Ripgrep 15.2.0 (`rg`). A common interactive/search tool users expect right after first setup; shipped so the out-of-the-box shell has modern search without a network fetch (niubash#209). Single static rg.exe payload in <root>\\opt\\ripgrep with command `rg` registered. Unlike gawk, the wpm index carries a windows-arm64 artifact too, so this one pre-installs on BOTH Windows legs."
+      "purpose": "Ripgrep 16.0.0 (`rg`). A common interactive/search tool users expect right after first setup; shipped so the out-of-the-box shell has modern search without a network fetch (niubash#209). Single static rg.exe payload in <root>\\opt\\ripgrep with command `rg` registered. Unlike gawk, the wpm index carries a windows-arm64 artifact too, so this one pre-installs on BOTH Windows legs."
     },
     {
       "name": "fd",
-      "version": "10.4.2",
+      "version": "10.5.2",
       "license": "MIT OR Apache-2.0",
       "source": "https://github.com/sharkdp/fd",
       "commands": [
         "fd"
       ],
       "sha256": {
-        "windows-x64": "b2816e506390a89941c63c9187d58a3cc10e9a55f2ef0685f9ea0eccaf7c98c8",
-        "windows-arm64": "4f9110c2d5b33a7f760bfa5510f4c113d828109f7277d421b1053a9943c0fc92"
+        "windows-x64": "7edac75ef96b7e9a01ebb251a21ee86ea365a09adcfb865f1ec3346a906153b6",
+        "windows-arm64": "0ee570ad513e6e1909642dbd79bf7177cf3457652e912c27726582c0f49df86e"
       },
-      "purpose": "fd 10.4.2. The find counterpart to ripgrep; same rationale (niubash#209): bundled at CI time so users never need a network install for the basics. Single static fd.exe payload in <root>\\opt\\fd with command `fd` registered, with a windows-arm64 artifact in the index as well."
+      "purpose": "fd 10.5.2. The find counterpart to ripgrep; same rationale (niubash#209): bundled at CI time so users never need a network install for the basics. Single static fd.exe payload in <root>\\opt\\fd with command `fd` registered, with a windows-arm64 artifact in the index as well."
     }
   ],
   "shims": [
