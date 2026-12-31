@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "winuxcmd_tag": "v1.2.10",
+  "winuxcmd_tag": "v1.2.11",
   "description": "WinuxCmd release pin for niubash releases (niubash#312). Tag-push releases bundle exactly this WinuxCmd tag: the workflow downloads the matching WinuxCmd-*-win-<arch>.zip asset and fails unless its SHA-256 equals the value recorded here. workflow_dispatch releases must instead pass the same information explicitly via the winuxcmd_tag and winuxcmd_sha256 inputs; this file is then only the reference for what the last pinned release used.",
   "sha256": {
-    "windows-x64": "8a55050e92652d0d3c0731fc2aefeeed33023dcf3c7b633330c269a1dfbedf81",
-    "windows-arm64": "9671bd8c1e6965c57d1f6142a5c77982e9381a6e6dacd3b2754206d2fff8cba5"
+    "windows-x64": "e41b4362f8c83ba27932611f2bf6ecea8f4188732bcb0af08bae822c7e458af2",
+    "windows-arm64": "2743bb108b2ad8c649f6ffed86f71eaa1cd76bc2da3eea4b37d97981627085ec"
   },
   "notes": [
     "Recorded from WinuxCmd v1.1.20 (2026-10-22); values taken from the v1.1.20 GitHub Release asset digests.",
@@ -19,6 +19,7 @@
     "Bumped to WinuxCmd v1.2.6 (2026-12-09) for the niubash 1.5.5 release; values taken from the v1.2.6 GitHub Release asset digests (WinuxCmd-1.2.6-win-<arch>.zip).",
     "Bumped to WinuxCmd v1.2.7 (2026-12-11) for the niubash 1.5.6 release; values taken from the v1.2.7 GitHub Release asset digests (WinuxCmd-1.2.7-win-<arch>.zip).",
     "Bumped to WinuxCmd v1.2.8 (2026-12-12) for the niubash 1.5.7 release; values taken from the v1.2.8 GitHub Release asset digests (WinuxCmd-1.2.8-win-<arch>.zip).",
-    "Bumped to WinuxCmd v1.2.10 (2026-12-26) for the niubash 1.5.9 release; values taken from the v1.2.10 GitHub Release asset digests (WinuxCmd-1.2.10-win-<arch>.zip)."
+    "Bumped to WinuxCmd v1.2.10 (2026-12-26) for the niubash 1.5.9 release; values taken from the v1.2.10 GitHub Release asset digests (WinuxCmd-1.2.10-win-<arch>.zip).",
+    "Bumped to WinuxCmd v1.2.11 (2026-12-31) for the niubash 1.5.10 release; values taken from the v1.2.11 GitHub Release asset digests (WinuxCmd-1.2.11-win-<arch>.zip)."
   ]
 }
