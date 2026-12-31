@@ -98,6 +98,7 @@ pub const HOST_COMMAND_NAMES: &[&str] = &[
     // bashline.c `bash_spell_correct_word` → spell.c `dirspell`:
     // spell-correct the path components of the word at point.
     "spell-correct-word",
+    readline::shell::SHELL_EXPAND_AND_REQUOTE_LINE,
     "shell-expand-line",
     "tilde-expand",
 ];

@@ -27,7 +27,7 @@ rubash = { version = "1.5.10", git = "https://github.com/unixwin/rubash.git", br
 # registrations to the process-wide GNU readline ABI (`rl_line_buffer`,
 # `rl_point`, the exported keymaps). Same pinned rev as the `niu` binary's
 # dependency, so both name one linked crate instance.
-readline-abi = { version = "0.1.0", git = "https://github.com/unixwin/ruline", rev = "dc8f16bd5515950870df118386e523faac8511b2" }
+readline-abi = { version = "0.1.0", git = "https://github.com/unixwin/ruline", rev = "df33eec5fb4da90062fd24c94fcd5f08fdaab50e" }
 # niubash#373: the 0.52-era prompt anchors without turning a missing
 # cursor-position reply into a read_line abort — a DSR-silent terminal
 # (dumb terminals, script(1) recordings, some serial/tmux links) gets its

@@ -1383,7 +1383,11 @@ fn issue766_tilde_expand_and_execute_named_command_are_host_delivered() {
 /// baseline now that the names are delivered.
 #[test]
 fn issue767_shell_expand_and_history_complete_are_host_delivered() {
-    for name in ["shell-expand-line", "dynamic-complete-history"] {
+    for name in [
+        "shell-expand-line",
+        "shell-expand-and-requote-line",
+        "dynamic-complete-history",
+    ] {
         assert_eq!(
             native_widget_event(name),
             Some(ReedlineEvent::ExecuteHostCommand(format!(

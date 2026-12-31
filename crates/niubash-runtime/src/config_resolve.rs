@@ -175,14 +175,25 @@ fn parse_segment_elements(env_name: &str, value: &str) -> Vec<String> {
 }
 
 /// The readline inputrc path: `$INPUTRC` when set and non-empty, else
-/// `~/.inputrc`. Mirrors the engine's `initialize_readline` resolution.
+/// `~/.inputrc`, then the XDG readline configuration.
 pub fn inputrc_path() -> Option<PathBuf> {
     if let Some(value) = std::env::var_os("INPUTRC") {
         if !value.is_empty() {
             return Some(PathBuf::from(value));
         }
     }
-    shell_home_dir().map(|home| home.join(".inputrc"))
+    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+    shell_home_dir().map(|home| default_inputrc(&home, config.as_deref()))
+}
+
+pub(crate) fn default_inputrc(home: &std::path::Path, config: Option<&std::path::Path>) -> PathBuf {
+    let dotfile = home.join(".inputrc");
+    if matches!(dotfile.try_exists(), Ok(false)) {
+        if let Some(path) = readline::xdg_inputrc(Some(home), config).filter(|path| path.exists()) {
+            return path;
+        }
+    }
+    dotfile
 }
 
 /// The validated `set NAME VALUE` variables an inputrc file contributes,

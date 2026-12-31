@@ -71,6 +71,9 @@ pub fn sync_host_keymap(
     entries: &[rubash::api::BindEntryView],
     removals: &[rubash::api::BindRemovalView],
 ) -> bool {
+    // This Bash defun has no initial key. Make it discoverable even before
+    // the first explicit binding is mirrored.
+    host_function_pointer(readline::shell::SHELL_EXPAND_AND_REQUOTE_LINE);
     let mut desired: BTreeMap<(usize, Vec<u8>), Option<AbiSlot>> = BTreeMap::new();
 
     // GAP-3 (niubash#863): the key paths are the bind view's

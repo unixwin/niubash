@@ -19,6 +19,7 @@ use crate::config::{
 use crate::history::LiveFileBackedHistory;
 use crate::shell::Shell;
 use crate::syntax_highlighting::NiubashSyntaxHighlighter;
+use readline::shell::SHELL_EXPAND_AND_REQUOTE_LINE;
 use rubash::api::bind;
 use rubash::api::{Session, SessionHistoryWrite};
 use ruline::{
@@ -1465,7 +1466,7 @@ fn run_readline_command(
         // the new one; any other point keeps its offset, and when
         // the character there is not whitespace, rl_forward_word
         // (text.c:482) advances it to the end of that word.
-        "shell-expand-line" => {
+        "shell-expand-line" | SHELL_EXPAND_AND_REQUOTE_LINE => {
             let buffer = line_editor.current_buffer_contents().to_string();
             let cursor = line_editor.current_insertion_point();
             // niubash#843: a history-backend failure is not an empty
@@ -1474,13 +1475,16 @@ fn run_readline_command(
             // (GNU's expansion-error shape) and the failure is said.
             match editor_history_entries(line_editor) {
                 Ok(entries) => {
-                    if let Some(expanded) = shell.borrow_mut().shell_expand_line(&buffer, &entries)
-                    {
+                    if let Some(expanded) = shell.borrow_mut().expand_readline_buffer(
+                        &buffer,
+                        &entries,
+                        name == SHELL_EXPAND_AND_REQUOTE_LINE,
+                    ) {
                         replace_line_set_up_new_line(line_editor, &buffer, cursor, expanded);
                     }
                 }
                 Err(err) => {
-                    eprintln!("niubash: shell-expand-line: history unavailable: {err}");
+                    eprintln!("niubash: {name}: history unavailable: {err}");
                 }
             }
         }
@@ -5864,7 +5868,7 @@ fn native_widget_event(widget: &str) -> Option<ReedlineEvent> {
         // dynamic_complete_history) completes from history tokens —
         // both need the session and the editor's history, so they
         // ride the same readline host-command channel.
-        "shell-expand-line" | "dynamic-complete-history" => {
+        "shell-expand-line" | SHELL_EXPAND_AND_REQUOTE_LINE | "dynamic-complete-history" => {
             Some(ReedlineEvent::ExecuteHostCommand(format!(
                 "{}{}",
                 READLINE_HOST_COMMAND_PREFIX, widget

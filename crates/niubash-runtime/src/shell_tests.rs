@@ -800,6 +800,25 @@ fn issue767_shell_expand_line_expands_history_alias_and_words() {
 }
 
 #[test]
+fn shell_expand_and_requote_preserves_fields_after_history_and_alias_expansion() {
+    let mut shell = test_shell(HookConfig::default());
+    shell.session_mut().options().set("histexpand", true);
+    shell.execute_line("alias greet='echo hello'").unwrap();
+    shell.execute_line("SPACED='a  b'").unwrap();
+    let history = vec![r#"greet "$SPACED" $SPACED "" *"#.to_string()];
+    assert_eq!(
+        shell
+            .expand_readline_buffer("!!", &history, true)
+            .as_deref(),
+        Some("echo hello 'a  b' a b '' '*'")
+    );
+    assert_eq!(
+        shell.expand_readline_buffer("!nosuch", &history, true),
+        None
+    );
+}
+
+#[test]
 fn burndown_history_expand_line_expands_only_history() {
     let mut shell = test_shell(HookConfig::default());
     shell.session_mut().options().set("histexpand", true);

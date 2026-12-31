@@ -95,3 +95,80 @@ fn login_uses_config_profile_after_bash_dotfiles_and_before_profile() {
     write(home, ".bash_profile", "echo dot\n");
     check(run(), b"dot\n", 0);
 }
+
+#[test]
+fn logout_is_login_only_preserves_status_and_defers_to_the_dotfile() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    write(home, "cfg/bash/bash_logout", "echo logout\nfalse\n");
+    let run = |flags, body| {
+        shell(home)
+            .env("XDG_CONFIG_HOME", home.join("cfg"))
+            .args([flags, body])
+            .output()
+            .unwrap()
+    };
+    check(run("-lc", ":"), b"", 0);
+    check(run("-c", "exit 12"), b"", 12);
+    check(run("-lc", "(exit 1); exit 12"), b"logout\n", 12);
+    write(home, ".bash_logout", "echo dot\n");
+    check(run("-lc", "exit 7"), b"dot\n", 7);
+}
+
+#[test]
+fn inputrc_prefers_explicit_path_then_dotfile_then_xdg() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let read = |cmd: &mut Command| {
+        let out = cmd
+            .args(["--norc", "--noprofile", "-ic", "bind -v"])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .lines()
+            .find(|line| line.starts_with("set bell-style "))
+            .unwrap()
+            .to_owned()
+    };
+    write(home, ".config/readline/inputrc", "set bell-style visible\n");
+    assert_eq!(read(&mut shell(home)), "set bell-style visible");
+    write(home, "cfg/readline/inputrc", "set bell-style none\n");
+    assert_eq!(
+        read(shell(home).env("XDG_CONFIG_HOME", home.join("cfg"))),
+        "set bell-style none"
+    );
+    write(home, ".inputrc", "set bell-style none\n");
+    assert_eq!(read(&mut shell(home)), "set bell-style none");
+    assert_eq!(
+        read(shell(home).env("INPUTRC", home.join("absent"))),
+        "set bell-style audible"
+    );
+    assert_eq!(
+        read(shell(home).env("INPUTRC", home.join(".config/readline/inputrc"))),
+        "set bell-style visible"
+    );
+}
+
+#[test]
+fn requote_defun_is_listed_once_and_can_be_bound() {
+    let dir = tempfile::tempdir().unwrap();
+    let name = "shell-expand-and-requote-line";
+    let out = shell(dir.path())
+        .args(["--norc", "-ic", "bind -l"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let listing = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(listing.lines().filter(|s| *s == name).count(), 1);
+    let script = format!(r#"bind '"\C-t": {name}'; bind -q {name}"#);
+    check(
+        shell(dir.path())
+            .args(["--norc", "-ic", &script])
+            .output()
+            .unwrap(),
+        format!("{name} can be invoked via \"\\C-t\".\n").as_bytes(),
+        0,
+    );
+}

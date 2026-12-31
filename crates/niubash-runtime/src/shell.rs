@@ -42,6 +42,15 @@ use crate::winuxcmd;
 
 const COMPATIBLE_SHELL_PATH_ENV: &str = "NIU_COMPATIBLE_SHELL_PATH";
 const NIU_RC_FILE: &str = ".niubashrc";
+
+fn bash_config_dir(home: &Path, config_home: Option<&Path>) -> PathBuf {
+    config_home
+        .filter(|path| path.is_absolute())
+        .map(Path::to_owned)
+        .unwrap_or_else(|| home.join(".config"))
+        .join("bash")
+}
+
 /// Niubash-native non-interactive environment file variable. Takes precedence
 /// over `BASH_ENV` so an agent shell can point at a dedicated init file.
 const NIU_ENV_VAR: &str = "NIU_ENV";
@@ -963,6 +972,14 @@ impl Shell {
         let mut session = builder
             .build()
             .map_err(|error| anyhow::anyhow!("session build failed: {error:?}"))?;
+        // The engine can encounter bind or exit before the first prompt.
+        // Install the host choices without setting INPUTRC or an EXIT trap.
+        session.set_readline_defaults(
+            &[readline::shell::SHELL_EXPAND_AND_REQUOTE_LINE],
+            readline::xdg_inputrc,
+        );
+        session
+            .set_logout_fallback(|home, config| bash_config_dir(home, config).join("bash_logout"));
         if posix_option_seed {
             session.options().set("posix", true);
         }
@@ -2540,13 +2557,8 @@ impl Shell {
     }
 
     fn bash_config_file(&self, name: &str) -> PathBuf {
-        let config = self
-            .session()
-            .variable_value("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            .unwrap_or_else(|| self.home_dir.join(".config"));
-        config.join("bash").join(name)
+        let config = self.session().variable_value("XDG_CONFIG_HOME");
+        bash_config_dir(&self.home_dir, config.as_deref().map(Path::new)).join(name)
     }
 
     /// The login profile chain starts with /etc/profile —
@@ -4040,7 +4052,10 @@ impl Shell {
             .resolved_value("INPUTRC")
             .filter(|value| !value.is_empty())
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| self.home_dir.join(".inputrc"));
+            .unwrap_or_else(|| {
+                let config = self.session().variable_value("XDG_CONFIG_HOME");
+                crate::config::default_inputrc(&self.home_dir, config.as_deref().map(Path::new))
+            });
         if inputrc.is_file() {
             let quoted = format!("'{}'", inputrc.display().to_string().replace('\'', "'\\''"));
             let _ = self.execute_line(&format!("bind -f {quoted}"));
@@ -4068,6 +4083,10 @@ impl Shell {
         applied
     }
 
+    pub fn shell_expand_line(&mut self, line: &str, history_entries: &[String]) -> Option<String> {
+        self.expand_readline_buffer(line, history_entries, false)
+    }
+
     /// Expand a line the way GNU `shell-expand-line` does
     /// (bashline.c:2982 `shell_expand_line`), for the REPL's
     /// host-command face (niubash#767): history expansion first
@@ -4090,7 +4109,12 @@ impl Shell {
     /// form (which would suppress command/process substitution) is
     /// unreachable here: prefix arguments do not travel through the
     /// host-command channel.
-    pub fn shell_expand_line(&mut self, line: &str, history_entries: &[String]) -> Option<String> {
+    pub(crate) fn expand_readline_buffer(
+        &mut self,
+        line: &str,
+        history_entries: &[String],
+        requote: bool,
+    ) -> Option<String> {
         let mut text = line.to_string();
         if self
             .session_mut()
@@ -4117,7 +4141,14 @@ impl Shell {
         // string_list rejoins with one space; globbing is not part of
         // word/string expansion. The engine owns both halves (rubash
         // Session::expand_shell_words).
-        Some(self.session().expand_shell_words(&text))
+        if requote {
+            // Requote before joining, while quoted spaces and empty words
+            // can still be distinguished from field separators.
+            let fields = self.session().expand_shell_fields(&text);
+            Some(readline::shell::requote_shell_words(&fields))
+        } else {
+            Some(self.session().expand_shell_words(&text))
+        }
     }
 
     /// GNU bash `history-expand-line` (bashline.c:2902): run only the
