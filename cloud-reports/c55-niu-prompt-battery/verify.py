@@ -72,12 +72,22 @@ def main():
     if not __debug__:
         sys.exit("Run without -O so assertions are enabled")
     primary = checked("cases.jsonl", "results.jsonl")
+    repeat = checked("cases.jsonl", "repeat-results.jsonl")
     reduced = checked("reductions.jsonl", "reduced-results.jsonl")
     all_pairs = primary | reduced
     assert len(all_pairs) == len(primary) + len(reduced)
     refs = {v["reference"] for _, v in all_pairs.values()}
     assert len(refs) == 1
-    print(refs.pop())
+    label = refs.pop()
+    assert json.loads((HERE / "environment.json").read_text())["reference"] == label
+    print(label)
+    for key, (case, first) in primary.items():
+        again = repeat[key][1]
+        assert again["reference"] == label and first["verdict"] == again["verdict"], key
+        if not case.get("clock"):
+            assert first["niu_view"] == again["niu_view"], key
+            assert first["bash_view"] == again["bash_view"], key
+    print(len(repeat), "repeat verdicts confirmed")
     differences = {k for k, (_, v) in primary.items() if v["verdict"] == "DIVERGENCE"}
     covered = set()
     for case, result in reduced.values():

@@ -1,0 +1,64 @@
+{
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) / GNU Readline rl_readline_version=0x0802, rl_library_version=8.1",
+  "platform": "Linux 6.18.64 x86_64 GNU/Linux",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "build": {
+    "niubash": "9432a81c366baecc0e9d732aca37cac77cfb7b69",
+    "rubash": "ae6bab4bb7b390ee767cba1c9457f844d78c3b97",
+    "ruline": {
+      "name": "ruline",
+      "version": "0.1.0",
+      "source": "git+https://github.com/unixwin/ruline?rev=ff34aee5504e490842b813bab2f2c32570d76610#ff34aee5504e490842b813bab2f2c32570d76610",
+      "dependencies": [
+        "arboard",
+        "crossterm 0.29.0",
+        "crossterm_winapi",
+        "fd-lock",
+        "nu-ansi-term",
+        "rustix",
+        "serde",
+        "strip-ansi-escapes",
+        "strum",
+        "unicode-segmentation",
+        "unicode-width"
+      ]
+    },
+    "lock_sha256": "89d179cf8d60b739f18fb26bc5762fde09b130752940763cdfb49530a0d5b4bd",
+    "cargo": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "command": "cargo build --locked --bin niu",
+    "result": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 6m 25s",
+    "version": "Niubash 1.5.10 — bash-compatible shell for Windows, Linux, macOS, and Android\n  rubash   git ae6bab4bb7b3\nHome: <https://unixwin.dev>\nDocs & downloads: <https://unixwin.dev>",
+    "sha256": "45efbc3b29ea5787b8eef2693903c68fa460725c5401b60b05e622047c4f87e2"
+  },
+  "bash": {
+    "path": "/bin/bash",
+    "version": "GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+    "package": "bash\t5.2.37-2+b10",
+    "sha256": "223fe8564b60636bc738b6178d3ba9a50ef7d791266b0efae6363bb716e4c47f",
+    "system_rc_sha256": "ccbe82649c573d2d5fadcd04d4fb7fe93d5d9bc473a6aa2e3e6a5ea57e6d385c"
+  },
+  "driver": {
+    "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+    "strace": "strace -- version 6.13",
+    "env": {
+      "PATH": "/usr/bin:/bin",
+      "TERM": "xterm-256color",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC0",
+      "HISTFILE": "/dev/null",
+      "NIU_NO_UPDATE_CHECK": "1"
+    },
+    "username": "agent",
+    "euid": 1000,
+    "hostname": "7bc8871d337f",
+    "inputrc": "set enable-bracketed-paste off\nset editing-mode emacs\n",
+    "rows": 24,
+    "marker": "\u001b[2J\u001b[H",
+    "exit": "exit 0\r"
+  },
+  "first_start": "2026-12-31T13:56:03.139057+00:00",
+  "last_end": "2026-12-31T13:58:02.524186+00:00",
+  "repeat_start": "2026-12-31T13:59:24.042638+00:00",
+  "repeat_end": "2026-12-31T14:02:55.299225+00:00"
+}
