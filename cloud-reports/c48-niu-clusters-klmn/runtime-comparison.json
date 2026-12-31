@@ -1,0 +1,50 @@
+{
+  "main": {
+    "targets": 1,
+    "passed": 1134,
+    "failed": 12,
+    "ignored": 4,
+    "measured": 0,
+    "filtered": 0,
+    "failures": [
+      "unittests src/lib.rs::associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+      "unittests src/lib.rs::associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+      "unittests src/lib.rs::associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+      "unittests src/lib.rs::plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+      "unittests src/lib.rs::plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+      "unittests src/lib.rs::plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+      "unittests src/lib.rs::shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch",
+      "unittests src/lib.rs::shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+    ]
+  },
+  "branch": {
+    "targets": 1,
+    "passed": 1135,
+    "failed": 11,
+    "ignored": 4,
+    "measured": 0,
+    "filtered": 0,
+    "failures": [
+      "unittests src/lib.rs::associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+      "unittests src/lib.rs::associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+      "unittests src/lib.rs::associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+      "unittests src/lib.rs::plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+      "unittests src/lib.rs::plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+      "unittests src/lib.rs::plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+      "unittests src/lib.rs::shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+    ]
+  },
+  "added": [],
+  "removed": [
+    "unittests src/lib.rs::shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch"
+  ],
+  "target_size_changes": {}
+}
