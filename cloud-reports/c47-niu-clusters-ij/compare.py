@@ -13,8 +13,9 @@ BASH = Path("/usr/bin/bash")
 def run(shell, case):
     with TemporaryDirectory() as tmp:
         home = Path(tmp)
-        env = dict(HOME=tmp, PATH="/usr/bin:/bin", LC_ALL="C", BASH_ENV=str(home / "old"))
-        (home / "old").write_text(case.init)
+        init = home / ".c47-init"
+        env = dict(HOME=tmp, PATH="/usr/bin:/bin", LC_ALL="C", BASH_ENV=str(init))
+        init.write_text(case.init)
         (home / "new").write_text(REPLACEMENT)
         if case.indirect:
             env["C47_FILE"] = env["BASH_ENV"]
