@@ -1,0 +1,101 @@
+{
+  "id": "E23",
+  "title": "Imported collection visible only under alternate root",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/plugins.md:102-128,201-202",
+  "cwd": "/workspace/c57-iy28pg3c/E23",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/E23/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "seed/niu-collection.json",
+      "bytes": "{\"schema\": \"niubash:plugin-collection@1\", \"name\": \"ocean-ink\", \"description\": \"A local palette\", \"entry\": [{\"recipe\": \"oh-my-bash\"}]}"
+    },
+    {
+      "setenv": {
+        "NIU_PLUGIN_DISTROS_ROOT": "/workspace/c57-iy28pg3c/E23/catalog"
+      }
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "distro",
+        "import",
+        "/workspace/c57-iy28pg3c/E23/seed"
+      ],
+      "stdin": "",
+      "stdout": "Imported collection 'ocean-ink' (1 recipes) \u00e2\u0080\u0094 apply with `niu plugin distro apply ocean-ink`\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "distro",
+        "list"
+      ],
+      "stdin": "",
+      "stdout": "Niubash plugin collections\n  apply installs recipes; activation stays an explicit step\n\n  minimal        built-in   completions only: bash-completion, no frameworks\n  bash-completion\n  recommended    built-in   oh-my-bash + its default theme + the standard completions + curated hooks & completion scripts (bash-preexec, complete-alias, fzf-git.sh)\n  oh-my-bash, omb-theme-robbyrussell, bash-completion, bash-preexec, complete-alias, fzf-git.sh\n  full           built-in   both frameworks + hooks + curated independent recipes (bash-preexec, complete-alias, fzf-git.sh, bash-sensible, git-flow-completion); fzf & starship are not entries \u00e2\u0080\u0094 install them with your package manager (niu downloads nothing)\n  oh-my-bash, omb-theme-robbyrussell, bash-it, bash-completion, bash-preexec, complete-alias, fzf-git.sh, bash-sensible, git-flow-completion\n  ocean-ink      imported: /workspace/c57-iy28pg3c/E23/seed A local palette\n  oh-my-bash\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "setenv": {
+        "NIU_PLUGIN_DISTROS_ROOT": "/workspace/c57-iy28pg3c/E23/other-catalog"
+      }
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "distro",
+        "list"
+      ],
+      "stdin": "",
+      "stdout": "Niubash plugin collections\n  apply installs recipes; activation stays an explicit step\n\n  minimal        built-in   completions only: bash-completion, no frameworks\n  bash-completion\n  recommended    built-in   oh-my-bash + its default theme + the standard completions + curated hooks & completion scripts (bash-preexec, complete-alias, fzf-git.sh)\n  oh-my-bash, omb-theme-robbyrussell, bash-completion, bash-preexec, complete-alias, fzf-git.sh\n  full           built-in   both frameworks + hooks + curated independent recipes (bash-preexec, complete-alias, fzf-git.sh, bash-sensible, git-flow-completion); fzf & starship are not entries \u00e2\u0080\u0094 install them with your package manager (niu downloads nothing)\n  oh-my-bash, omb-theme-robbyrussell, bash-it, bash-completion, bash-preexec, complete-alias, fzf-git.sh, bash-sensible, git-flow-completion\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 3,
+      "field": "plugin distro import success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 4,
+      "field": "plugin distro list success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 4,
+      "field": "visible",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 6,
+      "field": "plugin distro list success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 6,
+      "field": "isolated",
+      "niu": false,
+      "reference": false
+    }
+  ],
+  "verdict": "MATCH"
+}

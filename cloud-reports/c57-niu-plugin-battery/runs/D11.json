@@ -1,0 +1,72 @@
+{
+  "id": "D11",
+  "title": "Single local file with explicit id",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-quickref.md:15-41,67-73 + niu plugin --help (add)",
+  "cwd": "/workspace/c57-iy28pg3c/D11",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D11/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "one.sh",
+      "bytes": "echo 1"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D11/one.sh",
+        "--id",
+        "one"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D11/one.sh\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged one                per-file guarded source lines\nInstalled source 'one' (snapshot) into /workspace/c57-iy28pg3c/D11/home/.niubash/sources/one\nlicense unknown (depends on the file's own project) | tree sha256 46a7ec270f873222c42fb33c66a1256416696f05953f42f49f27c719891fc235\n  activate it (or single assets) with `niu plugin enable one` (wild sources pick files: `niu plugin enable one/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[\n  {\n    \"status\": {\n      \"id\": \"one\",\n      \"adapter\": \"file\",\n      \"url\": \"/workspace/c57-iy28pg3c/D11/one.sh\",\n      \"ref\": \"local\",\n      \"version\": \"snapshot\",\n      \"path\": \"/workspace/c57-iy28pg3c/D11/home/.niubash/sources/one\",\n      \"license\": \"unknown (depends on the file's own project)\",\n      \"installed_at\": \"1798725700\",\n      \"spec_enabled\": [],\n      \"adapter_display\": \"standalone bash files\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 1,\n      \"asset_kinds\": [\n        \"plugin\"\n      ]\n    },\n    \"assets\": [\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"one.sh\",\n          \"path\": \"/workspace/c57-iy28pg3c/D11/home/.niubash/sources/one/one.sh\",\n          \"tag\": \"fragment\"\n        },\n        \"enabled\": false\n      }\n    ],\n    \"activated\": false\n  }\n]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 2,
+      "field": "plugin add /workspace/c57-iy28pg3c/D11/one.sh success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "candidate names",
+      "niu": [
+        "one.sh"
+      ],
+      "reference": [
+        "one.sh"
+      ]
+    }
+  ],
+  "verdict": "MATCH"
+}

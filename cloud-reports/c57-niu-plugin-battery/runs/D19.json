@@ -1,0 +1,92 @@
+{
+  "id": "D19",
+  "title": "OMB distinguishes alias, completion, plugin and theme",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 crates/niubash-runtime/src/plugins/descriptors.rs:134-181 + docs/plugins-quickref.md:15-41,67-73",
+  "cwd": "/workspace/c57-iy28pg3c/D19",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D19/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "p/oh-my-bash.sh",
+      "bytes": ":"
+    },
+    {
+      "write": "p/plugins/rain/rain.plugin.sh",
+      "bytes": ":"
+    },
+    {
+      "write": "p/themes/storm/storm.theme.sh",
+      "bytes": ":"
+    },
+    {
+      "write": "p/completions/sand.completion.sh",
+      "bytes": ":"
+    },
+    {
+      "write": "p/aliases/cloud.aliases.sh",
+      "bytes": ":"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D19/p"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D19/p\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  activated oh-my-bash         selection materialized into the generated loader\nInstalled source 'oh-my-bash' (unknown) into /workspace/c57-iy28pg3c/D19/home/.niubash/sources/oh-my-bash\nlicense MIT | tree sha256 d1732f9bdb03ca97ddba96b1de37bdf611a3fe207c8c80e4f03b9a6ef9bd5449\n  activate it (or single assets) with `niu plugin enable oh-my-bash` (wild sources pick files: `niu plugin enable oh-my-bash/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[\n  {\n    \"status\": {\n      \"id\": \"oh-my-bash\",\n      \"adapter\": \"oh-my-bash\",\n      \"url\": \"/workspace/c57-iy28pg3c/D19/p\",\n      \"ref\": \"local\",\n      \"version\": \"unknown\",\n      \"path\": \"/workspace/c57-iy28pg3c/D19/home/.niubash/sources/oh-my-bash\",\n      \"license\": \"MIT\",\n      \"installed_at\": \"1798725701\",\n      \"spec_enabled\": [],\n      \"adapter_display\": \"oh-my-bash\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 4,\n      \"asset_kinds\": [\n        \"alias\",\n        \"completion\",\n        \"plugin\",\n        \"theme\"\n      ]\n    },\n    \"assets\": [\n      {\n        \"asset\": {\n          \"kind\": \"alias\",\n          \"name\": \"cloud\",\n          \"path\": \"/workspace/c57-iy28pg3c/D19/home/.niubash/sources/oh-my-bash/aliases/cloud.aliases.sh\"\n        },\n        \"enabled\": false\n      },\n      {\n        \"asset\": {\n          \"kind\": \"completion\",\n          \"name\": \"sand\",\n          \"path\": \"/workspace/c57-iy28pg3c/D19/home/.niubash/sources/oh-my-bash/completions/sand.completion.sh\"\n        },\n        \"enabled\": false\n      },\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"rain\",\n          \"path\": \"/workspace/c57-iy28pg3c/D19/home/.niubash/sources/oh-my-bash/plugins/rain/rain.plugin.sh\"\n        },\n        \"enabled\": false\n      },\n      {\n        \"asset\": {\n          \"kind\": \"theme\",\n          \"name\": \"storm\",\n          \"path\": \"/workspace/c57-iy28pg3c/D19/home/.niubash/sources/oh-my-bash/themes/storm/storm.theme.sh\"\n        },\n        \"enabled\": false\n      }\n    ],\n    \"activated\": true\n  }\n]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 6,
+      "field": "plugin add /workspace/c57-iy28pg3c/D19/p success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 7,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 7,
+      "field": "kinds",
+      "niu": {
+        "cloud": "alias",
+        "sand": "completion",
+        "rain": "plugin",
+        "storm": "theme"
+      },
+      "reference": {
+        "rain": "plugin",
+        "storm": "theme",
+        "sand": "completion",
+        "cloud": "alias"
+      }
+    }
+  ],
+  "verdict": "MATCH"
+}

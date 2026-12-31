@@ -1,0 +1,92 @@
+{
+  "id": "D06",
+  "title": "Installer and test files remain visible",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-quickref.md:15-41,67-73 + crates/niubash-runtime/src/plugins/descriptors_enumerate.rs:48-61,89-110,161-166",
+  "cwd": "/workspace/c57-iy28pg3c/D06",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D06/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "p/tests/ok.sh",
+      "bytes": ":"
+    },
+    {
+      "write": "p/install.sh",
+      "bytes": "#!/bin/sh"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D06/p"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D06/p\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged p                  per-file guarded source lines\nInstalled source 'p' (snapshot) into /workspace/c57-iy28pg3c/D06/home/.niubash/sources/p\nlicense unknown (depends on the file's own project) | tree sha256 7c8c22e706c4259a15544dfe46b97ad9ac9088af8e5bf444861e77ba5283e9ea\n  activate it (or single assets) with `niu plugin enable p` (wild sources pick files: `niu plugin enable p/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[\n  {\n    \"status\": {\n      \"id\": \"p\",\n      \"adapter\": \"file\",\n      \"url\": \"/workspace/c57-iy28pg3c/D06/p\",\n      \"ref\": \"local\",\n      \"version\": \"snapshot\",\n      \"path\": \"/workspace/c57-iy28pg3c/D06/home/.niubash/sources/p\",\n      \"license\": \"unknown (depends on the file's own project)\",\n      \"installed_at\": \"1798725700\",\n      \"spec_enabled\": [],\n      \"adapter_display\": \"standalone bash files\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 2,\n      \"asset_kinds\": [\n        \"plugin\"\n      ]\n    },\n    \"assets\": [\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"install.sh\",\n          \"path\": \"/workspace/c57-iy28pg3c/D06/home/.niubash/sources/p/install.sh\",\n          \"tag\": \"installer/test-like \u00e2\u0080\u0094 review before sourcing\"\n        },\n        \"enabled\": false\n      },\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"tests/ok.sh\",\n          \"path\": \"/workspace/c57-iy28pg3c/D06/home/.niubash/sources/p/tests/ok.sh\",\n          \"tag\": \"installer/test-like \u00e2\u0080\u0094 review before sourcing\"\n        },\n        \"enabled\": false\n      }\n    ],\n    \"activated\": false\n  }\n]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 3,
+      "field": "plugin add /workspace/c57-iy28pg3c/D06/p success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 4,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 4,
+      "field": "name, tag, selected",
+      "niu": [
+        [
+          "install.sh",
+          "installer/test-like \u2014 review before sourcing",
+          false
+        ],
+        [
+          "tests/ok.sh",
+          "installer/test-like \u2014 review before sourcing",
+          false
+        ]
+      ],
+      "reference": [
+        [
+          "install.sh",
+          "installer/test-like \u2014 review before sourcing",
+          false
+        ],
+        [
+          "tests/ok.sh",
+          "installer/test-like \u2014 review before sourcing",
+          false
+        ]
+      ]
+    }
+  ],
+  "verdict": "MATCH"
+}

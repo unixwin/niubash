@@ -1,0 +1,72 @@
+{
+  "id": "D09",
+  "title": "Reject tree without a sourceable file",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-guide.md:257-258",
+  "cwd": "/workspace/c57-iy28pg3c/D09",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D09/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "p/guide.txt",
+      "bytes": "echo ignored"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D09/p"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D09/p\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  failed /workspace/c57-iy28pg3c/D09/p no supported plugin manager detected in '/workspace/c57-iy28pg3c/D09/p' and no sourceable *.sh/*.bash files or extension-less shebang scripts either; supported plugin-manager sources: oh-my-bash, bash-it, bash-completion, bpkg\n",
+      "stderr": "niu: could not install '/workspace/c57-iy28pg3c/D09/p': no supported plugin manager detected in '/workspace/c57-iy28pg3c/D09/p' and no sourceable *.sh/*.bash files or extension-less shebang scripts either; supported plugin-manager sources: oh-my-bash, bash-it, bash-completion, bpkg (spec declaration rolled back)\n",
+      "exit": 1
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 2,
+      "field": "plugin add /workspace/c57-iy28pg3c/D09/p success",
+      "niu": false,
+      "reference": false
+    },
+    {
+      "after": 2,
+      "field": "diagnosis",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "installation",
+      "niu": [],
+      "reference": []
+    }
+  ],
+  "verdict": "MATCH"
+}

@@ -1,0 +1,49 @@
+{
+  "id": "D02",
+  "title": "Discover advertises managers without installing",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/advanced-usage.md:469-512",
+  "cwd": "/workspace/c57-iy28pg3c/D02",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D02/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "discover"
+      ],
+      "stdin": "",
+      "stdout": "Niubash plugin ecosystem\n  read-only overview \u00e2\u0080\u0094 nothing is installed, sourced, or changed\n\nPlugin sources (external plugin managers)\n  (none installed)\n\nAvailable sources\n  oh-my-bash       MIT                bash framework: 80+ themes, plugins and aliases\n  niu plugin add oh-my-bash   (https://github.com/ohmybash/oh-my-bash.git)\n  bash-it          MIT                bash framework: community aliases, plugins, completions, themes\n  niu plugin add bash-it   (https://github.com/Bash-it/bash-it.git)\n  bash-completion  GPL-2.0-or-later   the standard bash completion library (fetched on demand; GPL-2.0+)\n  niu plugin add bash-completion   (https://github.com/scop/bash-completion.git)\n  bpkg package     varies (per package) bash package managed by bpkg (niu adopts an installed tree)\n  niu plugin add bpkg --path <dir>   (install with bpkg itself (`bpkg install <user/repo>`), then adopt the tree with `niu plugin add bpkg --path <dir>`)\n\nThemes (from installed sources)\n  (none yet \u00e2\u0080\u0094 install a source with `niu plugin add`)\n\nThemes render through the bash-compatible PS1 channel; the built-in plugin/theme stack is retired (niubash#145).\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 1,
+      "field": "plugin discover success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 1,
+      "field": "catalog names",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 1,
+      "field": "home entries",
+      "niu": [],
+      "reference": []
+    }
+  ],
+  "verdict": "MATCH"
+}

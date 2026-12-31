@@ -1,0 +1,43 @@
+{
+  "id": "D25",
+  "title": "UI refuses pipes and suggests CLI",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/plugins.md:171-178,198-200",
+  "cwd": "/workspace/c57-iy28pg3c/D25",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D25/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "ui"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "stderr": "niu: niu plugin ui needs an interactive terminal; the same verbs exist on the CLI: niu plugin update <id> \u00c2\u00b7 niu plugin rollback <id> \u00c2\u00b7 niu plugin enable <id> \u00c2\u00b7 niu plugin disable <id> \u00c2\u00b7 niu plugin source remove <id> \u00c2\u00b7 niu plugin add <id> \u00c2\u00b7 niu plugin distro apply <name> \u00c2\u00b7 niu plugin sync\n",
+      "exit": 1
+    }
+  ],
+  "checks": [
+    {
+      "after": 1,
+      "field": "plugin ui success",
+      "niu": false,
+      "reference": false
+    },
+    {
+      "after": 1,
+      "field": "repair",
+      "niu": true,
+      "reference": true
+    }
+  ],
+  "verdict": "MATCH"
+}

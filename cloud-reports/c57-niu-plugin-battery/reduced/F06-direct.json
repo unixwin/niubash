@@ -1,0 +1,70 @@
+{
+  "id": "F06-direct",
+  "title": "Malformed conditional at EOF",
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "cwd": "/workspace/c57-reduced-2cal5ux1/F06-direct",
+  "environment": {
+    "HOME": "/workspace/c57-reduced-2cal5ux1/F06-direct/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "x",
+      "bytes": "if"
+    },
+    {
+      "snapshot": {
+        "home/.niubash/plugins.json": null,
+        "home/.niubash/generated/plugins.niu": null,
+        "home/.niubashrc": null
+      }
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-c",
+        ". ./x"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "stderr": "./x: line 2: syntax error: unexpected end of file from `if' command on line 1\n",
+      "exit": 2
+    },
+    {
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--norc",
+        "-c",
+        ". ./x"
+      ],
+      "stdin": "",
+      "stdout": "",
+      "stderr": "./x: line 2: syntax error: unexpected end of file\n",
+      "exit": 2
+    }
+  ],
+  "checks": [
+    {
+      "after": 4,
+      "field": "pipe bytes and exit",
+      "niu": {
+        "stdout": "",
+        "stderr": "./x: line 2: syntax error: unexpected end of file from `if' command on line 1\n",
+        "exit": 2
+      },
+      "reference": {
+        "stdout": "",
+        "stderr": "./x: line 2: syntax error: unexpected end of file\n",
+        "exit": 2
+      }
+    }
+  ],
+  "verdict": "DIVERGENCE",
+  "parent": "F06"
+}

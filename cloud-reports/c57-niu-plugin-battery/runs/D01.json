@@ -1,0 +1,44 @@
+{
+  "id": "D01",
+  "title": "Empty home has no installed sources",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-quickref.md:15-41,67-73",
+  "cwd": "/workspace/c57-iy28pg3c/D01",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D01/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 1,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 1,
+      "field": "inventory",
+      "niu": [],
+      "reference": []
+    }
+  ],
+  "verdict": "MATCH"
+}

@@ -1,0 +1,171 @@
+{
+  "id": "D27",
+  "title": "Open installed section and return with Esc",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/src/plugins.md:171-178,198-200",
+  "cwd": "/workspace/c57-iy28pg3c/D27",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D27/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "tangerine/x.sh",
+      "bytes": ":"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D27/tangerine"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D27/tangerine\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged tangerine          per-file guarded source lines\nInstalled source 'tangerine' (snapshot) into /workspace/c57-iy28pg3c/D27/home/.niubash/sources/tangerine\nlicense unknown (depends on the file's own project) | tree sha256 4f937adced7a2b71a95a5e72d5d6c08e4fb67d0f21384b59135815844bc6f52b\n  activate it (or single assets) with `niu plugin enable tangerine` (wild sources pick files: `niu plugin enable tangerine/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "ui"
+      ],
+      "keys": [
+        "j",
+        "\r",
+        "\u001b",
+        "\u001b"
+      ],
+      "combined": {
+        "writes": [
+          {
+            "after": {
+              "pty": 629
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "pty": 629
+            },
+            "input": "j"
+          },
+          {
+            "after": {
+              "pty": 1109
+            },
+            "input": "\r"
+          },
+          {
+            "after": {
+              "pty": 1393
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "pty": 1393
+            },
+            "input": "\u001b"
+          },
+          {
+            "after": {
+              "pty": 2028
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "pty": 2028
+            },
+            "input": "\u001b"
+          }
+        ],
+        "exit": 0,
+        "pty": "\u001b[?25l\n  Plugins \u00e2\u0080\u0094 pick a section\n  CLI equivalents: niu plugin update <id> \u00c2\u00b7 niu plugin rollback <id> \u00c2\u00b7 niu plugin enable <id> \u00c2\u00b7 niu plugin disable <id> \u00c2\u00b7 niu plug\u001b[0m\n\n  \u001b[7m \u00e2\u0097\u0086 1) Needs repair \u00e2\u0080\u0094 sources whose tree is missing  (none) \u001b[0m\n    2) Installed & ready \u00e2\u0080\u0094 sources  [1] \n    3) Recipes \u00e2\u0080\u0094 managers (not installed)  [4] \n    4) Recipes \u00e2\u0080\u0094 prompts (not installed)  [3] \n    5) Recipes \u00e2\u0080\u0094 plugins (not installed)  [14] \n    6) Collections \u00e2\u0080\u0094 apply installs  [3] \n    7) Global verbs  [1]    \n    8) Quit                 \n\n  \u001b[2m\u00e2\u0086\u0091\u00e2\u0086\u0093 navigate  1-9 jump  Enter confirm  Esc defaults  Ctrl+C quit\u001b[0m\n\n\n\u001b[6n\u001b[4A\u001b[1G\u001b[2K    1) Needs repair \u00e2\u0080\u0094 sources whose tree is missing  (none) \u001b[1B\u001b[1G\u001b[2K  \u001b[7m \u00e2\u0097\u0086 2) Installed & ready \u00e2\u0080\u0094 sources  [1] \u001b[0m\u001b[1B\u001b[1G\u001b[2K    3) Recipes \u00e2\u0080\u0094 managers (not installed)  [4] \u001b[1B\u001b[1G\u001b[2K    4) Recipes \u00e2\u0080\u0094 prompts (not installed)  [3] \u001b[1B\u001b[1G\u001b[2K    5) Recipes \u00e2\u0080\u0094 plugins (not installed)  [14] \u001b[1B\u001b[1G\u001b[2K    6) Collections \u00e2\u0080\u0094 apply installs  [3] \u001b[1B\u001b[1G\u001b[2K    7) Global verbs  [1]    \u001b[1B\u001b[1G\u001b[2K    8) Quit                 \u001b[1B\u001b[1G\u001b[3B\u001b[1G\u001b[1B\u001b[1G\u001b[?25h\u001b[?25l\n  Installed & ready \u00e2\u0080\u0094 sources\n  Enter opens the verb menu for the highlighted row \u00c2\u00b7 Esc goes back\n\n  \u001b[7m \u00e2\u0097\u0086 1) [\u001b[32mready\u001b[0m] tangerine \u00e2\u0080\u0094 snapshot \u00c2\u00b7 standalone bash files \u001b[0m\n\n  \u001b[2m\u00e2\u0086\u0091\u00e2\u0086\u0093 navigate  1-9 jump  Enter confirm  Esc defaults  Ctrl+C quit\u001b[0m\n\n\n\u001b[6n\u001b[?25h\u001b[?25l\n  Plugins \u00e2\u0080\u0094 pick a section\n  CLI equivalents: niu plugin update <id> \u00c2\u00b7 niu plugin rollback <id> \u00c2\u00b7 niu plugin enable <id> \u00c2\u00b7 niu plugin disable <id> \u00c2\u00b7 niu plug\u001b[0m\n\n  \u001b[7m \u00e2\u0097\u0086 1) Needs repair \u00e2\u0080\u0094 sources whose tree is missing  (none) \u001b[0m\n    2) Installed & ready \u00e2\u0080\u0094 sources  [1] \n    3) Recipes \u00e2\u0080\u0094 managers (not installed)  [4] \n    4) Recipes \u00e2\u0080\u0094 prompts (not installed)  [3] \n    5) Recipes \u00e2\u0080\u0094 plugins (not installed)  [14] \n    6) Collections \u00e2\u0080\u0094 apply installs  [3] \n    7) Global verbs  [1]    \n    8) Quit                 \n\n  \u001b[2m\u00e2\u0086\u0091\u00e2\u0086\u0093 navigate  1-9 jump  Enter confirm  Esc defaults  Ctrl+C quit\u001b[0m\n\n\n\u001b[6n\u001b[?25h"
+      },
+      "split": {
+        "writes": [
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 645
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 645
+            },
+            "input": "j"
+          },
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 1125
+            },
+            "input": "\r"
+          },
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 1418
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 1418
+            },
+            "input": "\u001b"
+          },
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 2069
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 2069
+            },
+            "input": "\u001b"
+          }
+        ],
+        "exit": 0,
+        "stderr": "",
+        "stdout": "\u001b[?25l\r\n  Plugins \u00e2\u0080\u0094 pick a section\r\n  CLI equivalents: niu plugin update <id> \u00c2\u00b7 niu plugin rollback <id> \u00c2\u00b7 niu plugin enable <id> \u00c2\u00b7 niu plugin disable <id> \u00c2\u00b7 niu plug\u001b[0m\r\n\r\n  \u001b[7m \u00e2\u0097\u0086 1) Needs repair \u00e2\u0080\u0094 sources whose tree is missing  (none) \u001b[0m\r\n    2) Installed & ready \u00e2\u0080\u0094 sources  [1] \r\n    3) Recipes \u00e2\u0080\u0094 managers (not installed)  [4] \r\n    4) Recipes \u00e2\u0080\u0094 prompts (not installed)  [3] \r\n    5) Recipes \u00e2\u0080\u0094 plugins (not installed)  [14] \r\n    6) Collections \u00e2\u0080\u0094 apply installs  [3] \r\n    7) Global verbs  [1]    \r\n    8) Quit                 \r\n\r\n  \u001b[2m\u00e2\u0086\u0091\u00e2\u0086\u0093 navigate  1-9 jump  Enter confirm  Esc defaults  Ctrl+C quit\u001b[0m\r\n\r\n\r\n\u001b[6n\u001b[4A\u001b[1G\u001b[2K    1) Needs repair \u00e2\u0080\u0094 sources whose tree is missing  (none) \u001b[1B\u001b[1G\u001b[2K  \u001b[7m \u00e2\u0097\u0086 2) Installed & ready \u00e2\u0080\u0094 sources  [1] \u001b[0m\u001b[1B\u001b[1G\u001b[2K    3) Recipes \u00e2\u0080\u0094 managers (not installed)  [4] \u001b[1B\u001b[1G\u001b[2K    4) Recipes \u00e2\u0080\u0094 prompts (not installed)  [3] \u001b[1B\u001b[1G\u001b[2K    5) Recipes \u00e2\u0080\u0094 plugins (not installed)  [14] \u001b[1B\u001b[1G\u001b[2K    6) Collections \u00e2\u0080\u0094 apply installs  [3] \u001b[1B\u001b[1G\u001b[2K    7) Global verbs  [1]    \u001b[1B\u001b[1G\u001b[2K    8) Quit                 \u001b[1B\u001b[1G\u001b[3B\u001b[1G\u001b[1B\u001b[1G\u001b[?25h\u001b[?25l\r\n  Installed & ready \u00e2\u0080\u0094 sources\r\n  Enter opens the verb menu for the highlighted row \u00c2\u00b7 Esc goes back\r\n\r\n  \u001b[7m \u00e2\u0097\u0086 1) [\u001b[32mready\u001b[0m] tangerine \u00e2\u0080\u0094 snapshot \u00c2\u00b7 standalone bash files \u001b[0m\r\n\r\n  \u001b[2m\u00e2\u0086\u0091\u00e2\u0086\u0093 navigate  1-9 jump  Enter confirm  Esc defaults  Ctrl+C quit\u001b[0m\r\n\r\n\r\n\u001b[6n\u001b[?25h\u001b[?25l\r\n  Plugins \u00e2\u0080\u0094 pick a section\r\n  CLI equivalents: niu plugin update <id> \u00c2\u00b7 niu plugin rollback <id> \u00c2\u00b7 niu plugin enable <id> \u00c2\u00b7 niu plugin disable <id> \u00c2\u00b7 niu plug\u001b[0m\r\n\r\n  \u001b[7m \u00e2\u0097\u0086 1) Needs repair \u00e2\u0080\u0094 sources whose tree is missing  (none) \u001b[0m\r\n    2) Installed & ready \u00e2\u0080\u0094 sources  [1] \r\n    3) Recipes \u00e2\u0080\u0094 managers (not installed)  [4] \r\n    4) Recipes \u00e2\u0080\u0094 prompts (not installed)  [3] \r\n    5) Recipes \u00e2\u0080\u0094 plugins (not installed)  [14] \r\n    6) Collections \u00e2\u0080\u0094 apply installs  [3] \r\n    7) Global verbs  [1]    \r\n    8) Quit                 \r\n\r\n  \u001b[2m\u00e2\u0086\u0091\u00e2\u0086\u0093 navigate  1-9 jump  Enter confirm  Esc defaults  Ctrl+C quit\u001b[0m\r\n\r\n\r\n\u001b[6n\u001b[?25h"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "after": 2,
+      "field": "plugin add /workspace/c57-iy28pg3c/D27/tangerine success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "installed row",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "exit",
+      "niu": 0,
+      "reference": 0
+    }
+  ],
+  "verdict": "MATCH"
+}

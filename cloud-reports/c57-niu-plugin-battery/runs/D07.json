@@ -1,0 +1,100 @@
+{
+  "id": "D07",
+  "title": "Visible extensionless shebang versus README and hidden entry",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-quickref.md:15-41,67-73 + crates/niubash-runtime/src/plugins/descriptors_enumerate.rs:48-61,89-110,161-166",
+  "cwd": "/workspace/c57-iy28pg3c/D07",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D07/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "p/color",
+      "bytes": "#!/bin/sh\n:"
+    },
+    {
+      "write": "p/README",
+      "bytes": "notes"
+    },
+    {
+      "write": "p/.hidden",
+      "bytes": "#!/bin/sh\n:"
+    },
+    {
+      "write": "p/other.sh",
+      "bytes": ":"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D07/p"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D07/p\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged p                  per-file guarded source lines\nInstalled source 'p' (snapshot) into /workspace/c57-iy28pg3c/D07/home/.niubash/sources/p\nlicense unknown (depends on the file's own project) | tree sha256 15e4d7fe5f6b7c92d7ca012511cd6b3b0ded3e408c124bb1cb77ce2e1ca53b73\n  activate it (or single assets) with `niu plugin enable p` (wild sources pick files: `niu plugin enable p/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[\n  {\n    \"status\": {\n      \"id\": \"p\",\n      \"adapter\": \"file\",\n      \"url\": \"/workspace/c57-iy28pg3c/D07/p\",\n      \"ref\": \"local\",\n      \"version\": \"snapshot\",\n      \"path\": \"/workspace/c57-iy28pg3c/D07/home/.niubash/sources/p\",\n      \"license\": \"unknown (depends on the file's own project)\",\n      \"installed_at\": \"1798725700\",\n      \"spec_enabled\": [],\n      \"adapter_display\": \"standalone bash files\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 2,\n      \"asset_kinds\": [\n        \"plugin\"\n      ]\n    },\n    \"assets\": [\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"color\",\n          \"path\": \"/workspace/c57-iy28pg3c/D07/home/.niubash/sources/p/color\",\n          \"tag\": \"script\"\n        },\n        \"enabled\": false\n      },\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"other.sh\",\n          \"path\": \"/workspace/c57-iy28pg3c/D07/home/.niubash/sources/p/other.sh\",\n          \"tag\": \"fragment\"\n        },\n        \"enabled\": false\n      }\n    ],\n    \"activated\": false\n  }\n]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 5,
+      "field": "plugin add /workspace/c57-iy28pg3c/D07/p success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 6,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 6,
+      "field": "name, tag, selected",
+      "niu": [
+        [
+          "color",
+          "script",
+          false
+        ],
+        [
+          "other.sh",
+          "fragment",
+          false
+        ]
+      ],
+      "reference": [
+        [
+          "color",
+          "script",
+          false
+        ],
+        [
+          "other.sh",
+          "fragment",
+          false
+        ]
+      ]
+    }
+  ],
+  "verdict": "MATCH"
+}

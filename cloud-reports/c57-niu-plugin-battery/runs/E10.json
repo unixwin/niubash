@@ -1,0 +1,105 @@
+{
+  "id": "E10",
+  "title": "Alternate spec used by add, enable and disable",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-guide.md:340-347 + docs/src/plugins.md:39-57",
+  "cwd": "/workspace/c57-iy28pg3c/E10",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/E10/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "setenv": {
+        "NIU_PLUGIN_SPEC": "/workspace/c57-iy28pg3c/E10/config/spec.json"
+      }
+    },
+    {
+      "write": "p/x.sh",
+      "bytes": "COLOR=jade\n"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/E10/p"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/E10/p\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged p                  per-file guarded source lines\nInstalled source 'p' (snapshot) into /workspace/c57-iy28pg3c/E10/home/.niubash/sources/p\nlicense unknown (depends on the file's own project) | tree sha256 0efa58a34391e8350930358cb47b51950188e9b2dbdfbfbe7e765fea10d0d018\n  activate it (or single assets) with `niu plugin enable p` (wild sources pick files: `niu plugin enable p/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "enable",
+        "p/x.sh"
+      ],
+      "stdin": "",
+      "stdout": "Enabled: 'x.sh' (p) declared in the spec; synced through the manager's own selection\n  undo: niu plugin disable p/x.sh\n  restart niu (or reload ~/.niubashrc) for the change to take effect\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "disable",
+        "p/x.sh"
+      ],
+      "stdin": "",
+      "stdout": "Disabled: 'x.sh' (p) removed from the spec and the selection\n  undo: niu plugin enable p/x.sh\n  restart niu (or reload ~/.niubashrc) for the change to take effect\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 3,
+      "field": "plugin add /workspace/c57-iy28pg3c/E10/p success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 4,
+      "field": "plugin enable p/x.sh success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 4,
+      "field": "alt selection",
+      "niu": [
+        "x.sh"
+      ],
+      "reference": [
+        "x.sh"
+      ]
+    },
+    {
+      "after": 5,
+      "field": "plugin disable p/x.sh success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 5,
+      "field": "disabled",
+      "niu": [],
+      "reference": []
+    },
+    {
+      "after": 5,
+      "field": "default spec untouched",
+      "niu": null,
+      "reference": null
+    }
+  ],
+  "verdict": "MATCH"
+}

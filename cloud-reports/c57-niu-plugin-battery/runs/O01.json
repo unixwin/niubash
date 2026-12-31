@@ -1,0 +1,261 @@
+{
+  "id": "O01",
+  "title": "Reverse add order versus source id order",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 crates/niubash-runtime/src/plugins/assets_generation.rs:242-247 + docs/src/plugins.md:39-57",
+  "cwd": "/workspace/c57-iy28pg3c/O01",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/O01/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "zeta/x.sh",
+      "bytes": "echo \"@57|zeta\"\n"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/O01/zeta"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/O01/zeta\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged zeta               per-file guarded source lines\nInstalled source 'zeta' (snapshot) into /workspace/c57-iy28pg3c/O01/home/.niubash/sources/zeta\nlicense unknown (depends on the file's own project) | tree sha256 212fe4d521ec8cd00dcf4966784f7edca87f8fa76112ce1b4b2aadeca9722536\n  activate it (or single assets) with `niu plugin enable zeta` (wild sources pick files: `niu plugin enable zeta/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "enable",
+        "zeta/x.sh"
+      ],
+      "stdin": "",
+      "stdout": "Enabled: 'x.sh' (zeta) declared in the spec; synced through the manager's own selection\n  undo: niu plugin disable zeta/x.sh\n  restart niu (or reload ~/.niubashrc) for the change to take effect\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "write": "beta/x.sh",
+      "bytes": "echo \"@57|beta\"\n"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/O01/beta"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/O01/beta\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged zeta               per-file guarded source lines\n  unchanged beta               per-file guarded source lines\nInstalled source 'beta' (snapshot) into /workspace/c57-iy28pg3c/O01/home/.niubash/sources/beta\nlicense unknown (depends on the file's own project) | tree sha256 f08f49459a31f1a04a1cd503b738e9a92db07457ecfc200098177cfad0e55c56\n  activate it (or single assets) with `niu plugin enable beta` (wild sources pick files: `niu plugin enable beta/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "enable",
+        "beta/x.sh"
+      ],
+      "stdin": "",
+      "stdout": "Enabled: 'x.sh' (beta) declared in the spec; synced through the manager's own selection\n  undo: niu plugin disable beta/x.sh\n  restart niu (or reload ~/.niubashrc) for the change to take effect\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "write": "alpha/x.sh",
+      "bytes": "echo \"@57|alpha\"\n"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/O01/alpha"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/O01/alpha\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged zeta               per-file guarded source lines\n  unchanged beta               per-file guarded source lines\n  unchanged alpha              per-file guarded source lines\nInstalled source 'alpha' (snapshot) into /workspace/c57-iy28pg3c/O01/home/.niubash/sources/alpha\nlicense unknown (depends on the file's own project) | tree sha256 72f72ebf5d7985b258cfe4da9d415dd89d42bac3e1772ce5e14a225a4d29dd56\n  activate it (or single assets) with `niu plugin enable alpha` (wild sources pick files: `niu plugin enable alpha/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "enable",
+        "alpha/x.sh"
+      ],
+      "stdin": "",
+      "stdout": "Enabled: 'x.sh' (alpha) declared in the spec; synced through the manager's own selection\n  undo: niu plugin disable alpha/x.sh\n  restart niu (or reload ~/.niubashrc) for the change to take effect\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "write": "home/.niubashrc",
+      "bytes": "PS1='C57> '\n"
+    },
+    {
+      "snapshot": {
+        "home/.niubash/plugins.json": "{\n  \"schema\": \"niubash:plugin-spec@0.1.0\",\n  \"sources\": [\n    {\n      \"target\": \"/workspace/c57-iy28pg3c/O01/zeta\",\n      \"id\": \"zeta\",\n      \"enable\": [\n        \"x.sh\"\n      ]\n    },\n    {\n      \"target\": \"/workspace/c57-iy28pg3c/O01/beta\",\n      \"id\": \"beta\",\n      \"enable\": [\n        \"x.sh\"\n      ]\n    },\n    {\n      \"target\": \"/workspace/c57-iy28pg3c/O01/alpha\",\n      \"id\": \"alpha\",\n      \"enable\": [\n        \"x.sh\"\n      ]\n    }\n  ]\n}\n",
+        "home/.niubash/generated/plugins.niu": "# niubash generated plugin loader \u2014 DO NOT EDIT (regenerated by `niu plugin` verbs).\n# schema: niubash:plugin-loader@1\n# generated from ~/.niubash/plugins.json + ~/.niubash/sources/registry.json\n# sourced by the host BEFORE the user rc; user overrides win.\n# superseded managed-block markers (double-execution guard, niubash#359):\n#   superseded-marker: # <<< niu source alpha <<<\n#   superseded-marker: # <<< niu source beta <<<\n#   superseded-marker: # <<< niu source zeta <<<\n#   superseded-marker: # >>> niu source alpha (managed by `niu plugin enable/disable`) >>>\n#   superseded-marker: # >>> niu source beta (managed by `niu plugin enable/disable`) >>>\n#   superseded-marker: # >>> niu source zeta (managed by `niu plugin enable/disable`) >>>\n\n# --- niu plugin source: alpha ---\nif [ -f \"${NIU_PLUGIN_SOURCES_ROOT:-$HOME/.niubash/sources}/alpha/x.sh\" ]; then\n  . \"${NIU_PLUGIN_SOURCES_ROOT:-$HOME/.niubash/sources}/alpha/x.sh\"\nfi\n# --- end niu plugin source: alpha ---\n# --- niu plugin source: beta ---\nif [ -f \"${NIU_PLUGIN_SOURCES_ROOT:-$HOME/.niubash/sources}/beta/x.sh\" ]; then\n  . \"${NIU_PLUGIN_SOURCES_ROOT:-$HOME/.niubash/sources}/beta/x.sh\"\nfi\n# --- end niu plugin source: beta ---\n# --- niu plugin source: zeta ---\nif [ -f \"${NIU_PLUGIN_SOURCES_ROOT:-$HOME/.niubash/sources}/zeta/x.sh\" ]; then\n  . \"${NIU_PLUGIN_SOURCES_ROOT:-$HOME/.niubash/sources}/zeta/x.sh\"\nfi\n# --- end niu plugin source: zeta ---\n",
+        "home/.niubashrc": "PS1='C57> '\n"
+      }
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "keys": [
+        "echo \"@57\"\"|live\"",
+        "\r"
+      ],
+      "combined": {
+        "writes": [
+          {
+            "after": {
+              "pty": 65
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "pty": 138
+            },
+            "input": "echo \"@57\"\"|live\""
+          },
+          {
+            "after": {
+              "pty": 138
+            },
+            "input": "\r"
+          },
+          {
+            "after": {
+              "pty": 287
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "pty": 360
+            },
+            "input": "exit\r"
+          }
+        ],
+        "exit": 0,
+        "pty": "Niubash 1.5.10\r\n@57|alpha\r\n@57|beta\r\n@57|zeta\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mecho\u001b[0m \u001b[33m\"@57\"\"|live\"\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l@57|live\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l"
+      },
+      "split": {
+        "writes": [
+          {
+            "after": {
+              "stderr": 0,
+              "stdout": 59
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "stderr": 79,
+              "stdout": 59
+            },
+            "input": "echo \"@57\"\"|live\""
+          },
+          {
+            "after": {
+              "stderr": 79,
+              "stdout": 59
+            },
+            "input": "\r"
+          },
+          {
+            "after": {
+              "stderr": 198,
+              "stdout": 89
+            },
+            "input": "\u001b[5;1R"
+          },
+          {
+            "after": {
+              "stderr": 271,
+              "stdout": 89
+            },
+            "input": "exit\r"
+          }
+        ],
+        "exit": 0,
+        "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mecho\u001b[0m \u001b[33m\"@57\"\"|live\"\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[5;1H\u001b[J\u001b[92mC57> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+        "stdout": "Niubash 1.5.10\r\n@57|alpha\r\n@57|beta\r\n@57|zeta\r\n\u001b[?2004h\u001b[6n\u001b[?2004l@57|live\r\n\u001b[?2004h\u001b[6n\u001b[?2004l"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "after": 2,
+      "field": "plugin add /workspace/c57-iy28pg3c/O01/zeta success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "plugin enable zeta/x.sh success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 5,
+      "field": "plugin add /workspace/c57-iy28pg3c/O01/beta success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 6,
+      "field": "plugin enable beta/x.sh success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 8,
+      "field": "plugin add /workspace/c57-iy28pg3c/O01/alpha success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 9,
+      "field": "plugin enable alpha/x.sh success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 12,
+      "field": "PTY records and exit",
+      "niu": {
+        "records": [
+          "alpha",
+          "beta",
+          "zeta",
+          "live"
+        ],
+        "exit": 0
+      },
+      "reference": {
+        "records": [
+          "alpha",
+          "beta",
+          "zeta",
+          "live"
+        ],
+        "exit": 0
+      }
+    }
+  ],
+  "verdict": "MATCH"
+}

@@ -1,0 +1,72 @@
+{
+  "id": "D14",
+  "title": "Bash-it without composure falls back to file",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-quickref.md:15-41,67-73",
+  "cwd": "/workspace/c57-iy28pg3c/D14",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D14/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "p/bash_it.sh",
+      "bytes": ":"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D14/p"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D14/p\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged p                  per-file guarded source lines\nInstalled source 'p' (snapshot) into /workspace/c57-iy28pg3c/D14/home/.niubash/sources/p\nlicense unknown (depends on the file's own project) | tree sha256 9a520737d83d44641425cad56008cf2f24bdecf45332b7d8c397abbb49dd659e\n  activate it (or single assets) with `niu plugin enable p` (wild sources pick files: `niu plugin enable p/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[\n  {\n    \"status\": {\n      \"id\": \"p\",\n      \"adapter\": \"file\",\n      \"url\": \"/workspace/c57-iy28pg3c/D14/p\",\n      \"ref\": \"local\",\n      \"version\": \"snapshot\",\n      \"path\": \"/workspace/c57-iy28pg3c/D14/home/.niubash/sources/p\",\n      \"license\": \"unknown (depends on the file's own project)\",\n      \"installed_at\": \"1798725700\",\n      \"spec_enabled\": [],\n      \"adapter_display\": \"standalone bash files\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 1,\n      \"asset_kinds\": [\n        \"plugin\"\n      ]\n    },\n    \"assets\": [\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"bash_it.sh\",\n          \"path\": \"/workspace/c57-iy28pg3c/D14/home/.niubash/sources/p/bash_it.sh\",\n          \"tag\": \"fragment\"\n        },\n        \"enabled\": false\n      }\n    ],\n    \"activated\": false\n  }\n]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 2,
+      "field": "plugin add /workspace/c57-iy28pg3c/D14/p success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "adapter",
+      "niu": "file",
+      "reference": "file"
+    },
+    {
+      "after": 3,
+      "field": "install id",
+      "niu": "p",
+      "reference": "p"
+    }
+  ],
+  "verdict": "MATCH"
+}

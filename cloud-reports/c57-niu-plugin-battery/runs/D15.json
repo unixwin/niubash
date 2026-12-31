@@ -1,0 +1,72 @@
+{
+  "id": "D15",
+  "title": "bash_completion without a suffix",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-quickref.md:15-41,67-73",
+  "cwd": "/workspace/c57-iy28pg3c/D15",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D15/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "p/bash_completion",
+      "bytes": ":"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D15/p"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D15/p\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  activated bash-completion    whole-source guarded loader\nInstalled source 'bash-completion' (unknown) into /workspace/c57-iy28pg3c/D15/home/.niubash/sources/bash-completion\nlicense GPL-2.0-or-later | tree sha256 32c06c5d39bf71e6a68d7de9ac1a6ee75b98e59e56b30ee19ae3d27ba40592d2\n  activate it (or single assets) with `niu plugin enable bash-completion` (wild sources pick files: `niu plugin enable bash-completion/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[\n  {\n    \"status\": {\n      \"id\": \"bash-completion\",\n      \"adapter\": \"bash-completion\",\n      \"url\": \"/workspace/c57-iy28pg3c/D15/p\",\n      \"ref\": \"local\",\n      \"version\": \"unknown\",\n      \"path\": \"/workspace/c57-iy28pg3c/D15/home/.niubash/sources/bash-completion\",\n      \"license\": \"GPL-2.0-or-later\",\n      \"installed_at\": \"1798725700\",\n      \"spec_enabled\": [],\n      \"adapter_display\": \"bash-completion\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 0,\n      \"asset_kinds\": []\n    },\n    \"assets\": [],\n    \"activated\": true\n  }\n]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 2,
+      "field": "plugin add /workspace/c57-iy28pg3c/D15/p success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 3,
+      "field": "adapter",
+      "niu": "bash-completion",
+      "reference": "bash-completion"
+    },
+    {
+      "after": 3,
+      "field": "install id",
+      "niu": "bash-completion",
+      "reference": "bash-completion"
+    }
+  ],
+  "verdict": "MATCH"
+}

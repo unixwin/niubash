@@ -1,0 +1,112 @@
+{
+  "id": "D22",
+  "title": "Qualified choice resolves same-name collision",
+  "reference": "UNCALIBRATED niubash 1.5.10 @9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/plugins-quickref.md:15-41,67-73",
+  "cwd": "/workspace/c57-iy28pg3c/D22",
+  "environment": {
+    "HOME": "/workspace/c57-iy28pg3c/D22/home",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TERM": "xterm-256color",
+    "INPUTRC": "/dev/null",
+    "HISTFILE": "/dev/null",
+    "NIU_COMPLETION_STYLE": "gnu"
+  },
+  "steps": [
+    {
+      "write": "ocean/one.sh",
+      "bytes": ":"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D22/ocean"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D22/ocean\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged ocean              per-file guarded source lines\nInstalled source 'ocean' (snapshot) into /workspace/c57-iy28pg3c/D22/home/.niubash/sources/ocean\nlicense unknown (depends on the file's own project) | tree sha256 b134b1162670134733cb20252dfc1adfd682fd71b37d93dc3a89bd7dfe3275a1\n  activate it (or single assets) with `niu plugin enable ocean` (wild sources pick files: `niu plugin enable ocean/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "write": "river/one.sh",
+      "bytes": ":"
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "add",
+        "/workspace/c57-iy28pg3c/D22/river"
+      ],
+      "stdin": "",
+      "stdout": "Note: fetching third-party shell code\n  source:   (auto-detect)\n  origin:   /workspace/c57-iy28pg3c/D22/river\n  license:  (detected after fetch)\n  the fetch sources nothing; a source's assets load once you enable them\n  unchanged ocean              per-file guarded source lines\n  unchanged river              per-file guarded source lines\nInstalled source 'river' (snapshot) into /workspace/c57-iy28pg3c/D22/home/.niubash/sources/river\nlicense unknown (depends on the file's own project) | tree sha256 b134b1162670134733cb20252dfc1adfd682fd71b37d93dc3a89bd7dfe3275a1\n  activate it (or single assets) with `niu plugin enable river` (wild sources pick files: `niu plugin enable river/<file>.bash`)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "enable",
+        "river/one.sh"
+      ],
+      "stdin": "",
+      "stdout": "Enabled: 'one.sh' (river) declared in the spec; synced through the manager's own selection\n  undo: niu plugin disable river/one.sh\n  restart niu (or reload ~/.niubashrc) for the change to take effect\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "stdin": "",
+      "stdout": "[\n  {\n    \"status\": {\n      \"id\": \"ocean\",\n      \"adapter\": \"file\",\n      \"url\": \"/workspace/c57-iy28pg3c/D22/ocean\",\n      \"ref\": \"local\",\n      \"version\": \"snapshot\",\n      \"path\": \"/workspace/c57-iy28pg3c/D22/home/.niubash/sources/ocean\",\n      \"license\": \"unknown (depends on the file's own project)\",\n      \"installed_at\": \"1798725701\",\n      \"spec_enabled\": [],\n      \"adapter_display\": \"standalone bash files\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 1,\n      \"asset_kinds\": [\n        \"plugin\"\n      ]\n    },\n    \"assets\": [\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"one.sh\",\n          \"path\": \"/workspace/c57-iy28pg3c/D22/home/.niubash/sources/ocean/one.sh\",\n          \"tag\": \"fragment\"\n        },\n        \"enabled\": false\n      }\n    ],\n    \"activated\": false\n  },\n  {\n    \"status\": {\n      \"id\": \"river\",\n      \"adapter\": \"file\",\n      \"url\": \"/workspace/c57-iy28pg3c/D22/river\",\n      \"ref\": \"local\",\n      \"version\": \"snapshot\",\n      \"path\": \"/workspace/c57-iy28pg3c/D22/home/.niubash/sources/river\",\n      \"license\": \"unknown (depends on the file's own project)\",\n      \"installed_at\": \"1798725701\",\n      \"spec_enabled\": [\n        \"one.sh\"\n      ],\n      \"adapter_display\": \"standalone bash files\",\n      \"missing\": false,\n      \"state\": \"ready\",\n      \"asset_count\": 1,\n      \"asset_kinds\": [\n        \"plugin\"\n      ]\n    },\n    \"assets\": [\n      {\n        \"asset\": {\n          \"kind\": \"plugin\",\n          \"name\": \"one.sh\",\n          \"path\": \"/workspace/c57-iy28pg3c/D22/home/.niubash/sources/river/one.sh\",\n          \"tag\": \"fragment\"\n        },\n        \"enabled\": true\n      }\n    ],\n    \"activated\": true\n  }\n]\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "after": 2,
+      "field": "plugin add /workspace/c57-iy28pg3c/D22/ocean success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 4,
+      "field": "plugin add /workspace/c57-iy28pg3c/D22/river success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 5,
+      "field": "plugin enable river/one.sh success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 6,
+      "field": "plugin list --json success",
+      "niu": true,
+      "reference": true
+    },
+    {
+      "after": 6,
+      "field": "selections",
+      "niu": {
+        "ocean": false,
+        "river": true
+      },
+      "reference": {
+        "ocean": false,
+        "river": true
+      }
+    }
+  ],
+  "verdict": "MATCH"
+}
