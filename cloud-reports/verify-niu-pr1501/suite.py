@@ -15,6 +15,7 @@ def join(out):
     read = MATRIX["read_leg"]
     expected = read(MATRIX["OWN"] / "gnu-verdicts.tsv").keys()  # IDs only
     legs = {}
+    empty = {}
     for name, editor in EDITORS.items():
         rows = read(out / name / editor / "bash-completion-verdicts.tsv")
         if rows.keys() != expected:
@@ -24,11 +25,15 @@ def join(out):
             key: "error" if status == "fail" and body.startswith("error:") else status
             for key, (status, body) in rows.items()
         }
+        if editor == "niu":
+            empty[name] = {key for key, (status, body) in rows.items()
+                           if status == "fail" and "<CompletionResult []>" in body}
         print(name, len(rows), collections.Counter(legs[name].values()))
     with (out / "suite.tsv").open("w", encoding="utf-8") as stream:
-        print("file", "test", *legs, sep="\t", file=stream)
+        print("file", "test", *legs, "main_empty", "head_empty", sep="\t", file=stream)
         for key in sorted(expected):
-            print(*key, *(leg[key] for leg in legs.values()), sep="\t", file=stream)
+            print(*key, *(leg[key] for leg in legs.values()),
+                  *(int(key in ids) for ids in empty.values()), sep="\t", file=stream)
     changes = collections.Counter()
     for key in sorted(expected):
         old, new, gnu = (leg[key] for leg in legs.values())
@@ -37,6 +42,9 @@ def join(out):
             print("regression", *key, "GNU", gnu)
     print("main -> head", changes)
     for name in ("main", "head"):
+        group = {k for k in empty[name] if legs["gnu"][k] == "pass"}
+        print(name, "empty results", len(empty[name]), "where GNU passes", len(group),
+              "passing on head", sum(legs["head"][k] == "pass" for k in group))
         print(name, "fail/error where GNU passes", sum(
             legs[name][k] in ("fail", "error") and legs["gnu"][k] == "pass"
             for k in expected))
