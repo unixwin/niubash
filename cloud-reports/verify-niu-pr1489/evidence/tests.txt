@@ -1,0 +1,97 @@
+== main ==
+niubash 9432a81c366baecc0e9d732aca37cac77cfb7b69
+rubash ae6bab4bb7b390ee767cba1c9457f844d78c3b97
+Niubash 1.5.10 — bash-compatible shell for Windows, Linux, macOS, and Android
+  rubash   git ae6bab4bb7b3
+Home: <https://unixwin.dev>
+Docs & downloads: <https://unixwin.dev>
+
+host-tests
+running 4 tests
+test arrow_escape_and_ordinary_key_on_terminal ... ok
+test arrow_escape_and_ordinary_key_over_pipe ... ok
+test escaped_pipeline_commands_reach_builtins ... ok
+test escaped_pipeline_commands_reach_functions_and_external_programs ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+win-filter
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1150 filtered out; finished in 0.00s
+
+console
+running 2 tests
+test console_guard::prompt_input_mode_tests::issue1129_prompt_input_mode_strips_only_vt_input ... ok
+test console_guard::tests::capture_and_restore_is_safe_and_idempotent ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1148 filtered out; finished in 0.01s
+
+Clean Linux to Windows MSVC check
+error: couldn't find file `crates/niubash-runtime/src/console_guard/platform/../../console_guard_tests.rs`
+After creating the empty directory
+Finished `dev` profile [unoptimized] target(s) in 3m 13s
+
+== head ==
+niubash 7aff32848446e4c70259bcc2a94b06cd7387816e
+rubash ae6bab4bb7b390ee767cba1c9457f844d78c3b97
+Niubash 1.5.10 — bash-compatible shell for Windows, Linux, macOS, and Android
+  rubash   git ae6bab4bb7b3
+Home: <https://unixwin.dev>
+Docs & downloads: <https://unixwin.dev>
+
+host-tests
+running 4 tests
+test arrow_escape_and_ordinary_key_on_terminal ... ok
+test arrow_escape_and_ordinary_key_over_pipe ... ok
+test escaped_pipeline_commands_reach_builtins ... ok
+test escaped_pipeline_commands_reach_functions_and_external_programs ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.96s
+
+win-filter
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1150 filtered out; finished in 0.00s
+
+console
+running 2 tests
+test console_guard::prompt_input_mode_tests::issue1129_prompt_input_mode_strips_only_vt_input ... ok
+test console_guard::tests::capture_and_restore_is_safe_and_idempotent ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1148 filtered out; finished in 0.00s
+
+Clean Linux to Windows MSVC check
+error: couldn't find file `crates/niubash-runtime/src/console_guard/platform/../../console_guard_tests.rs`
+After creating the empty directory
+Finished `dev` profile [unoptimized] target(s) in 1m 18s
+
+== old ==
+niubash 98d442855eeab55e30b90f1dd22e1428e1e751d6
+rubash 83db5d8587549a0a6efec1c15e0ab5c5b300298b
+Niubash 1.5.9 — bash-compatible shell for Windows, Linux, macOS, and Android
+  rubash   git 83db5d858754
+Home: <https://unixwin.dev>
+Docs & downloads: <https://unixwin.dev>
+
+host-tests
+running 4 tests
+test arrow_escape_and_ordinary_key_on_terminal ... ok
+test arrow_escape_and_ordinary_key_over_pipe ... ok
+test escaped_pipeline_commands_reach_builtins ...
+Output { status: ExitStatus(unix_wait_status(0, "exit status: 0")), stdout: "\nrc=127\nrc=127\n\n", stderr: "niu: line 1: \\builtin: command not found\nniu: line 2: \\builtin: command not found\nniu: line 3: \\command: command not found\nniu: line 4: pr\\intf: command not found\n" }
+FAILED
+test escaped_pipeline_commands_reach_functions_and_external_programs ...
+Output { status: ExitStatus(unix_wait_status(32512, "exit status: 127")), stdout: "", stderr: "niu: line 2: con\\sume: command not found\nniu: line 3: \\niu: command not found\nniu: line 4: \\command: command not found\n" }
+FAILED
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.52s
+
+== uptake ==
+niubash df8d18203be417f8569f38c0205b295af2ad12d8
+rubash bc2778fede358793786e4065b708167a92ec2d95
+Niubash 1.5.9 — bash-compatible shell for Windows, Linux, macOS, and Android
+  rubash   git bc2778fede35
+Home: <https://unixwin.dev>
+Docs & downloads: <https://unixwin.dev>
+
+host-tests
+running 4 tests
+test arrow_escape_and_ordinary_key_on_terminal ... ok
+test arrow_escape_and_ordinary_key_over_pipe ... ok
+test escaped_pipeline_commands_reach_builtins ... ok
+test escaped_pipeline_commands_reach_functions_and_external_programs ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s

@@ -1,0 +1,233 @@
+[
+  {
+    "id": "P1",
+    "command": "\\builtin printf 'a\\n' | { read -r v && printf '<%s>\\n' \"$v\"; }",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "3c613e0a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P2",
+    "command": "printf 'b\\n' | \\builtin read -r v",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P3",
+    "command": "printf 'c\\n' | \\command read -r v",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P4",
+    "command": "pr\\intf 'd\\n' | { read -r v && printf '<%s>\\n' \"$v\"; }",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "3c643e0a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P5",
+    "command": "consume() { read -r v && echo \"function=$v\"; }; echo one | con\\sume",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "66756e6374696f6e3d6f6e650a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P6",
+    "command": "echo two | \\niu -c 'read -r v && echo \"external=$v\"'",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "65787465726e616c3d74776f0a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P7",
+    "command": "echo three | \\command n\\iu -c 'read -r v && echo \"command=$v\"'",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "636f6d6d616e643d74687265650a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P8",
+    "command": "x=$(\\builtin echo pipe | cat); printf '[%s]\\n' \"$x\" ",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "5b706970655d0a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "P9",
+    "command": "\\builtin printf 'a\\n' | cat\necho b | \\builtin read -r v; echo \"rc=$?\"\necho c | \\cat",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "610a72633d300a630a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "N1",
+    "command": "set -o pipefail; \\false | true",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 1,
+    "stdout_hex": "",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "N2",
+    "command": "take() { read -r v && echo \"$v\"; }; echo pipe | \\take <<< file",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "66696c650a",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "N3",
+    "command": "x='ec\\ho'; printf 'input\\n' | \"$x\" bad",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 127,
+    "stdout_hex": "",
+    "stderr_hex": "6e69753a206c696e6520313a2065635c686f3a20636f6d6d616e64206e6f7420666f756e640a",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "N4",
+    "command": "\\e$(printf x >>hits; printf c)ho once | cat; cat hits",
+    "stdin": "pipe",
+    "input_hex": "",
+    "rc": 0,
+    "stdout_hex": "6f6e63650a78",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "N5",
+    "command": "IFS= read -rsn3 a && IFS= read -rsn1 b && printf '<%s><%s>' \"$a\" \"$b\" ",
+    "stdin": "pipe",
+    "input_hex": "1b5b415a",
+    "rc": 0,
+    "stdout_hex": "3c1b5b413e3c5a3e",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "N6",
+    "command": "IFS= read -rsn2 a; r=$?; printf '<%s>:%s' \"$a\" \"$r\" ",
+    "stdin": "pipe",
+    "input_hex": "5b",
+    "rc": 0,
+    "stdout_hex": "3c5b3e3a31",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "K1",
+    "command": "IFS= read -rsn1 -t 4 a && printf '<%s>' \"$a\" && IFS= read -rsn2 -t 4 b && printf '<%s>' \"$b\"",
+    "stdin": "pipe",
+    "input_hex": "1b5b42",
+    "rc": 0,
+    "stdout_hex": "3c1b3e3c5b423e",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "K2",
+    "command": "IFS= read -rsn1 -t 4 a && printf '<%s>' \"$a\"",
+    "stdin": "pipe",
+    "input_hex": "1b",
+    "rc": 0,
+    "stdout_hex": "3c1b3e",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "K3",
+    "command": "IFS= read -rsn1 -t 4 a && printf '<%s>' \"$a\"",
+    "stdin": "pipe",
+    "input_hex": "6a",
+    "rc": 0,
+    "stdout_hex": "3c6a3e",
+    "stderr_hex": "",
+    "termios_restored": null,
+    "passed": true
+  },
+  {
+    "id": "K4",
+    "command": "IFS= read -rsn1 -t 4 a && printf '<%s>' \"$a\" && IFS= read -rsn2 -t 4 b && printf '<%s>' \"$b\"",
+    "stdin": "pty",
+    "input_hex": "1b5b42",
+    "rc": 0,
+    "stdout_hex": "3c1b3e3c5b423e",
+    "stderr_hex": "",
+    "termios_restored": true,
+    "passed": true
+  },
+  {
+    "id": "K5",
+    "command": "IFS= read -rsn1 -t 4 a && printf '<%s>' \"$a\" && IFS= read -rsn1 -t 4 b && printf '<%s>' \"$b\"",
+    "stdin": "pty",
+    "input_hex": "1b6a",
+    "rc": 0,
+    "stdout_hex": "3c1b3e3c6a3e",
+    "stderr_hex": "",
+    "termios_restored": true,
+    "passed": true
+  },
+  {
+    "id": "K6",
+    "command": "IFS= read -rsn1 -t 4 a && printf '<%s>' \"$a\" && IFS= read -rsn2 -t 4 b && printf '<%s>' \"$b\" && IFS= read -rsn1 -t 4 c && printf '<%s>' \"$c\"",
+    "stdin": "pty",
+    "input_hex": "1b5b426a",
+    "rc": 0,
+    "stdout_hex": "3c1b3e3c5b423e3c6a3e",
+    "stderr_hex": "",
+    "termios_restored": true,
+    "passed": true
+  }
+]
