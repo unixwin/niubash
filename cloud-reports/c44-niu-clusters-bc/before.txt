@@ -1,0 +1,48 @@
+GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) UNCALIBRATED
+Values are (stdout, stderr, status).
+B1 ['f', 'x'] set stdout
+  bash (b'start <f> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <f> 0 <> <>\nbody <f> 1 <x> <>\n', b'', 0)
+B2 ['f'] set stdout
+  bash (b'start <f> 0 <> <>\nbody <f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <f> 0 <> <>\nbody <f> 0 <> <>\n', b'', 0)
+B3 ['./f', 'x', 'z z'] set stdout
+  bash (b'start <./f> 2 <x> <z z>\nbody <./f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <./f> 0 <> <>\nbody <./f> 2 <x> <z z>\n', b'', 0)
+B4 ['missing', 'x'] set stdout
+  bash (b'start <missing> 1 <x> <>\n', b'niu: missing: No such file or directory\n', 127)
+  niu  (b'', b'niu: missing: No such file or directory\n', 127)
+B5 ['./missing'] set stdout
+  bash (b'start <./missing> 0 <> <>\n', b'niu: ./missing: No such file or directory\n', 127)
+  niu  (b'', b'niu: ./missing: No such file or directory\n', 127)
+B6 ['f', 'x'] create stdout stderr status
+  bash (b'start <f> 1 <x> <>\ncreated <f> 1 <y>\n', b'', 0)
+  niu  (b'', b'niu: f: No such file or directory\n', 127)
+B7 ['missing', 'x'] exit stdout stderr status
+  bash (b'start <missing> 1 <x> <>\n', b'', 23)
+  niu  (b'', b'niu: missing: No such file or directory\n', 127)
+B8 ['f', 'x'] rename stdout
+  bash (b'start <f> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <f> 0 <> <>\nbody <f> 1 <x> <>\n', b'', 0)
+C1 ['--', 'f', 'x'] set stdout
+  bash (b'start <f> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <niu> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+C2 ['-u', 'f', 'x'] set stdout
+  bash (b'start <f> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <niu> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+C3 ['-e', './f', 'x'] set stdout
+  bash (b'start <./f> 1 <x> <>\nbody <./f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <niu> 1 <x> <>\nbody <./f> 1 <y> <>\n', b'', 0)
+C4 ['-u', '--', 'f', 'x', 'z z'] set stdout
+  bash (b'start <f> 2 <x> <z z>\nbody <f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <niu> 2 <x> <z z>\nbody <f> 1 <y> <>\n', b'', 0)
+C5 ['--', '-file', 'x'] set stdout
+  bash (b'start <-file> 1 <x> <>\nbody <-file> 1 <y> <>\n', b'', 0)
+  niu  (b'start <niu> 1 <x> <>\nbody <-file> 1 <y> <>\n', b'', 0)
+C6 ['-u', 'missing', 'x'] set stdout
+  bash (b'start <missing> 1 <x> <>\n', b'niu: missing: No such file or directory\n', 127)
+  niu  (b'start <niu> 1 <x> <>\n', b'niu: missing: No such file or directory\n', 127)
+C7 ['-o', 'nounset', 'f', 'x'] rename stdout
+  bash (b'start <f> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+  niu  (b'start <custom> 1 <x> <>\nbody <f> 1 <y> <>\n', b'', 0)
+0/15 match, 15 differ
