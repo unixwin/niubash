@@ -23,6 +23,9 @@ CASES = [
     ("P7", r"""echo three | \command n\iu -c 'read -r v && echo "command=$v"'""",
      b"command=three\n"),
     ("P8", r"""x=$(\builtin echo pipe | cat); printf '[%s]\n' "$x" """, b"[pipe]\n"),
+    ("P9", r"""\builtin printf 'a\n' | cat
+echo b | \builtin read -r v; echo "rc=$?"
+echo c | \cat""", b"a\nrc=0\nc\n"),
     ("N1", r"""set -o pipefail; \false | true""", b"", b"", 1),
     ("N2", r"""take() { read -r v && echo "$v"; }; echo pipe | \take <<< file""", b"file\n"),
     ("N3", r"""x='ec\ho'; printf 'input\n' | "$x" bad""", b"", b"", 127),
@@ -34,12 +37,14 @@ CASES = [
 READ = "IFS= read -rsn1 -t 4 a && printf '<%s>' \"$a\""
 ARROW = READ + " && IFS= read -rsn2 -t 4 b && printf '<%s>' \"$b\""
 PAIR = READ + " && IFS= read -rsn1 -t 4 b && printf '<%s>' \"$b\""
+MENU = ARROW + " && IFS= read -rsn1 -t 4 c && printf '<%s>' \"$c\""
 CASES.extend([
     ("K1", ARROW, b"<\x1b><[B>", b"\x1b[B"),
     ("K2", READ, b"<\x1b>", b"\x1b"),
     ("K3", READ, b"<j>", b"j"),
     ("K4", ARROW, b"<\x1b><[B>", b"\x1b[B"),
     ("K5", PAIR, b"<\x1b><j>", b"\x1bj"),
+    ("K6", MENU, b"<\x1b><[B><j>", b"\x1b[Bj"),
 ])
 
 
@@ -80,13 +85,13 @@ def terminal(command, env, data, split):
 def run(binary, name, command, want, data=b"", status=0):
     env = dict(HOME=os.getcwd(), PATH=f"{binary.parent}:/usr/bin:/bin", LC_ALL="C", TERM="xterm")
     argv = [str(binary), "-c", command]
-    use_pty = name in ("K4", "K5")
+    use_pty = name in ("K4", "K5", "K6")
     if use_pty:
         rc, out, err, restored = terminal(argv, env, data, name == "K5")
     else:
         result = subprocess.run(argv, env=env, input=data, capture_output=True, timeout=12)
         rc, out, err, restored = result.returncode, result.stdout, result.stderr, None
-    diagnostic_ok = b"ec\\ho: command not found" in err if name == "N3" else not err
+    diagnostic_ok = err == (b"niu: line 1: ec\\ho: command not found\n" if name == "N3" else b"")
     ok = rc == status and out == want and diagnostic_ok and restored is not False
     return dict(id=name, command=command, stdin="pty" if use_pty else "pipe",
                 input_hex=data.hex(), rc=rc, stdout_hex=out.hex(), stderr_hex=err.hex(),
