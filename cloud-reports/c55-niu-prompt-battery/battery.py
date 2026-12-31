@@ -66,10 +66,11 @@ def unpack_hex(s):
     return bytes.fromhex(s.replace("\\x", ""))
 
 
-def tty_writes(trace, device):
+def tty_writes(trace, device, pty_bytes):
     """Split writes to the slave by syscall fd. Include child processes, exclude pipes/files."""
     streams = {1: bytearray(), 2: bytearray()}
     pending = {}
+    pos = 0
     for line in trace.read_text().splitlines():
         pid, call = line.split(maxsplit=1)
         if "<unfinished ...>" in call:
@@ -88,7 +89,15 @@ def tty_writes(trace, device):
         data = b"".join(unpack_hex(v) for v in re.findall(r'"([^"]*)"', call))
         if len(data) < count:
             raise ValueError("truncated write: " + call[:100])
-        streams.setdefault(int(fd[1]), bytearray()).extend(data[:count])
+        data = data[:count]
+        streams.setdefault(int(fd[1]), bytearray()).extend(data)
+        # Depending on terminal mode, ONLCR may add a CR before each LF.
+        # Require that the writes account for the complete master transcript.
+        wire = data if pty_bytes.startswith(data, pos) else data.replace(b"\n", b"\r\n")
+        if not pty_bytes.startswith(wire, pos):
+            raise ValueError(("unaccounted PTY output", pos, pty_bytes[pos:pos+60], data[:60]))
+        pos += len(wire)
+    assert pos == len(pty_bytes)
     assert not pending
     return {("stdout" if fd == 1 else "stderr" if fd == 2 else f"fd{fd}"): string(data)
             for fd, data in streams.items()}
@@ -126,7 +135,18 @@ def transact(master, spec, niu):
                 ready = ready and painted > max(closing, query)
                 if not key or closing >= 0:
                     ready = ready and query > closing
-            if key != END and ready and now - last >= (0.095 if editing else 0.060):
+            if editing and not niu and key != END:
+                # In particular, do not feed exit into the cooked line discipline
+                # while a pipeline is still running and Readline has not resumed.
+                ready = ready and not (termios.tcgetattr(master)[3] & termios.ICANON)
+                if key:
+                    ready = ready and len(output) > start
+            # Empty prompts really can be silent. Give them a longer grace
+            # period so a slow command cannot shift output to the next frame.
+            quiet = 0.12
+            if not editing and (len(output) == start or output.endswith(MARK)):
+                quiet = 0.65
+            if key != END and ready and now - last >= quiet:
                 break
             if not select.select([master], [], [], 0.01)[0]:
                 continue
@@ -193,7 +213,7 @@ def interactive(shell, home, env, spec):
     finally:
         os.close(master)
         status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
-    result.update(tty_writes(trace, device))
+    result.update(tty_writes(trace, device, binary(result["pty"])))
     assert string(MARK) in result["stdout"]
     result["status"] = status
     return result
@@ -224,6 +244,11 @@ def measure(spec, result):
     """The case's tested observable. Every mode also checks process status."""
     if spec["mode"] in ("command", "stdin"):
         return result
+    if spec.get("routing"):
+        assert spec["mode"] == "plain" and not spec["keys"]
+        return dict(status=result["status"],
+                    stdout=result["stdout"].split(string(MARK), 1)[1],
+                    stderr=result["stderr"].removesuffix("exit\n"))
     if spec["mode"] == "edit":
         frames = [event["screen"] for event in result["events"][:-1]]
     else:
@@ -241,7 +266,7 @@ def compare(spec, niu, bash):
 
 
 def pair(spec, niu, ref):
-    for _ in range(4):
+    for _ in range(6):
         with tempfile.TemporaryDirectory(prefix="c55-") as tmp:
             home = Path(tmp) / "home"
             start = time.time()

@@ -198,3 +198,11 @@
 {"id": "W22", "title": "Cursor within styled prompt input", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo ab", "\u0002", "x", "\u0005", "\r"], "cols": 32}
 {"id": "W23", "title": "Continuation wraps", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 'x\r", "abcdefghijklmn", "\u0001", "\u0005", "'\r"], "cols": 16}
 {"id": "W24", "title": "Secondary styles", "mode": "edit", "rc": "PS1='X> '; PS2='\\[\\e[31m\\]p>\\[\\e[0m\\] '", "keys": ["echo 'x\r", "abcdefghijklmn", "\u0001", "\u0005", "'\r"], "cols": 16}
+{"id": "D01", "title": "Insert plain letter at W06 wrap", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo ABCDE", "\u0002\u0002", "x", "\u0005", "\r"], "cols": 12}
+{"id": "D02", "title": "Plain prompt at W10 margin", "mode": "edit", "rc": "PS1='p> '", "keys": ["echo 12345678", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "D03", "title": "S04 with a terminating newline", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo piped |\r", "cat\r"], "cols": 60}
+{"id": "D04", "title": "Inherited PS1 with system rc override disabled", "mode": "plain", "rc": ":", "keys": [], "cols": 80, "env": {"PS1": "env> ", "SUDO_USER": "fixture", "SUDO_PS1": "fixture"}}
+{"id": "D05", "title": "Command number with editing", "mode": "edit", "rc": "PS1='\\#'", "keys": [":\r", "true\r"], "cols": 60}
+{"id": "D06", "title": "History number with editing", "mode": "edit", "rc": "PS1='\\!'", "keys": [":\r", "true\r"], "cols": 60}
+{"id": "D07", "title": "Hook calls function before expanded PS1", "mode": "edit", "rc": "n=0; f() { n=$((n+1)); }; PROMPT_COMMAND=f; PS1='[$n]>'", "keys": [":\r", "false\r"], "cols": 60}
+{"id": "D08", "title": "Primary prompt output descriptor", "mode": "plain", "rc": "PS1='ready> '", "keys": [], "cols": 80, "routing": true}
