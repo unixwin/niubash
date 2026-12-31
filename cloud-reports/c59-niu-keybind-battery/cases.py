@@ -268,7 +268,7 @@ for i, (title, seed, keys, setup) in enumerate((
 ), 1):
     live(f"I{i:02}", "read -e " + title, line(*keys), setup=setup)
     initial = " -i " + seed if seed else ""
-    CASES[-1]["read"] = f"read -e -r -p 'I9> '{initial} v; q \\"$v\\""
+    CASES[-1]["read"] = f"read -e -r -p 'I9> '{initial} v; q \"$v\""
 
 # Controls for map, removal, terminal key, and gap effects.
 live("V25", "read back bind-selected editing mode then edit",
