@@ -111,6 +111,7 @@ fn run_niu_with_input(
         .env_remove("SSH2_CLIENT")
         .env_remove("BASHOPTS")
         .env_remove("SHELLOPTS")
+        .env_remove("POSIXLY_CORRECT")
         .env_remove("BASH_ENV")
         .env_remove("NIU_ENV")
         .env_remove("ENV")
@@ -256,6 +257,19 @@ fn startup_honors_imported_aliases_and_runtime_unset() {
         let output = run_niu(&args, fixture.path(), &fixture.start, &env);
         assert_eq!(output.status.code(), Some(1), "{args:?}");
         assert_eq!(output.stdout, b"ok");
+        assert!(output.stderr.is_empty(), "{}", stderr_of(&output));
+    }
+    let args = [
+        "--posix",
+        "+O",
+        "expand_aliases",
+        "-c",
+        "shopt -q expand_aliases",
+    ];
+    for (imports, status) in [(&env[..], 0), (&[][..], 1)] {
+        let output = run_niu(&args, fixture.path(), &fixture.start, imports);
+        assert_eq!(output.status.code(), Some(status), "{imports:?}");
+        assert!(output.stdout.is_empty());
         assert!(output.stderr.is_empty(), "{}", stderr_of(&output));
     }
     for flag in ["-p", "-r"] {

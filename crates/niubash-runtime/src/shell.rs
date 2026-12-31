@@ -2222,7 +2222,20 @@ impl Shell {
         if invocation.restricted || privileged {
             self.session_mut().options().set("expand_aliases", false);
         }
-        let aliases_enabled = self.session_mut().options().get("expand_aliases") == Some(true);
+        // --posix supplies a default before the shopt list in GNU. Rubash
+        // applies it last (invocation/mod.rs:500), so compute the effective
+        // override here: an imported enable wins, then the last -O/+O,
+        // otherwise leave the invocation's default alone.
+        let aliases = if self.session_mut().options().get("expand_aliases") == Some(true) {
+            Some(true)
+        } else {
+            invocation
+                .shopt_flags
+                .iter()
+                .rev()
+                .find(|(name, _)| name == "expand_aliases")
+                .map(|(_, enabled)| *enabled)
+        };
         // niubash#863 GAP-12: the apply face (Q-A(i)) — the Session
         // retains the invocation for the second phase, and absorbs
         // the hop the host used to write by hand (the typed
@@ -2232,8 +2245,11 @@ impl Shell {
         // the applied shape).
         self.session_mut()
             .apply_invocation_before_startup(invocation)?;
-        if aliases_enabled && self.session_mut().options().get("expand_aliases") != Some(true) {
-            self.session_mut().options().set("expand_aliases", true);
+        if let Some(enabled) = aliases {
+            let mut options = self.session_mut().options();
+            if options.get("expand_aliases") != Some(enabled) {
+                options.set("expand_aliases", enabled);
+            }
         }
         // rubash#2129 (niu companion): the parse is this process's own
         // word on its shape. An earned `--login`/`-l` joins the
