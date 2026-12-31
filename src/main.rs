@@ -211,7 +211,7 @@ fn interactive_launch_wanted(args: &[String]) -> bool {
                 return true;
             }
         }
-        match classify_leading_option_word(arg) {
+        match classify_leading_option_word(arg, true) {
             LeadingOptionWord::EngineRoute => break,
             LeadingOptionWord::Consumes(consumed) => index += 1 + consumed,
         }
@@ -420,7 +420,6 @@ fn run(args: &[String]) -> anyhow::Result<()> {
                 | "--install-wt-shortcuts"
                 | "--self-update"
         ) && !is_encoded_command_word(first)
-            && !legacy_command_mode_has_post_c_login_flag(args)
         {
             // GNU shell.c parse_shell_options walks argv in one left-to-right
             // pass: option words may stand in any order before the first
@@ -436,25 +435,8 @@ fn run(args: &[String]) -> anyhow::Result<()> {
             if let Some(index) = launcher_dispatch_index(args) {
                 return dispatch_launcher_word(args, index);
             }
-            // P3 invocation alignment: a leading-dash argument the engine parser
-            // rejects is a usage error with the GNU surface (shell.c:874-881):
-            // "<shell>: <option>: invalid option" + usage block, rc 2
-            // (EX_BADUSAGE). The engine (rubash main.rs) reports under the
-            // literal "bash" name so the upstream invocation suite normalizes
-            // byte-for-byte; keep that convention.
-            return match ShellInvocation::parse(&args[1..]) {
-                Ok(_) => run_shell_invocation(&args[1..]),
-                Err(message) => {
-                    eprintln!("bash: {message}");
-                    if message.contains("invalid option") {
-                        show_shell_usage();
-                    }
-                    piped_stdout::finish_and_exit(2);
-                }
-            };
+            return run_shell_invocation(parse_invocation_or_exit(&args[1..]));
         }
-        // The leading word is itself a launcher word (or the legacy
-        // `niu -c -l cmd` shape kept above): dispatch on argv[1].
         return dispatch_launcher_word(args, 1);
     }
     if shell_face_name(args).is_none() {
@@ -634,10 +616,10 @@ enum LeadingOptionWord {
 /// word. A cluster containing `c`/`s` hands the next operand to the engine
 /// (`-lc 'cmd'`), and an unknown letter stays a single word the engine
 /// rejects (niubash#390).
-fn classify_leading_option_word(word: &str) -> LeadingOptionWord {
+fn classify_leading_option_word(word: &str, stop_at_mode: bool) -> LeadingOptionWord {
     match word {
         // End of options: the next word is the script operand.
-        "--" => return LeadingOptionWord::EngineRoute,
+        "-" | "--" => return LeadingOptionWord::EngineRoute,
         "--rcfile" | "--init-file" => return LeadingOptionWord::Consumes(1),
         // Any other GNU long option takes no separate value.
         _ if word.starts_with("--") => return LeadingOptionWord::Consumes(0),
@@ -659,7 +641,7 @@ fn classify_leading_option_word(word: &str) -> LeadingOptionWord {
             .iter()
             .all(|letter| rubash::usage::is_short_option_letter(*letter))
     {
-        if letters.contains(&'c') || letters.contains(&'s') {
+        if stop_at_mode && (letters.contains(&'c') || letters.contains(&'s')) {
             return LeadingOptionWord::EngineRoute;
         }
         return LeadingOptionWord::Consumes(
@@ -713,7 +695,7 @@ fn launcher_dispatch_index(args: &[String]) -> Option<usize> {
         if LAUNCHER_WORDS.contains(&arg.as_str()) || is_encoded_command_word(arg) {
             return Some(index);
         }
-        match classify_leading_option_word(arg) {
+        match classify_leading_option_word(arg, true) {
             LeadingOptionWord::EngineRoute => return None,
             LeadingOptionWord::Consumes(consumed) => index += 1 + consumed,
         }
@@ -801,111 +783,104 @@ fn dispatch_launcher_word(args: &[String], index: usize) -> anyhow::Result<()> {
             invocation_args.push("-c".to_string());
             invocation_args.push(command);
             invocation_args.extend(rest[1..].iter().cloned());
-            // A rejected leading option must use the engine route's GNU
-            // surface (shell.c:874-881): "bash: <option>: invalid option"
-            // plus the usage block, rc 2 — not the launcher's "niu:" prefix.
-            if let Err(message) = ShellInvocation::parse(&invocation_args) {
-                eprintln!("bash: {message}");
-                if message.contains("invalid option") {
-                    show_shell_usage();
-                }
-                piped_stdout::finish_and_exit(2);
-            }
-            run_shell_invocation(&invocation_args)
+            run_shell_invocation(parse_invocation_or_exit(&invocation_args))
         }
         "-C" | "--repl-command" => run_repl_command(word, leading_options, rest),
-        // Only reachable for the legacy `niu -c -l <cmd>` shape: a plain
-        // leading -c routes to the engine parser above.
-        "-c" => {
-            let command_mode = parse_legacy_command_mode(rest)?;
-            let mut shell = niubash_runtime::Shell::new_one_shot()?;
-            niubash_runtime::startup_trace::tick("-c: Shell::new");
-            shell.session_mut().inherit_process_stdin();
-            if command_mode.login {
-                // niubash#587: the legacy `-c -l` shape used to swallow
-                // the login flag whole — no login mark, no profile
-                // chain, no env file, silently diverging from the same
-                // spelling on the engine route (`-lc`). Converge: mark
-                // login (the host classification plus the carrier +
-                // login_shell shopt pair, so `$-` gains `l`) and run
-                // the same non-interactive startup chain (profile
-                // chain, then the env file, #399/#402) before the
-                // command string; an `exit` in a startup file ends the
-                // invocation with its status. The order matches the
-                // engine route: the startup chain runs before
-                // BASH_EXECUTION_STRING is set below. rubash#2129: the
-                // mark goes through the host door so the funnel's
-                // classification (host state) and the engine's carrier
-                // projection move together.
-                shell.mark_own_login_shell();
-                if let Some(status) = shell.source_non_interactive_env() {
-                    finish_startup_exit(&mut shell, status);
-                }
-            }
-            shell
-                .session_mut()
-                .variables()
-                .set("BASH_EXECUTION_STRING", command_mode.command);
-            // Same -c diagnostic tag as the plain invocation route
-            // (niubash#160): `$0: -c: line N:` parser diagnostics.
-            shell.session_mut().variables().set("__RUBASH_IS_C", "1");
-            if let Some(command_name) = command_mode.command_name {
-                shell.set_script_name(command_name);
-                shell
-                    .session_mut()
-                    .set_positional(command_mode.positional_params.to_vec());
-            }
-            let code = shell.execute_script(command_mode.command)?;
-            niubash_runtime::startup_trace::tick("-c: execute_script");
-            let code = shell.finish_with_engine_finish(code);
-            niubash_runtime::startup_trace::tick("-c: exit trap");
-            finish_one_shot(&shell, code);
-            Ok(())
-        }
         other => anyhow::bail!("unknown launcher word '{other}'"),
     }
 }
 
-struct LegacyCommandMode<'a> {
-    command: &'a str,
-    command_name: Option<&'a str>,
-    positional_params: &'a [String],
-    login: bool,
+/// GNU shell.c:892 parse_shell_options sees a bare '+' as an empty
+/// cluster. The engine currently stops its post-c scan there. Skip it
+/// only in option position, leaving values and the operand tail intact.
+fn skip_empty_clusters(args: &[String]) -> Vec<String> {
+    let mut rest = args;
+    let mut words = Vec::with_capacity(args.len());
+    while let Some(word) = rest.first() {
+        let LeadingOptionWord::Consumes(values) = classify_leading_option_word(word, false) else {
+            break;
+        };
+        let (group, tail) = rest.split_at((1 + values).min(rest.len()));
+        if word != "+" {
+            words.extend_from_slice(group);
+        }
+        rest = tail;
+    }
+    words.extend_from_slice(rest);
+    words
 }
 
-/// `niu -c [-l|--login] <command> [name [params...]]` — the legacy shape kept
-/// for the `-c -l` combination. `rest` starts right after the `-c` word.
-fn parse_legacy_command_mode(rest: &[String]) -> anyhow::Result<LegacyCommandMode<'_>> {
-    let mut index = 0;
-    let mut login = false;
-    while matches!(rest.get(index).map(String::as_str), Some("-l" | "--login")) {
-        login = true;
-        index += 1;
+/// Keep the pending -c separate from its operands until the option run
+/// ends (shell.c:908-911, 518-529). The engine preserves everything
+/// after '-' or '--' verbatim but currently leaves the marker in the
+/// command slot. Consume exactly one, even if the command looks like
+/// another option. This also covers -c inside a short-option cluster.
+fn parse_invocation(args: &[String]) -> Result<ShellInvocation, String> {
+    let mut invocation = ShellInvocation::parse(args)?;
+    if invocation.command.as_deref() == Some("+") {
+        invocation = ShellInvocation::parse(&skip_empty_clusters(args))?;
     }
-    let Some(command) = rest.get(index) else {
-        anyhow::bail!("-c requires an argument");
-    };
-    let command_name = rest.get(index + 1).map(String::as_str);
-    let positional_params = rest.get(index + 2..).unwrap_or(&[]);
-    Ok(LegacyCommandMode {
-        command,
-        command_name,
-        positional_params,
-        login,
+    if matches!(invocation.command.as_deref(), Some("-" | "--")) {
+        invocation.command = invocation.command_name.take();
+        if invocation.command.is_none() {
+            return Err("-c: option requires an argument".into());
+        }
+        let mut params = invocation.positional_params.into_iter();
+        invocation.command_name = params.next();
+        invocation.positional_params = params.collect();
+    }
+    Ok(invocation)
+}
+
+fn parse_invocation_or_exit(args: &[String]) -> ShellInvocation {
+    parse_invocation(args).unwrap_or_else(|message| {
+        if message == "-c: option requires an argument" {
+            eprintln!("{}: {message}", invocation_argv0());
+        } else {
+            eprintln!("bash: {message}");
+            if message.contains("invalid option") {
+                show_shell_usage();
+            }
+        }
+        piped_stdout::finish_and_exit(2);
     })
 }
 
-fn legacy_command_mode_has_post_c_login_flag(args: &[String]) -> bool {
-    matches!(args.get(1).map(String::as_str), Some("-c"))
-        && matches!(args.get(2).map(String::as_str), Some("-l" | "--login"))
+/// The embedded apply API currently returns the same string for both
+/// families. On failure, consult its actual set -o table in application
+/// order. A name can occur in both argv lists (e.g. -o pipefail -O pipefail).
+fn apply_startup_options(
+    shell: &mut niubash_runtime::Shell,
+    invocation: &ShellInvocation,
+    argv0: &str,
+) -> anyhow::Result<()> {
+    if let Err(error) = shell.apply_invocation_before_startup(invocation) {
+        let options = shell.session_mut().options().list();
+        if let Some((name, _)) = invocation.shell_flags.iter().find(|(name, _)| {
+            !options.iter().any(|option| {
+                option.family == rubash::api::views::OptionFamily::Shell && option.name == *name
+            })
+        }) {
+            // shell.c:492 sets this_command_name for -o, then clears
+            // it at :529, before the deferred -O list runs at :576.
+            eprintln!("{argv0}: line 0: {argv0}: {name}: invalid option name");
+        } else if error.ends_with(": invalid shell option name") {
+            eprintln!("{argv0}: line 0: {error}");
+        } else {
+            anyhow::bail!("{error}");
+        }
+        piped_stdout::finish_and_exit(2);
+    }
+    Ok(())
 }
 
-fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
+fn run_shell_invocation(invocation: ShellInvocation) -> anyhow::Result<()> {
+    // Shell construction consumes NIU_INVOKED_AS. Option errors precede
+    // the command-name and script-name bindings.
+    let argv0 = invocation_argv0();
     // Read before Shell::new overwrites the process variable (shell name
     // setup writes BASH_ARGV0 back into the environment).
     let inherited_argv0 = std::env::var("BASH_ARGV0").ok().filter(|v| !v.is_empty());
-    let invocation =
-        ShellInvocation::parse(args).map_err(|error| anyhow::anyhow!("niu: {}", error))?;
 
     // 1.5.0 PLAN row 11 (niu host wiring for the debugger
     // faces): the invocation layer registers both flags, and
@@ -1001,17 +976,7 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
     if let Some(argv0) = &inherited_argv0 {
         shell.set_script_name(argv0);
     }
-    shell
-        .apply_invocation_before_startup(&invocation)
-        .map_err(|error| {
-            // shell.c reports a bad -o/-O option name through the line-0
-            // diagnostic ("bash: line 0: badopt: invalid shell option name").
-            if error.contains("invalid shell option name") {
-                eprintln!("bash: line 0: {error}");
-                piped_stdout::finish_and_exit(2);
-            }
-            anyhow::anyhow!("niu: {error}")
-        })?;
+    apply_startup_options(&mut shell, &invocation, &argv0)?;
     shell.session_mut().inherit_process_stdin();
 
     if let Some(command) = invocation.command {
@@ -1427,36 +1392,16 @@ fn run_repl_command(flag: &str, leading_options: &[String], rest: &[String]) -> 
             std::process::exit(handoff.exit_code);
         }
     }
+    let argv0 = invocation_argv0();
     let mut shell = niubash_runtime::Shell::new_for_command()?;
     niubash_runtime::startup_trace::tick("-C: Shell::new");
     if !leading_options.is_empty() {
-        // Same option words, same GNU error surface as the engine route
-        // below (shell.c:874-881): a rejected option is a usage error under
-        // the engine's "bash" name, rc 2, with the usage block when the
-        // word is an invalid option.
-        let invocation = match ShellInvocation::parse(leading_options) {
-            Ok(invocation) => invocation,
-            Err(message) => {
-                eprintln!("bash: {message}");
-                if message.contains("invalid option") {
-                    show_shell_usage();
-                }
-                piped_stdout::finish_and_exit(2);
-            }
-        };
+        let invocation = parse_invocation_or_exit(leading_options);
         shell.no_rc = invocation.no_rc;
         shell.no_profile = invocation.no_profile;
         shell.rc_file = invocation.rc_file.clone().map(PathBuf::from);
         shell.no_editing = invocation.no_editing;
-        shell
-            .apply_invocation_before_startup(&invocation)
-            .map_err(|error| {
-                if error.contains("invalid shell option name") {
-                    eprintln!("bash: line 0: {error}");
-                    piped_stdout::finish_and_exit(2);
-                }
-                anyhow::anyhow!("{error}")
-            })?;
+        apply_startup_options(&mut shell, &invocation, &argv0)?;
     }
     shell.enter_interactive();
     shell.session_mut().inherit_process_stdin();

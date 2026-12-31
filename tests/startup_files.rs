@@ -109,6 +109,8 @@ fn run_niu_with_input(
         .env("USERPROFILE", home)
         .env_remove("SSH_CLIENT")
         .env_remove("SSH2_CLIENT")
+        .env_remove("BASHOPTS")
+        .env_remove("SHELLOPTS")
         .env_remove("BASH_ENV")
         .env_remove("NIU_ENV")
         .env_remove("ENV")
@@ -246,6 +248,110 @@ fn startup_set_r_is_not_cleared_when_invocation_is_unrestricted() {
 }
 
 #[test]
+fn startup_honors_imported_aliases_and_runtime_unset() {
+    let fixture = Fixture::new("import-alias");
+    let env = [("BASHOPTS", "nullglob:expand_aliases".to_owned())];
+    let body = "alias say='printf ok'\nsay\nshopt -u expand_aliases\nshopt -q expand_aliases";
+    for args in [vec!["-c", body], vec!["+O", "expand_aliases", "-c", body]] {
+        let output = run_niu(&args, fixture.path(), &fixture.start, &env);
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        assert_eq!(output.stdout, b"ok");
+        assert!(output.stderr.is_empty(), "{}", stderr_of(&output));
+    }
+    for flag in ["-p", "-r"] {
+        let args = [flag, "-c", "shopt -q expand_aliases"];
+        let output = run_niu(&args, fixture.path(), &fixture.start, &env);
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        assert!(output.stdout.is_empty());
+        assert!(output.stderr.is_empty(), "{}", stderr_of(&output));
+    }
+}
+
+#[test]
+fn startup_directory_uses_the_bound_name_and_keeps_the_command_status() {
+    let fixture = Fixture::new("startup-directory");
+    std::fs::create_dir(fixture.start.join("empty")).unwrap();
+    for directory in [".", "./empty"] {
+        let output = run_niu(
+            &["-c", "printf ran", "caller"],
+            fixture.path(),
+            &fixture.start,
+            &[("BASH_ENV", directory.to_owned())],
+        );
+        assert_success(&output, directory);
+        assert_eq!(output.stdout, b"ran");
+        assert_eq!(
+            output.stderr,
+            format!("caller: {directory}: is a directory\n").as_bytes()
+        );
+    }
+}
+
+#[test]
+fn command_binding_consumes_one_terminator_and_preserves_the_operand_tail() {
+    let fixture = Fixture::new("command-binding");
+    let body = r#"printf '%s|' "$0" "$#" "$@""#;
+    for marker in ["-", "--", "+"] {
+        let args = ["-ec", marker, body, "caller", "+", "--", "a b"];
+        let output = run_niu(&args, fixture.path(), &fixture.start, &[]);
+        assert_success(&output, marker);
+        assert_eq!(output.stdout, b"caller|3|+|--|a b|");
+        assert!(output.stderr.is_empty());
+        let missing = run_niu(&["-c", marker], fixture.path(), &fixture.start, &[]);
+        assert_eq!(missing.status.code(), Some(2));
+        assert!(missing.stdout.is_empty());
+        assert!(missing
+            .stderr
+            .ends_with(b": -c: option requires an argument\n"));
+    }
+    let login = run_niu(
+        &["-c", "-l", "--", body, "login", "+"],
+        fixture.path(),
+        &fixture.start,
+        &[],
+    );
+    assert_success(&login, "login command");
+    assert_eq!(login.stdout, b"login|1|+|");
+    // '+' consumes no flags. The next option still applies before '--'.
+    let out = run_niu(
+        &["-c", "+", "-x", "--", ":"],
+        fixture.path(),
+        &fixture.start,
+        &[],
+    );
+    assert_success(&out, "empty cluster");
+    assert_eq!(out.stderr, b"+ :\n");
+}
+
+#[test]
+fn option_diagnostics_keep_the_family_even_when_the_same_name_occurs_twice() {
+    let fixture = Fixture::new("option-family");
+    for (args, message) in [
+        (
+            vec!["-c", "+o", "nullglob", ":"],
+            "bash: nullglob: invalid option name",
+        ),
+        (
+            vec!["-o", "pipefail", "-O", "pipefail", "-c", ":"],
+            "pipefail: invalid shell option name",
+        ),
+    ] {
+        let output = run_niu(
+            &args,
+            fixture.path(),
+            &fixture.start,
+            &[("NIU_INVOKED_AS", "bash".to_owned())],
+        );
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty());
+        assert_eq!(
+            output.stderr,
+            format!("bash: line 0: {message}\n").as_bytes()
+        );
+    }
+}
+
+#[test]
 fn restricted_is_not_a_valid_named_invocation_option() {
     let fixture = Fixture::new("restricted-invalid-option");
     fixture.write_rc("must-not-run");
@@ -258,7 +364,7 @@ fn restricted_is_not_a_valid_named_invocation_option() {
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(stdout_of(&output).is_empty(), "{args:?}");
         assert!(
-            stderr_of(&output).contains("restricted: invalid shell option name"),
+            stderr_of(&output).ends_with(": restricted: invalid option name"),
             "{args:?}: {}",
             stderr_of(&output)
         );
