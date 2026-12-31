@@ -2539,13 +2539,21 @@ impl Shell {
         self.own_login_shell
     }
 
-    /// The login profile chain (GNU shell.c:1836-1880
-    /// run_login_profile_files, the same order the engine's
-    /// `invocation::login_profile_files` implements): /etc/profile —
+    fn bash_config_file(&self, name: &str) -> PathBuf {
+        let config = self
+            .session()
+            .variable_value("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .unwrap_or_else(|| self.home_dir.join(".config"));
+        config.join("bash").join(name)
+    }
+
+    /// The login profile chain starts with /etc/profile —
     /// resolved through the shell root on Windows, so the winuxcmd tree's
     /// `etc` directory answers when one ships — then the FIRST EXISTING of
-    /// ~/.bash_profile, ~/.bash_login, ~/.profile. A missing candidate is
-    /// skipped silently (open_startup_file's failed fopen is not an error).
+    /// ~/.bash_profile, ~/.bash_login, XDG bash/bash_profile, ~/.profile.
+    /// Missing candidates are skipped silently.
     fn login_profile_paths(&self) -> Vec<PathBuf> {
         let mut files = Vec::new();
         // niubash#1144 §4.4 (D7): /etc/profile resolves through the one
@@ -2562,8 +2570,12 @@ impl Shell {
         if system_profile.exists() {
             files.push(system_profile);
         }
-        for name in [".bash_profile", ".bash_login", ".profile"] {
-            let candidate = self.home_dir.join(name);
+        for candidate in [
+            self.home_dir.join(".bash_profile"),
+            self.home_dir.join(".bash_login"),
+            self.bash_config_file("bash_profile"),
+            self.home_dir.join(".profile"),
+        ] {
             // GNU execute_profile_file (shell.c:1124-1126) chains on
             // maybe_execute_file's result: only an ENOENT (missing) file
             // falls through to the next candidate — a candidate that
@@ -3196,23 +3208,20 @@ impl Shell {
         // .niubashrc symlink still owns the slot, and any non-NotFound
         // error (permission, traversal, IO) is ambiguous presence rather
         // than absence. `primary.exists()` was already false for both
-        // cases; keep it as the first gate and resolve the ambiguity only
-        // when the opt-in is on. A missing/broken .bashrc leaves defaults;
-        // its later open/source failure never selects another file.
-        if crate::config::resolve_rc_policy() == crate::config::RcPolicy::BashrcFallback {
-            match std::fs::symlink_metadata(&primary) {
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    let bashrc = self.home_dir.join(".bashrc");
-                    if bashrc.exists() {
-                        return Some(bashrc);
-                    }
-                }
-                // Any other outcome (Ok metadata or an ambiguous error)
-                // means the primary slot is occupied — no fallback.
-                _ => return Some(primary),
-            }
+        // cases. Neither a broken primary nor a disabled, present .bashrc
+        // should cause a different file to be executed.
+        let allow_bashrc =
+            crate::config::resolve_rc_policy() == crate::config::RcPolicy::BashrcFallback;
+        let missing = |path: &Path| matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+        if !missing(&primary) {
+            return allow_bashrc.then_some(primary);
         }
-        None
+        let bashrc = self.home_dir.join(".bashrc");
+        if !missing(&bashrc) {
+            return (allow_bashrc && bashrc.exists()).then_some(bashrc);
+        }
+        let xdg = self.bash_config_file("bashrc");
+        xdg.exists().then_some(xdg)
     }
 
     /// Whether the prompt slot is currently claimed (defaults-as-floor,
