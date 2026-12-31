@@ -74,7 +74,7 @@ class Trial:
 
     def get(self, name):
         p = self.root / name
-        return p.read_text() if p.is_file() else None
+        return p.read_text(encoding="utf-8", errors="surrogateescape") if p.is_file() else None
 
     def check(self, what, actual, expected):
         self.checks.append(dict(after=len(self.steps), field=what, niu=actual, reference=expected))
