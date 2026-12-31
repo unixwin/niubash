@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B15",
+    "title": "query vi-movement-mode",
+    "script": "bind -q vi-movement-mode",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "vi-movement-mode is not bound to any keys.\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 1
+  },
+  "gnu": {
+    "stdout": "vi-movement-mode is not bound to any keys.\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 1
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

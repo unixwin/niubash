@@ -1,0 +1,289 @@
+{
+  "case": {
+    "id": "E11",
+    "title": "C-y restore word",
+    "turns": [
+      [
+        [
+          "q wax",
+          70
+        ],
+        [
+          "\u0017",
+          70
+        ],
+        [
+          "hot-",
+          70
+        ],
+        [
+          "\u0019",
+          70
+        ]
+      ]
+    ],
+    "setup": [],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<hot-wax>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m wax\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m \u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m hot-\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m hot-wax\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m hot-wax\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m wax\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m \u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m hot-\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m hot-wax\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m hot-wax\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<hot-wax>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        84
+      ],
+      [
+        2,
+        88
+      ],
+      [
+        2,
+        91
+      ],
+      [
+        2,
+        91
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        10
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        656.886,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        657.248,
+        214,
+        "keys",
+        "q wax"
+      ],
+      [
+        727.475,
+        301,
+        "keys",
+        "\u0017"
+      ],
+      [
+        797.684,
+        385,
+        "keys",
+        "hot-"
+      ],
+      [
+        869.264,
+        473,
+        "keys",
+        "\u0019"
+      ],
+      [
+        939.463,
+        564,
+        "accept",
+        "\r"
+      ],
+      [
+        956.522,
+        697,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        960.253,
+        770,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q hot-wax\nexit\n",
+    "replies": [
+      "<hot-wax>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<hot-wax>\n",
+    "stderr": "\u001b[?2004hP9> q wax\b\b\b\u001b[Khot-wax\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> q wax\b\b\b\u001b[Khot-wax\r\n\u001b[?2004l\r<hot-wax>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        10
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        161.448,
+        12,
+        "keys",
+        "q wax"
+      ],
+      [
+        239.914,
+        17,
+        "keys",
+        "\u0017"
+      ],
+      [
+        318.957,
+        23,
+        "keys",
+        "hot-"
+      ],
+      [
+        389.187,
+        27,
+        "keys",
+        "\u0019"
+      ],
+      [
+        460.309,
+        30,
+        "accept",
+        "\r"
+      ],
+      [
+        461.208,
+        64,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q hot-wax\nexit\n",
+    "replies": [
+      "<hot-wax>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

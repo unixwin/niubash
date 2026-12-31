@@ -1,0 +1,303 @@
+{
+  "case": {
+    "id": "R13",
+    "title": "bind -x moves point",
+    "turns": [
+      [
+        [
+          "q ab",
+          70
+        ],
+        [
+          "\u0007",
+          70
+        ],
+        [
+          "X",
+          70
+        ]
+      ]
+    ],
+    "setup": [
+      "bind -x '\"\\C-g\":READLINE_POINT=2'"
+    ],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l<Xab>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m ab\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m \u001b7ab\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m X\u001b7ab\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m X\u001b7ab\u001b8\u001b[?25h\u001b[?2026l\u001b[Jab\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m ab\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m \u001b7ab\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m X\u001b7ab\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m X\u001b7ab\u001b8\u001b[?25h\u001b[?2026l\u001b[Jab\r\n\u001b[?2004l<Xab>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        6
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        637.528,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        642.217,
+        214,
+        "keys",
+        "q ab"
+      ],
+      [
+        712.504,
+        300,
+        "keys",
+        "\u0007"
+      ],
+      [
+        715.322,
+        304,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        769.154,
+        330,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        784.308,
+        416,
+        "keys",
+        "X"
+      ],
+      [
+        854.615,
+        503,
+        "accept",
+        "\r"
+      ],
+      [
+        886.912,
+        630,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        890.974,
+        703,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q Xab\nexit\n",
+    "replies": [
+      "<Xab>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<Xab>\n",
+    "stderr": "\u001b[?2004hP9> q ab\r\u001b[K\rP9> q ab\b\bXab\b\b\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> q ab\r\u001b[K\rP9> q ab\b\bXab\b\b\r\n\u001b[?2004l\r<Xab>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        2,
+        10
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        6
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        44.668,
+        12,
+        "keys",
+        "q ab"
+      ],
+      [
+        114.896,
+        16,
+        "keys",
+        "\u0007"
+      ],
+      [
+        217.122,
+        31,
+        "keys",
+        "X"
+      ],
+      [
+        287.332,
+        36,
+        "accept",
+        "\r"
+      ],
+      [
+        288.356,
+        66,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q Xab\nexit\n",
+    "replies": [
+      "<Xab>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

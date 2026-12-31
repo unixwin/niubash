@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B33",
+    "title": "overwrite function with macro",
+    "script": "bind '\"\\C-y\": \"pop\"'; bind -q yank; bind -s",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "yank is not bound to any keys.\n\"\\C-y\": \"pop\"\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "yank is not bound to any keys.\n\"\\C-y\": \"pop\"\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

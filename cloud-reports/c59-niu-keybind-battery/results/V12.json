@@ -1,0 +1,287 @@
+{
+  "case": {
+    "id": "V12",
+    "title": "counted deletion",
+    "turns": [
+      [
+        [
+          "q waves",
+          70
+        ],
+        [
+          "\u001b",
+          800
+        ],
+        [
+          "hh2x",
+          70
+        ]
+      ]
+    ],
+    "setup": [
+      "set -o vi"
+    ],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<was>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m waves\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m wave\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m wa\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m was\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m waves\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m wave\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m wa\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m was\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<was>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        2,
+        91
+      ],
+      [
+        2,
+        89
+      ],
+      [
+        2,
+        88
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        6
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        457.544,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        458.688,
+        215,
+        "keys",
+        "q waves"
+      ],
+      [
+        529.144,
+        305,
+        "keys",
+        "\u001b"
+      ],
+      [
+        1329.55,
+        396,
+        "keys",
+        "hh2x"
+      ],
+      [
+        1399.779,
+        485,
+        "accept",
+        "\r"
+      ],
+      [
+        1417.459,
+        611,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        1418.018,
+        685,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q was\nexit\n",
+    "replies": [
+      "<was>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<was>\n",
+    "stderr": "\u001b[?2004hP9> q waves\b\b\b\r\u001b[5@(arg: 1)\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\b\b\b\b\b\b\b2\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\r\u001b[5PP9>\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\u001b[2Ps\b\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> q waves\b\b\b\r\u001b[5@(arg: 1)\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\b\b\b\b\b\b\b2\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\r\u001b[5PP9>\u001b[C\u001b[C\u001b[C\u001b[C\u001b[C\u001b[2Ps\b\r\n\u001b[?2004l\r<was>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        7
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        28
+      ],
+      [
+        2,
+        26
+      ],
+      [
+        2,
+        23
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        6
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        20.263,
+        12,
+        "keys",
+        "q waves"
+      ],
+      [
+        91.994,
+        19,
+        "keys",
+        "\u001b"
+      ],
+      [
+        893.394,
+        20,
+        "keys",
+        "hh2x"
+      ],
+      [
+        963.966,
+        105,
+        "accept",
+        "\r"
+      ],
+      [
+        974.832,
+        135,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q was\nexit\n",
+    "replies": [
+      "<was>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

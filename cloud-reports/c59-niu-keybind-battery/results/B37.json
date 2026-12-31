@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B37",
+    "title": "isolate Emacs from vi",
+    "script": "bind -m vi-insert '\"\\C-g\": yank'; bind -m emacs -q yank",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "yank can be invoked via \"\\C-y\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "yank can be invoked via \"\\C-y\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B04",
+    "title": "query forward-char",
+    "script": "bind -q forward-char",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "forward-char can be invoked via \"\\C-f\", \"\\eOC\", \"\\e[C\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "forward-char can be invoked via \"\\C-f\", \"\\eOC\", \"\\e[C\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

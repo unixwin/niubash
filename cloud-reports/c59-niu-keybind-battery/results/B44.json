@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B44",
+    "title": "missing bindings file",
+    "script": "bind -f absent-file",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: absent-file: cannot read: No such file or directory\n",
+    "status": 1
+  },
+  "gnu": {
+    "stdout": "",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: absent-file: cannot read: No such file or directory\n",
+    "status": 1
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

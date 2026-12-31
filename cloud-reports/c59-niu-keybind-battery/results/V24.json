@@ -1,0 +1,265 @@
+{
+  "case": {
+    "id": "V24",
+    "title": "vi by inputrc",
+    "turns": [
+      [
+        [
+          "q field",
+          70
+        ],
+        [
+          "\u001b",
+          800
+        ],
+        [
+          "x",
+          70
+        ]
+      ]
+    ],
+    "setup": [],
+    "inputrc": "set editing-mode vi\n"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<fiel>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m field\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fiel\u001b7d\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fie\u001b7l\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fiel\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m field\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fiel\u001b7d\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fie\u001b7l\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fiel\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<fiel>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        2,
+        91
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        2,
+        89
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        315.498,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        318.72,
+        215,
+        "keys",
+        "q field"
+      ],
+      [
+        392.66,
+        305,
+        "keys",
+        "\u001b"
+      ],
+      [
+        1193.265,
+        396,
+        "keys",
+        "x"
+      ],
+      [
+        1263.561,
+        486,
+        "accept",
+        "\r"
+      ],
+      [
+        1275.848,
+        614,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        1276.453,
+        688,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q fiel\nexit\n",
+    "replies": [
+      "<fiel>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<fiel>\n",
+    "stderr": "\u001b[?2004hP9> q field\b\u001b[K\b\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> q field\b\u001b[K\b\r\n\u001b[?2004l\r<fiel>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        7
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        32.397,
+        12,
+        "keys",
+        "q field"
+      ],
+      [
+        102.607,
+        19,
+        "keys",
+        "\u001b"
+      ],
+      [
+        903.108,
+        20,
+        "keys",
+        "x"
+      ],
+      [
+        973.509,
+        24,
+        "accept",
+        "\r"
+      ],
+      [
+        977.507,
+        55,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q fiel\nexit\n",
+    "replies": [
+      "<fiel>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

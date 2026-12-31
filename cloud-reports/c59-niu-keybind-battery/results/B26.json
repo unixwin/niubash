@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B26",
+    "title": "vi command alias",
+    "script": "bind -m vi-command -q vi-insertion-mode",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "vi-insertion-mode can be invoked via \"i\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "vi-insertion-mode can be invoked via \"i\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

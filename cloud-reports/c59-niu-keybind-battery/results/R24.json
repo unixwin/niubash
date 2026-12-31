@@ -1,0 +1,379 @@
+{
+  "case": {
+    "id": "R24",
+    "title": "display shell widget before use",
+    "turns": [
+      [
+        [
+          "bind -X",
+          70
+        ]
+      ],
+      [
+        [
+          "q a",
+          70
+        ],
+        [
+          "\u0007",
+          300
+        ]
+      ]
+    ],
+    "setup": [
+      "bind -x '\"\\C-g\":READLINE_LINE+=X'"
+    ],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l\"\\C-g\" \"READLINE_LINE+=X\"\n\u001b[?2004h\u001b[6n\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l<aX>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mbind\u001b[0m \u001b[34m-X\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mbind\u001b[0m \u001b[34m-X\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m a\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m a\u001b7X\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m a\u001b7X\u001b8\u001b[?25h\u001b[?2026l\u001b[JX\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mbind\u001b[0m \u001b[34m-X\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mbind\u001b[0m \u001b[34m-X\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\"\\C-g\" \"READLINE_LINE+=X\"\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m a\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m a\u001b7X\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m a\u001b7X\u001b8\u001b[?25h\u001b[?2026l\u001b[JX\r\n\u001b[?2004l<aX>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        98
+      ],
+      [
+        2,
+        98
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        26
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        85
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        520.094,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        524.142,
+        214,
+        "keys",
+        "bind -X"
+      ],
+      [
+        594.354,
+        312,
+        "accept",
+        "\r"
+      ],
+      [
+        600.839,
+        468,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        603.138,
+        541,
+        "keys",
+        "q a"
+      ],
+      [
+        675.739,
+        626,
+        "keys",
+        "\u0007"
+      ],
+      [
+        676.564,
+        630,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        689.815,
+        656,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        976.05,
+        742,
+        "accept",
+        "\r"
+      ],
+      [
+        994.328,
+        866,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        995.185,
+        939,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "bind -X\nq aX\nexit\n",
+    "replies": [
+      "\"\\C-g\" \"READLINE_LINE+=X\"\r\n",
+      "<aX>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "\"\\C-g\": \"READLINE_LINE+=X\"\n<aX>\n",
+    "stderr": "\u001b[?2004hP9> bind -X\n\u001b[?2004l\r\u001b[?2004hP9> q a\r\u001b[K\rP9> q aX\b\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> bind -X\r\n\u001b[?2004l\r\"\\C-g\": \"READLINE_LINE+=X\"\r\n\u001b[?2004hP9> q a\r\u001b[K\rP9> q aX\b\r\n\u001b[?2004l\r<aX>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        7
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        27
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        5
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        52.566,
+        12,
+        "keys",
+        "bind -X"
+      ],
+      [
+        122.731,
+        19,
+        "accept",
+        "\r"
+      ],
+      [
+        125.952,
+        70,
+        "keys",
+        "q a"
+      ],
+      [
+        197.032,
+        73,
+        "keys",
+        "\u0007"
+      ],
+      [
+        497.615,
+        87,
+        "accept",
+        "\r"
+      ],
+      [
+        517.02,
+        116,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "bind -X\nq aX\nexit\n",
+    "replies": [
+      "\"\\C-g\": \"READLINE_LINE+=X\"\r\n",
+      "<aX>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [
+    "replies"
+  ],
+  "verdict": "DIVERGENCE"
+}

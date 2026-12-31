@@ -1,0 +1,298 @@
+{
+  "case": {
+    "id": "I06",
+    "title": "read -e macro on C-g",
+    "turns": [
+      [
+        [
+          "x",
+          70
+        ],
+        [
+          "\u0007",
+          70
+        ]
+      ]
+    ],
+    "setup": [
+      "bind '\"\\C-g\": \"red\"'"
+    ],
+    "inputrc": "",
+    "read": "read -e -r -p 'I9> ' v; q \"$v\""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<x>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mread\u001b[0m \u001b[34m-e\u001b[0m \u001b[34m-r\u001b[0m \u001b[34m-p\u001b[0m \u001b[33m'I9> '\u001b[0m v\u001b[1m;\u001b[0m \u001b[32mq\u001b[0m \u001b[33m\"$v\"\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\nI9> \rI9> \u001b[K\r\u001b[4C\rI9> x\u001b[K\r\u001b[5C\rI9> x\u001b[K\r\u001b[5C\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mread\u001b[0m \u001b[34m-e\u001b[0m \u001b[34m-r\u001b[0m \u001b[34m-p\u001b[0m \u001b[33m'I9> '\u001b[0m v\u001b[1m;\u001b[0m \u001b[32mq\u001b[0m \u001b[33m\"$v\"\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004lI9> \rI9> \u001b[K\r\u001b[4C\rI9> x\u001b[K\r\u001b[5C\rI9> x\u001b[K\r\u001b[5C\r\n<x>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        174
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        13
+      ],
+      [
+        2,
+        14
+      ],
+      [
+        2,
+        14
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        745.393,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        746.139,
+        214,
+        "read",
+        "read -e -r -p 'I9> ' v; q \"$v\"\r"
+      ],
+      [
+        1096.535,
+        418,
+        "keys",
+        "x"
+      ],
+      [
+        1223.029,
+        432,
+        "keys",
+        "\u0007"
+      ],
+      [
+        1294.396,
+        432,
+        "accept",
+        "\r"
+      ],
+      [
+        1374.818,
+        471,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        1378.072,
+        544,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "read -e -r -p 'I9> ' v; q \"$v\"\nexit\n",
+    "replies": [
+      "<x>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<xred>\n",
+    "stderr": "\u001b[?2004hP9> read -e -r -p 'I9> ' v; q \"$v\"\n\u001b[?2004l\r\u001b[?2004hI9> xred\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> read -e -r -p 'I9> ' v; q \"$v\"\r\n\u001b[?2004l\r\u001b[?2004hI9> xred\r\n\u001b[?2004l\r<xred>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        30
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        156.544,
+        12,
+        "read",
+        "read -e -r -p 'I9> ' v; q \"$v\"\r"
+      ],
+      [
+        507.022,
+        65,
+        "keys",
+        "x"
+      ],
+      [
+        577.777,
+        66,
+        "keys",
+        "\u0007"
+      ],
+      [
+        649.6,
+        69,
+        "accept",
+        "\r"
+      ],
+      [
+        650.094,
+        100,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "read -e -r -p 'I9> ' v; q \"$v\"\nexit\n",
+    "replies": [
+      "<xred>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [
+    "replies"
+  ],
+  "verdict": "DIVERGENCE"
+}

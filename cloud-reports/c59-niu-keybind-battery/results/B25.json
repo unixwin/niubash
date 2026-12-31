@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B25",
+    "title": "vi insertion map",
+    "script": "bind -m vi-insert -q vi-movement-mode",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "vi-movement-mode can be invoked via \"\\e\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "vi-movement-mode can be invoked via \"\\e\\000\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}

@@ -1,0 +1,365 @@
+{
+  "case": {
+    "id": "V23",
+    "title": "insert state resets between lines",
+    "turns": [
+      [
+        [
+          "q glass",
+          70
+        ],
+        [
+          "\u001b",
+          800
+        ],
+        [
+          "x",
+          70
+        ]
+      ],
+      [
+        [
+          "q home",
+          70
+        ]
+      ]
+    ],
+    "setup": [
+      "set -o vi"
+    ],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<glas>\n\u001b[?2004h\u001b[6n\u001b[?2004l<home>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m glass\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m glas\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m gla\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m glas\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m home\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m home\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m glass\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m glas\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m- \u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m gla\u001b7s\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m glas\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<glas>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m home\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m home\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<home>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        2,
+        91
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        2,
+        89
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        89
+      ],
+      [
+        2,
+        89
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        317.346,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        320.328,
+        215,
+        "keys",
+        "q glass"
+      ],
+      [
+        390.715,
+        305,
+        "keys",
+        "\u001b"
+      ],
+      [
+        1191.97,
+        396,
+        "keys",
+        "x"
+      ],
+      [
+        1262.453,
+        486,
+        "accept",
+        "\r"
+      ],
+      [
+        1270.264,
+        614,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        1273.932,
+        688,
+        "keys",
+        "q home"
+      ],
+      [
+        1344.162,
+        777,
+        "accept",
+        "\r"
+      ],
+      [
+        1350.909,
+        905,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        1351.397,
+        979,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q glas\nq home\nexit\n",
+    "replies": [
+      "<glas>\r\n",
+      "<home>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<glas>\n<home>\n",
+    "stderr": "\u001b[?2004hP9> q glass\b\u001b[K\b\n\u001b[?2004l\r\u001b[?2004hP9> q home\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> q glass\b\u001b[K\b\r\n\u001b[?2004l\r<glas>\r\n\u001b[?2004hP9> q home\r\n\u001b[?2004l\r<home>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        7
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        32.676,
+        12,
+        "keys",
+        "q glass"
+      ],
+      [
+        104.657,
+        19,
+        "keys",
+        "\u001b"
+      ],
+      [
+        905.078,
+        20,
+        "keys",
+        "x"
+      ],
+      [
+        975.304,
+        24,
+        "accept",
+        "\r"
+      ],
+      [
+        979.392,
+        55,
+        "keys",
+        "q home"
+      ],
+      [
+        1049.788,
+        61,
+        "accept",
+        "\r"
+      ],
+      [
+        1054.837,
+        92,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q glas\nq home\nexit\n",
+    "replies": [
+      "<glas>\r\n",
+      "<home>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B13",
+    "title": "query end-kbd-macro",
+    "script": "bind -q end-kbd-macro",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "end-kbd-macro can be invoked via \"\\C-x)\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "end-kbd-macro can be invoked via \"\\C-x)\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

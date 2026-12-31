@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B42",
+    "title": "load comment and function via file",
+    "script": "bind -f keys; bind -q yank",
+    "inputrc": "# test\n\"z\": yank\n"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "yank can be invoked via \"\\C-y\", \"z\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "yank can be invoked via \"\\C-y\", \"z\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

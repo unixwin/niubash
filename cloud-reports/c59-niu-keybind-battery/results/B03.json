@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B03",
+    "title": "query backward-char",
+    "script": "bind -q backward-char",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "backward-char can be invoked via \"\\C-b\", \"\\eOD\", \"\\e[D\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "backward-char can be invoked via \"\\C-b\", \"\\eOD\", \"\\e[D\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

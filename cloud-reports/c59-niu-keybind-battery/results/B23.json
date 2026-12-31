@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B23",
+    "title": "human-readable variables",
+    "script": "bind -V",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "bind-tty-special-chars is set to `on'\nblink-matching-paren is set to `off'\nbyte-oriented is set to `off'\ncolored-completion-prefix is set to `off'\ncolored-stats is set to `off'\ncompletion-ignore-case is set to `off'\ncompletion-map-case is set to `off'\nconvert-meta is set to `on'\ndisable-completion is set to `off'\necho-control-characters is set to `on'\nenable-active-region is set to `off'\nenable-bracketed-paste is set to `off'\nenable-keypad is set to `off'\nenable-meta-key is set to `on'\nexpand-tilde is set to `off'\nforce-meta-prefix is set to `off'\nhistory-preserve-point is set to `off'\nhorizontal-scroll-mode is set to `off'\ninput-meta is set to `on'\nmark-directories is set to `on'\nmark-modified-lines is set to `off'\nmark-symlinked-directories is set to `off'\nmatch-hidden-files is set to `on'\nmenu-complete-display-prefix is set to `off'\nmeta-flag is set to `on'\noutput-meta is set to `on'\npage-completions is set to `on'\nprefer-visible-bell is set to `on'\nprint-completions-horizontally is set to `off'\nrevert-all-at-newline is set to `off'\nsearch-ignore-case is set to `off'\nshow-all-if-ambiguous is set to `off'\nshow-all-if-unmodified is set to `off'\nshow-mode-in-prompt is set to `off'\nskip-completed-text is set to `off'\nvisible-stats is set to `off'\nbell-style is set to `audible'\ncomment-begin is set to `#'\ncompletion-display-width is set to `-1'\ncompletion-prefix-display-length is set to `0'\ncompletion-query-items is set to `100'\nediting-mode is set to `emacs'\nemacs-mode-string is set to `@'\nhistory-size is set to `-1'\nkeymap is set to `emacs'\nkeyseq-timeout is set to `500'\nvi-cmd-mode-string is set to `(cmd)'\nvi-ins-mode-string is set to `(ins)'\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "bind-tty-special-chars is set to `on'\nblink-matching-paren is set to `off'\nbyte-oriented is set to `off'\ncolored-completion-prefix is set to `off'\ncolored-stats is set to `off'\ncompletion-ignore-case is set to `off'\ncompletion-map-case is set to `off'\nconvert-meta is set to `off'\ndisable-completion is set to `off'\necho-control-characters is set to `on'\nenable-active-region is set to `on'\nenable-bracketed-paste is set to `on'\nenable-keypad is set to `off'\nenable-meta-key is set to `on'\nexpand-tilde is set to `off'\nhistory-preserve-point is set to `off'\nhorizontal-scroll-mode is set to `off'\ninput-meta is set to `on'\nmark-directories is set to `on'\nmark-modified-lines is set to `off'\nmark-symlinked-directories is set to `off'\nmatch-hidden-files is set to `on'\nmenu-complete-display-prefix is set to `off'\nmeta-flag is set to `on'\noutput-meta is set to `on'\npage-completions is set to `on'\nprefer-visible-bell is set to `on'\nprint-completions-horizontally is set to `off'\nrevert-all-at-newline is set to `off'\nshow-all-if-ambiguous is set to `off'\nshow-all-if-unmodified is set to `off'\nshow-mode-in-prompt is set to `off'\nskip-completed-text is set to `off'\nvisible-stats is set to `off'\nbell-style is set to `audible'\ncomment-begin is set to `#'\ncompletion-display-width is set to `-1'\ncompletion-prefix-display-length is set to `0'\ncompletion-query-items is set to `100'\nediting-mode is set to `emacs'\nemacs-mode-string is set to `@'\nhistory-size is set to `0'\nkeymap is set to `emacs'\nkeyseq-timeout is set to `500'\nvi-cmd-mode-string is set to `(cmd)'\nvi-ins-mode-string is set to `(ins)'\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}

@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B48",
+    "title": "read -e with a here-string",
+    "script": "read -e -r v <<< 'flat'; printf '[%s]\\n' \"$v\"",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "[flat]\n",
+    "stderr": "",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "[flat]\n",
+    "stderr": "",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

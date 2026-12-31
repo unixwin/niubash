@@ -1,0 +1,24 @@
+{
+  "case": {
+    "id": "B10",
+    "title": "query history-search-backward",
+    "script": "bind -q history-search-backward",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "history-search-backward is not bound to any keys.\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 1
+  },
+  "gnu": {
+    "stdout": "history-search-backward can be invoked via \"\\e[5~\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout",
+    "status"
+  ],
+  "verdict": "DIVERGENCE"
+}

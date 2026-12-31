@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B35",
+    "title": "replace shell command",
+    "script": "bind -x '\"\\C-xq\":echo X'; bind -x '\"\\C-xq\":echo Y'; bind -X",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "\"\\C-xq\" \"echo Y\"\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "\"\\C-xq\": \"echo Y\"\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}

@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B08",
+    "title": "query undo",
+    "script": "bind -q undo",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "undo can be invoked via \"\\C-x\\C-u\", \"\\C-_\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "undo can be invoked via \"\\C-x\\C-u\", \"\\C-_\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

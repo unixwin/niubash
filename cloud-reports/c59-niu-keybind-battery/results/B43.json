@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B43",
+    "title": "variable change and dump",
+    "script": "bind 'set keyseq-timeout 175'; bind -v",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "set bind-tty-special-chars on\nset blink-matching-paren off\nset byte-oriented off\nset colored-completion-prefix off\nset colored-stats off\nset completion-ignore-case off\nset completion-map-case off\nset convert-meta on\nset disable-completion off\nset echo-control-characters on\nset enable-active-region off\nset enable-bracketed-paste off\nset enable-keypad off\nset enable-meta-key on\nset expand-tilde off\nset force-meta-prefix off\nset history-preserve-point off\nset horizontal-scroll-mode off\nset input-meta on\nset mark-directories on\nset mark-modified-lines off\nset mark-symlinked-directories off\nset match-hidden-files on\nset menu-complete-display-prefix off\nset meta-flag on\nset output-meta on\nset page-completions on\nset prefer-visible-bell on\nset print-completions-horizontally off\nset revert-all-at-newline off\nset search-ignore-case off\nset show-all-if-ambiguous off\nset show-all-if-unmodified off\nset show-mode-in-prompt off\nset skip-completed-text off\nset visible-stats off\nset bell-style audible\nset comment-begin #\nset completion-display-width -1\nset completion-prefix-display-length 0\nset completion-query-items 100\nset editing-mode emacs\nset emacs-mode-string @\nset history-size -1\nset keymap emacs\nset keyseq-timeout 175\nset vi-cmd-mode-string (cmd)\nset vi-ins-mode-string (ins)\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "set bind-tty-special-chars on\nset blink-matching-paren off\nset byte-oriented off\nset colored-completion-prefix off\nset colored-stats off\nset completion-ignore-case off\nset completion-map-case off\nset convert-meta off\nset disable-completion off\nset echo-control-characters on\nset enable-active-region on\nset enable-bracketed-paste on\nset enable-keypad off\nset enable-meta-key on\nset expand-tilde off\nset history-preserve-point off\nset horizontal-scroll-mode off\nset input-meta on\nset mark-directories on\nset mark-modified-lines off\nset mark-symlinked-directories off\nset match-hidden-files on\nset menu-complete-display-prefix off\nset meta-flag on\nset output-meta on\nset page-completions on\nset prefer-visible-bell on\nset print-completions-horizontally off\nset revert-all-at-newline off\nset show-all-if-ambiguous off\nset show-all-if-unmodified off\nset show-mode-in-prompt off\nset skip-completed-text off\nset visible-stats off\nset bell-style audible\nset comment-begin #\nset completion-display-width -1\nset completion-prefix-display-length 0\nset completion-query-items 100\nset editing-mode emacs\nset emacs-mode-string @\nset history-size 0\nset keymap emacs\nset keyseq-timeout 175\nset vi-cmd-mode-string (cmd)\nset vi-ins-mode-string (ins)\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}

@@ -1,0 +1,263 @@
+{
+  "case": {
+    "id": "R18",
+    "title": "Emacs-specific macro in vi",
+    "turns": [
+      [
+        [
+          "q x",
+          70
+        ],
+        [
+          "\u0007",
+          70
+        ]
+      ]
+    ],
+    "setup": [
+      "bind -m emacs '\"\\C-g\": \"E\"'",
+      "set -o vi"
+    ],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<x>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "niubash: 1 key binding from startup files were not applied \u00e2\u0080\u0094 fixes: niu help keys\nniubash: bind: '\\C-g' (macro) not applied \u00e2\u0080\u0094 bind targets a keymap that is not this session's active editing mode \u00e2\u0080\u0094 the key can never fire\n  fix (session): set -o vi / set -o emacs, or re-bind with -m <the active keymap>\n  fix (persist): add `set -o vi / set -o emacs, or re-bind with -m <the active keymap>` to ~/.niubashrc (or ~/.inputrc)\n  full dropped list and fixes: niu help keys\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m x\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m x\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\nniubash: 1 key binding from startup files were not applied \u00e2\u0080\u0094 fixes: niu help keys\r\nniubash: bind: '\\C-g' (macro) not applied \u00e2\u0080\u0094 bind targets a keymap that is not this session's active editing mode \u00e2\u0080\u0094 the key can never fire\r\n  fix (session): set -o vi / set -o emacs, or re-bind with -m <the active keymap>\r\n  fix (persist): add `set -o vi / set -o emacs, or re-bind with -m <the active keymap>` to ~/.niubashrc (or ~/.inputrc)\r\n  full dropped list and fixes: niu help keys\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m x\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m x\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<x>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39mi\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        2,
+        84
+      ],
+      [
+        2,
+        142
+      ],
+      [
+        2,
+        82
+      ],
+      [
+        2,
+        120
+      ],
+      [
+        2,
+        45
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        74
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        372.15,
+        619,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        372.704,
+        693,
+        "keys",
+        "q x"
+      ],
+      [
+        443.49,
+        779,
+        "keys",
+        "\u0007"
+      ],
+      [
+        513.872,
+        779,
+        "accept",
+        "\r"
+      ],
+      [
+        522.748,
+        901,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        527.96,
+        975,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q x\nexit\n",
+    "replies": [
+      "<x>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<x\u0007>\n",
+    "stderr": "\u001b[?2004hP9> q x^G\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> q x^G\r\n\u001b[?2004l\r<x\u0007>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        5
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        183.709,
+        12,
+        "keys",
+        "q x"
+      ],
+      [
+        255.235,
+        15,
+        "keys",
+        "\u0007"
+      ],
+      [
+        325.472,
+        17,
+        "accept",
+        "\r"
+      ],
+      [
+        326.251,
+        46,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q x\u0007\nexit\n",
+    "replies": [
+      "<x\u0007>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [
+    "history",
+    "replies"
+  ],
+  "verdict": "DIVERGENCE"
+}

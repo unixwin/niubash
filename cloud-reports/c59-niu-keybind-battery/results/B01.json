@@ -1,0 +1,23 @@
+{
+  "case": {
+    "id": "B01",
+    "title": "query beginning-of-line",
+    "script": "bind -q beginning-of-line",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "beginning-of-line can be invoked via \"\\C-a\", \"\\eOH\", \"\\e[1~\", \"\\e[H\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "beginning-of-line can be invoked via \"\\C-a\", \"\\eOH\", \"\\e[H\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [
+    "stdout"
+  ],
+  "verdict": "DIVERGENCE"
+}

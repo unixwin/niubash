@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B49",
+    "title": "isolate keyseq-timeout readback",
+    "script": "bind 'set keyseq-timeout 175'; bind -v | grep '^set keyseq-timeout '",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "set keyseq-timeout 175\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "set keyseq-timeout 175\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

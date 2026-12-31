@@ -1,0 +1,21 @@
+{
+  "case": {
+    "id": "B45",
+    "title": "multi-key override on vi motion map",
+    "script": "bind -m vi-move '\"gh\": yank'; bind -m vi-move -q yank",
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "yank can be invoked via \"\\C-y\", \"gh\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "gnu": {
+    "stdout": "yank can be invoked via \"\\C-y\", \"gh\".\n",
+    "stderr": "probe: line 1: bind: warning: line editing not enabled\nprobe: line 1: bind: warning: line editing not enabled\n",
+    "status": 0
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}

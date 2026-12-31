@@ -1,0 +1,322 @@
+{
+  "case": {
+    "id": "I03",
+    "title": "read -e kill and yank",
+    "turns": [
+      [
+        [
+          "\u0017",
+          70
+        ],
+        [
+          "hot-",
+          70
+        ],
+        [
+          "\u0019",
+          70
+        ]
+      ]
+    ],
+    "setup": [],
+    "inputrc": "",
+    "read": "read -e -r -p 'I9> ' -i word v; q \"$v\""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<hot-word>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mread\u001b[0m \u001b[34m-e\u001b[0m \u001b[34m-r\u001b[0m \u001b[34m-p\u001b[0m \u001b[33m'I9> '\u001b[0m \u001b[34m-i\u001b[0m word v\u001b[1m;\u001b[0m \u001b[32mq\u001b[0m \u001b[33m\"$v\"\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\nI9> \rI9> word\u001b[K\r\u001b[8C\rI9> \u001b[K\r\u001b[4C\rI9> h\u001b[K\r\u001b[5C\rI9> ho\u001b[K\r\u001b[6C\rI9> hot\u001b[K\r\u001b[7C\rI9> hot-\u001b[K\r\u001b[8C\rI9> hot-word\u001b[K\r\u001b[12C\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mread\u001b[0m \u001b[34m-e\u001b[0m \u001b[34m-r\u001b[0m \u001b[34m-p\u001b[0m \u001b[33m'I9> '\u001b[0m \u001b[34m-i\u001b[0m word v\u001b[1m;\u001b[0m \u001b[32mq\u001b[0m \u001b[33m\"$v\"\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004lI9> \rI9> word\u001b[K\r\u001b[8C\rI9> \u001b[K\r\u001b[4C\rI9> h\u001b[K\r\u001b[5C\rI9> ho\u001b[K\r\u001b[6C\rI9> hot\u001b[K\r\u001b[7C\rI9> hot-\u001b[K\r\u001b[8C\rI9> hot-word\u001b[K\r\u001b[12C\r\n<hot-word>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        191
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        17
+      ],
+      [
+        2,
+        13
+      ],
+      [
+        2,
+        14
+      ],
+      [
+        2,
+        15
+      ],
+      [
+        2,
+        16
+      ],
+      [
+        2,
+        17
+      ],
+      [
+        2,
+        22
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        1,
+        11
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        652.509,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        715.089,
+        214,
+        "read",
+        "read -e -r -p 'I9> ' -i word v; q \"$v\"\r"
+      ],
+      [
+        1065.704,
+        439,
+        "keys",
+        "\u0017"
+      ],
+      [
+        1135.936,
+        452,
+        "keys",
+        "hot-"
+      ],
+      [
+        1209.09,
+        514,
+        "keys",
+        "\u0019"
+      ],
+      [
+        1279.388,
+        536,
+        "accept",
+        "\r"
+      ],
+      [
+        1313.568,
+        568,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        1316.432,
+        641,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "read -e -r -p 'I9> ' -i word v; q \"$v\"\nexit\n",
+    "replies": [
+      "<hot-word>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<hot-word>\n",
+    "stderr": "\u001b[?2004hP9> read -e -r -p 'I9> ' -i word v; q \"$v\"\n\u001b[?2004l\r\u001b[?2004hI9> word\b\b\b\b\u001b[Khot-word\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> read -e -r -p 'I9> ' -i word v; q \"$v\"\r\n\u001b[?2004l\r\u001b[?2004hI9> word\b\b\b\b\u001b[Khot-word\r\n\u001b[?2004l\r<hot-word>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        38
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        7
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        11
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        103.887,
+        12,
+        "read",
+        "read -e -r -p 'I9> ' -i word v; q \"$v\"\r"
+      ],
+      [
+        454.414,
+        77,
+        "keys",
+        "\u0017"
+      ],
+      [
+        524.622,
+        84,
+        "keys",
+        "hot-"
+      ],
+      [
+        594.868,
+        88,
+        "keys",
+        "\u0019"
+      ],
+      [
+        665.032,
+        92,
+        "accept",
+        "\r"
+      ],
+      [
+        682.241,
+        127,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "read -e -r -p 'I9> ' -i word v; q \"$v\"\nexit\n",
+    "replies": [
+      "<hot-word>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [],
+  "verdict": "MATCH"
+}
