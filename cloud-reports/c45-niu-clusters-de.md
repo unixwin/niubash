@@ -2,7 +2,9 @@
 
 **UNCALIBRATED — GNU Bash 5.2.37(1)-release (x86_64-pc-linux-gnu), `/usr/bin/bash`**. This label applies to every system-shell comparison below and to both raw transcripts. The repository's separate WSL calibration was unavailable on this Linux host.
 
-The prototype matches the system shell on **31 of 31** cases. On unmodified main, all 18 D cases and all 9 E cases differed. Four controls matched throughout. The main changes are to establish the invocation name before sourcing startup files, to respect the lifetime of the dynamic `BASH_ARGV0` binding, and to keep the pending command separate from its editable shell variable.
+The prototype matches the system shell on **31 of 31** cases. On unmodified main, all 18 D cases and all 9 E cases differed. Four controls matched on main and on the final build. The main changes are to establish the invocation name before sourcing startup files, to respect the lifetime of the dynamic `BASH_ARGV0` binding, and to keep the pending command separate from its editable shell variable.
+
+I reconstructed the probes from the two symptoms and confirmed both failures with the unmodified binary before designing the fix. The [first committed baseline](https://github.com/unixwin/niubash/commit/21716637) covers D1–D15, E1–E9 and C1–C3. I added the file cases while checking the effect of changing source frames, then replayed the expanded set against the preserved main binary.
 
 ## Reproduce
 
@@ -50,14 +52,14 @@ The paired names in this table are `$0` and `$BASH_ARGV0`. Arrows separate obser
 | D10, D12 | Unset an imported name, or import an empty name | Resurrected variable, or `rubash rubash` | `$0` remains `import` with the variable absent, or both names are empty |
 | D16–D18 | Direct and option-delimited file entry, including an unset followed by a plain assignment | Wrong startup name or clobbered plain binding | `$0` is `name.sh` and a plain `seed` survives |
 
-The controls separate real imports from temporary bindings. C1 imports `inherited`, C2 assigns `real` inside a sourced file, C3 supplies a `-c` name overriding the import, and C4 checks the file-only rebind following a startup assignment.
+The controls separate real imports from temporary bindings. C1 imports `inherited`, C2 assigns `real` inside a sourced file, C3 supplies a `-c` name overriding the import, and C4 checks the file-only rebind following a startup assignment. In particular, an environment import really can set `$0`. D4 reproduces the leak by giving only the `source` command a temporary value.
 
 ### Cause and fix
 
 1. **Startup order.** On main, `Shell::new_for_stdin_script[_fast]` (`crates/niubash-runtime/src/shell.rs:728,745`) deliberately leaves the script name absent. `src/main.rs::run_shell_invocation` sources the environment file before Rubash's `src/script_driver/mod.rs:6950 run_stdin_script` fills it. The no-argument reader had its own early bind. The shared `src/main.rs:1442 bind_stdin_name` now fills a missing name on both paths before sourcing. An inherited name, including an empty string, takes precedence. Existing respawn names are preserved.
 2. **Source frames.** Rubash's `src/builtins/source/execution/with_args.rs:5 execute_source_with_args` used a literal `rubash` fallback for `__RUBASH_TOP_LEVEL_NAME`, copied the old reader filename into `BASH_ARGV0`, then restored the old variable on return. This could hide a prefix value, discard a genuine assignment or undo an unset. It now takes the resolved caller identity before pushing the reader and restores only reader and source state. The source stack and positional-argument rules remain in place.
 3. **Assignment ownership.** `src/executor/temporary_assignments/mod.rs:237 apply_temporary_assignments` shares the assignment machinery with durable writes. In `entry.rs:438 apply_shell_assignment`, every successful `BASH_ARGV0` write used to update `__RUBASH_ARGV0_AFTER_UNSET`, which outlived the temporary binding. The write now requires the live global dynamic cell. The corresponding read in `src/executor/dynamic_arrays/assoc_and_declare/sync_and_declare/declare_args.rs:30 script_name_value` checks scope and unbinding. `src/executor/dynamic_arrays/mod.rs:166 script_name_value_from_env` skips the ordinary shadow when expanding `$0`.
-4. **File boundary.** The first prototype exposed a regression in C4 once source stopped undoing real writes. Both file routes now use `src/main.rs:396 run` → `run_shell_invocation`. Rubash's `src/invocation/mod.rs:414 apply_to_executor_before_startup` supplies the temporary script name and `:607 finish_startup` rebinds it for file entry. The latter respects an already detached variable. A `-c` name is bound once before startup.
+4. **File boundary.** The first prototype exposed a regression in C4 once source stopped undoing real writes. The body printed `inside real real <>` where file entry should have produced `inside name.sh name.sh <>`. Both file routes now use `src/main.rs:396 run` → `run_shell_invocation`. Rubash's `src/invocation/mod.rs:414 apply_to_executor_before_startup` supplies the temporary script name and `:607 finish_startup` rebinds it for file entry. The latter respects an already detached variable. A `-c` name is bound once before startup.
 
 The relevant GNU owners in Rubash's `third_party/bash` are `shell.c:1779 set_shell_name`, `shell.c:696–726 main`, `shell.c:1613 open_shell_script`, `builtins/evalfile.c:253–257 evalfile_internal`, and `variables.c:1520 get_bash_argv0`, `:1528 assign_bash_argv0`, `:1548 set_argv0`, `:3536 assign_in_env` and `:3788 unbind_variable`.
 
@@ -82,3 +84,26 @@ On main, Niubash `src/main.rs:1039–1056 run_shell_invocation` wrote the comman
 Rubash now binds the entry-encoded text in `ShellInvocation::apply_to_executor_before_startup`. The parsed command remains the executable input. The `__RUBASH_IS_C` host write sets `ShellState::invocation_command` in `src/executor/public_accessors/mod.rs`. Initialization, cloning and whole-table restoration carry the mode just as they do for other invocation flags. `shell_option_flags` reads that boolean, appending `c` before `s`. Niubash no longer rewrites the variable after startup. The legacy login route in `dispatch_launcher_word` seeds it before profiles, and `run_stdin_script` defers implicit `s` until startup returns.
 
 GNU `shell.c:920,928 parse_shell_options` records explicit mode, `variables.c:638–639 initialize_shell_variables` binds the command, `shell.c:722,780–790 main` runs startup before inferring stdin, and `flags.c:294–307 which_set_flags` tests `want_pending_command` and `read_from_stdin`.
+
+## Verification
+
+The runs used Linux 6.18.64 x86_64, rustc 1.101.0 and Python 3.12.14. The baseline and prototype used the same Cargo target directory and the repository's single-threaded libtest setting. Test-profile debug information was disabled on both. I ran the default workspace selection with no filters and left ignored tests ignored. From each Niubash checkout, write to a distinct log and keep Cargo's exit status.
+
+```sh
+export CARGO_PROFILE_TEST_DEBUG=0
+export CARGO_TARGET_DIR="$test_target"
+timeout -k 30s 30m cargo test --workspace --locked --no-fail-fast >"$log" 2>&1
+```
+
+[Compare the logs](c45-niu-clusters-de/suite.py) with `python3 cloud-reports/c45-niu-clusters-de/suite.py main.log branch.log`. The script sums libtest summaries, checks the failed targets against Cargo's final list and compares the pairs of target and test name. A failure unique to the branch makes the comparison exit 1.
+
+| Niubash workspace | Passed | Failed | Ignored | Failed targets | Cargo exit |
+|---|---:|---:|---:|---:|---:|
+| Unmodified main | 1,981 | 29 | 28 | 14 | 101 |
+| Prototype | 1,987 | 27 | 28 | 12 | 101 |
+
+**The branch added zero failures.** [The full failure sets](c45-niu-clusters-de/suite.txt) show 27 shared failures and two unique to main. On main, `epochrealtime_beats_external_date_for_timing` reported a ratio of 40.3 against a threshold of 50 and `issue985_window_form_dies_by_signal_with_history_and_trap` saw exit 129 instead of a SIGHUP termination. Both passed on the branch. A single run of each build cannot establish that the patch fixed those tests.
+
+All four new [startup regression tests](../tests/startup_identity.rs) passed. The clean debug binary and the workspace test binary reproduced the same [after transcript](c45-niu-clusters-de/after.txt) byte for byte. The preserved main binary reproduced the [before transcript](c45-niu-clusters-de/before.txt). Both replays used **UNCALIBRATED GNU Bash 5.2.37(1)-release (x86_64-pc-linux-gnu)**.
+
+The locked build, `cargo fmt --check -p niubash`, `sh scripts/check-rename-clean.sh` and the Rubash pin check passed. In the Rubash checkout, `cargo test -p rubash --lib --locked -- dollar_flags_tests argv0_shadow invocation::tests` passed all 30 selected tests. This was a focused engine run.
