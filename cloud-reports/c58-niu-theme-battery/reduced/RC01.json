@@ -1,0 +1,189 @@
+{
+  "case": {
+    "id": "RC01",
+    "reduced_from": "C01",
+    "mode": "pty",
+    "ref": "no_color",
+    "env": {
+      "NO_COLOR": "1"
+    },
+    "expected": [
+      "ivy@bay ~/surf % "
+    ],
+    "name": "Bare native startup under NO_COLOR"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/audit/adversarial-matrix.md:235-262 AM05 (zero SGR), docs/src/configuration.md:50-74",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        13.168,
+        "pty",
+        123
+      ],
+      [
+        36.085,
+        "pty",
+        18
+      ],
+      [
+        36.157,
+        "in",
+        "\u001b[1;1R"
+      ],
+      [
+        36.773,
+        "pty",
+        133
+      ],
+      [
+        71.942,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        72.894,
+        "pty",
+        148
+      ],
+      [
+        72.944,
+        "pty",
+        13
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour · `niu setup` to reconfigure · docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-tnsrq01t",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-tnsrq01t/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          19.117,
+          "stdout",
+          16
+        ],
+        [
+          19.164,
+          "stdout",
+          107
+        ],
+        [
+          44.223,
+          "stdout",
+          8
+        ],
+        [
+          44.282,
+          "stderr",
+          6
+        ],
+        [
+          44.297,
+          "stdout",
+          4
+        ],
+        [
+          44.304,
+          "in",
+          "\u001b[1;1R"
+        ],
+        [
+          45.054,
+          "stderr",
+          133
+        ],
+        [
+          80.176,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          81.426,
+          "stderr",
+          153
+        ],
+        [
+          82.034,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour · `niu setup` to reconfigure · docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[1;2H\u001b[J\u001b[1;1H\u001b[92m\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m 0\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-tynch9dc",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "xterm-256color",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1"
+      },
+      "cwd": "/tmp/c58-tynch9dc/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "sgr"
+    ],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % "
+      ],
+      "sgr": [
+        [
+          "\u001b[0m",
+          "\u001b[92m",
+          "\u001b[1;39m",
+          "\u001b[0m",
+          "\u001b[1;39m",
+          "\u001b[0m",
+          "\u001b[1;39m",
+          "\u001b[0m",
+          "\u001b[39m",
+          "\u001b[0m",
+          "\u001b[39m",
+          "\u001b[35m",
+          "\u001b[0m",
+          "\u001b[0m"
+        ]
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % "
+      ],
+      "sgr": [
+        []
+      ]
+    }
+  }
+}

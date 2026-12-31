@@ -1,0 +1,160 @@
+{
+  "case": {
+    "id": "RC08",
+    "reduced_from": "C08",
+    "mode": "pty",
+    "ref": "no_color",
+    "env": {
+      "NO_COLOR": "1",
+      "TERM": "dumb"
+    },
+    "expected": [
+      "ivy@bay ~/surf % "
+    ],
+    "name": "Bare native startup under NO_COLOR"
+  },
+  "reference": "UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 docs/audit/adversarial-matrix.md:235-262 AM05 (zero SGR), docs/src/configuration.md:50-74",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        17.825,
+        "pty",
+        123
+      ],
+      [
+        45.007,
+        "pty",
+        14
+      ],
+      [
+        45.309,
+        "pty",
+        92
+      ],
+      [
+        80.942,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        92.099,
+        "pty",
+        111
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour · `niu setup` to reconfigure · docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m exit 0\u001b[?25h\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-xqokm3lj",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "dumb",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NO_COLOR": "1"
+    },
+    "cwd": "/tmp/c58-xqokm3lj/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          14.477,
+          "stdout",
+          123
+        ],
+        [
+          35.138,
+          "stdout",
+          8
+        ],
+        [
+          35.164,
+          "stderr",
+          6
+        ],
+        [
+          35.4,
+          "stderr",
+          92
+        ],
+        [
+          70.545,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          82.021,
+          "stderr",
+          103
+        ],
+        [
+          82.043,
+          "stdout",
+          8
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour · `niu setup` to reconfigure · docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m \u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[J\u001b[1;39mivy\u001b[0m@\u001b[1;39mbay\u001b[0m \u001b[1;39m~/surf\u001b[0m \u001b[39m%\u001b[0m exit 0\u001b[?25h\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-fyhvsgp6",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "dumb",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NO_COLOR": "1"
+      },
+      "cwd": "/tmp/c58-fyhvsgp6/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "sgr"
+    ],
+    "actual": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % "
+      ],
+      "sgr": [
+        [
+          "\u001b[0m",
+          "\u001b[1;39m",
+          "\u001b[0m",
+          "\u001b[1;39m",
+          "\u001b[0m",
+          "\u001b[1;39m",
+          "\u001b[0m",
+          "\u001b[39m",
+          "\u001b[0m"
+        ]
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "visible": [
+        "ivy@bay ~/surf % "
+      ],
+      "sgr": [
+        []
+      ]
+    }
+  }
+}

@@ -1,0 +1,248 @@
+{
+  "case": {
+    "id": "RD07",
+    "reduced_from": "D07",
+    "mode": "pty",
+    "ref": "gnu",
+    "rc": "PS1=x",
+    "env": {
+      "TERM": "dumb"
+    },
+    "name": "Only dumb and the shortest nonempty plain claim"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "exit": 0,
+    "events": [
+      [
+        25.509,
+        "pty",
+        16
+      ],
+      [
+        62.128,
+        "pty",
+        48
+      ],
+      [
+        97.296,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        108.438,
+        "pty",
+        53
+      ]
+    ],
+    "pty": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jx\u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jxexit 0\u001b[?25h\u001b[J\r\n\u001b[?2004l",
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-vmm7syn3",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "dumb",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-vmm7syn3/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          15.077,
+          "stdout",
+          16
+        ],
+        [
+          42.017,
+          "stdout",
+          8
+        ],
+        [
+          42.195,
+          "stderr",
+          6
+        ],
+        [
+          42.402,
+          "stderr",
+          34
+        ],
+        [
+          77.575,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          90.556,
+          "stdout",
+          8
+        ],
+        [
+          90.574,
+          "stderr",
+          45
+        ]
+      ],
+      "stdout": "Niubash 1.5.10\r\n\u001b[?2004h\u001b[?2004l",
+      "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jx\u001b[?25h\u001b[0m\u001b[?25l\u001b[24;1H\u001b[24;1H\u001b[Jxexit 0\u001b[?25h\u001b[J\r\n",
+      "argv": [
+        "/workspace/niubash/target/debug/niu",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-q7f3zkxp",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "dumb",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-q7f3zkxp/surf"
+    }
+  },
+  "gnu": {
+    "exit": 0,
+    "events": [
+      [
+        48.786,
+        "pty",
+        1
+      ],
+      [
+        84.003,
+        "in",
+        "exit 0\r"
+      ],
+      [
+        84.139,
+        "pty",
+        8
+      ],
+      [
+        84.174,
+        "pty",
+        6
+      ]
+    ],
+    "pty": "xexit 0\r\nexit\r\n",
+    "argv": [
+      "/usr/bin/bash",
+      "--noprofile",
+      "--rcfile",
+      "/tmp/c58-yraashym/.niubashrc",
+      "-i"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-yraashym",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "dumb",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/bin:/bin",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-yraashym/surf",
+    "split": {
+      "exit": 0,
+      "events": [
+        [
+          7.612,
+          "stderr",
+          1
+        ],
+        [
+          42.794,
+          "in",
+          "exit 0\r"
+        ],
+        [
+          42.933,
+          "stderr",
+          8
+        ],
+        [
+          42.988,
+          "stderr",
+          6
+        ]
+      ],
+      "stdout": "",
+      "stderr": "xexit 0\r\nexit\r\n",
+      "argv": [
+        "/usr/bin/bash",
+        "--noprofile",
+        "--rcfile",
+        "/tmp/c58-wl76yrje/.niubashrc",
+        "-i"
+      ],
+      "env": {
+        "HOME": "/tmp/c58-wl76yrje",
+        "USER": "ivy",
+        "HOSTNAME": "bay",
+        "TERM": "dumb",
+        "LANG": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+        "INPUTRC": "/dev/null",
+        "TZ": "UTC",
+        "HISTFILE": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1"
+      },
+      "cwd": "/tmp/c58-wl76yrje/surf"
+    }
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "editor_csi"
+    ],
+    "actual": {
+      "exit": 0,
+      "payload": [
+        "x"
+      ],
+      "diagnostics": [
+        ""
+      ],
+      "editor_csi": [
+        [
+          "\u001b[?2004h",
+          "\u001b[?25l",
+          "\u001b[0m",
+          "\u001b[?25l",
+          "\u001b[24;1H",
+          "\u001b[24;1H",
+          "\u001b[J",
+          "\u001b[?25h"
+        ]
+      ]
+    },
+    "target": {
+      "exit": 0,
+      "payload": [
+        "x"
+      ],
+      "diagnostics": [
+        ""
+      ],
+      "editor_csi": [
+        []
+      ]
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "case": {
+    "id": "RP13",
+    "reduced_from": "P13",
+    "mode": "cmd",
+    "ref": "render",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "code": "PS1='$(git)'",
+    "git": "fail",
+    "name": "Keep logged executable, remove args, latency and prompt literals"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) (one @P) + UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='$(git)'"
+    ],
+    "ms": 44.419,
+    "stdout": "__NIU_PS1_BEGIN__\n\n__NIU_PS1_END__\n",
+    "stderr": "GIT_ERR\nGIT_ERR\n",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start ",
+      "finish 42",
+      "start ",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-il014bz0",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-il014bz0/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-il014bz0/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='$(git)'; printf '__NIU_PS1_BEGIN__\\n%s\\n__NIU_PS1_END__\\n' \"${PS1@P}\" "
+    ],
+    "ms": 9.75,
+    "stdout": "__NIU_PS1_BEGIN__\n\n__NIU_PS1_END__\n",
+    "stderr": "GIT_ERR\n",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start ",
+      "finish 42"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-wpv97ldz",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-wpv97ldz/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-wpv97ldz/surf"
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "stderr",
+      "calls"
+    ],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\n\n__NIU_PS1_END__\n",
+      "stderr": "GIT_ERR\nGIT_ERR\n",
+      "exit": 0,
+      "calls": [
+        "start ",
+        "finish 42",
+        "start ",
+        "finish 42"
+      ]
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\n\n__NIU_PS1_END__\n",
+      "stderr": "GIT_ERR\n",
+      "exit": 0,
+      "calls": [
+        "start ",
+        "finish 42"
+      ]
+    }
+  }
+}

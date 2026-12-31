@@ -1,0 +1,102 @@
+{
+  "case": {
+    "id": "RP12",
+    "reduced_from": "P12",
+    "mode": "cmd",
+    "ref": "render",
+    "env": {
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "code": "PS1='$(git)'",
+    "git": "fast",
+    "name": "Keep logged executable, remove args, latency and prompt literals"
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu) (one @P) + UNCALIBRATED Niubash 1.5.10 @ 9432a81c366baecc0e9d732aca37cac77cfb7b69 plugins/theme_preview.rs:1-29,49-61, shell.rs:3470-3502, src/main.rs:1061-1091",
+  "niu": {
+    "argv": [
+      "/workspace/niubash/target/debug/niu",
+      "-c",
+      "PS1='$(git)'"
+    ],
+    "ms": 49.11,
+    "stdout": "__NIU_PS1_BEGIN__\nshoal\n__NIU_PS1_END__\n",
+    "stderr": "",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start ",
+      "finish 0",
+      "start ",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-vjw4z3ie",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-vjw4z3ie/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "NIU_PRINT_RENDERED_PS1": "1"
+    },
+    "cwd": "/tmp/c58-vjw4z3ie/surf"
+  },
+  "gnu": {
+    "argv": [
+      "/usr/bin/bash",
+      "-c",
+      "PS1='$(git)'; printf '__NIU_PS1_BEGIN__\\n%s\\n__NIU_PS1_END__\\n' \"${PS1@P}\" "
+    ],
+    "ms": 8.539,
+    "stdout": "__NIU_PS1_BEGIN__\nshoal\n__NIU_PS1_END__\n",
+    "stderr": "",
+    "exit": 0,
+    "path_has_git": true,
+    "calls": [
+      "start ",
+      "finish 0"
+    ],
+    "env": {
+      "HOME": "/tmp/c58-ot_6x84u",
+      "USER": "ivy",
+      "HOSTNAME": "bay",
+      "TERM": "xterm-256color",
+      "LANG": "C.UTF-8",
+      "PATH": "/tmp/c58-ot_6x84u/tools",
+      "INPUTRC": "/dev/null",
+      "TZ": "UTC",
+      "HISTFILE": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1"
+    },
+    "cwd": "/tmp/c58-ot_6x84u/surf"
+  },
+  "comparison": {
+    "verdict": "DIVERGENCE",
+    "differences": [
+      "calls"
+    ],
+    "actual": {
+      "stdout": "__NIU_PS1_BEGIN__\nshoal\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0,
+      "calls": [
+        "start ",
+        "finish 0",
+        "start ",
+        "finish 0"
+      ]
+    },
+    "target": {
+      "stdout": "__NIU_PS1_BEGIN__\nshoal\n__NIU_PS1_END__\n",
+      "stderr": "",
+      "exit": 0,
+      "calls": [
+        "start ",
+        "finish 0"
+      ]
+    }
+  }
+}

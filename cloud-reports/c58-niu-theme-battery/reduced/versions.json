@@ -1,0 +1,15 @@
+{
+  "lock_blob": "98d3d58bdf1bd532ed26622e087906d267280494",
+  "revision": "9432a81c366baecc0e9d732aca37cac77cfb7b69",
+  "rubash": "305f14c0d43e6380fdd6825da6b3515f0367f0a2",
+  "niu": "Niubash 1.5.10 — bash-compatible shell for Windows, Linux, macOS, and Android\n  rubash   git 305f14c0d43e\nHome: <https://unixwin.dev>\nDocs & downloads: <https://unixwin.dev>",
+  "niu_sha256": "f504c423b82d021d1be28d72748163b829b1b567bf48451cd03b7977a3466480",
+  "gnu": "GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "bash_sha256": "223fe8564b60636bc738b6178d3ba9a50ef7d791266b0efae6363bb716e4c47f",
+  "git": "git version 2.47.3",
+  "kernel": "6.18.64",
+  "platform": "x86_64",
+  "python": "3.12.14",
+  "cargo": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+  "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)"
+}
