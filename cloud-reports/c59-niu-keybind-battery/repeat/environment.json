@@ -1,0 +1,21 @@
+{
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "bash_sha256": "223fe8564b60636bc738b6178d3ba9a50ef7d791266b0efae6363bb716e4c47f",
+  "niu": "Niubash 1.5.10 \u2014 bash-compatible shell for Windows, Linux, macOS, and Android\n  rubash   git 305f14c0d43e\nHome: <https://unixwin.dev>\nDocs & downloads: <https://unixwin.dev>",
+  "niu_sha256": "f504c423b82d021d1be28d72748163b829b1b567bf48451cd03b7977a3466480",
+  "head": "0e1d47a75e8cbf104d3dd7159cdf51e3914afa35",
+  "rubash": "305f14c0d43e6380fdd6825da6b3515f0367f0a2",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "env": {
+    "PATH": "/usr/bin:/bin",
+    "TERM": "xterm",
+    "LC_ALL": "C.UTF-8",
+    "USER": "tester",
+    "NIU_NO_UPDATE_CHECK": "1",
+    "NIU_LANG": "en",
+    "NIU_DISABLE_DEFAULT_PLUGINS": "1"
+  },
+  "rc": "PS1='P9> '\nPS2='C9> '\nq() { printf '<%s>\\n' \"$*\"; }\n",
+  "strace": "strace -- version 6.13"
+}

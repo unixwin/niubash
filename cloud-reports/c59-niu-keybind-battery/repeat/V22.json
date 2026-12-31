@@ -1,0 +1,354 @@
+{
+  "case": {
+    "id": "V22",
+    "title": "select vi with bind variable",
+    "turns": [
+      [
+        [
+          "bind 'set editing-mode vi'",
+          70
+        ]
+      ],
+      [
+        [
+          "q pad",
+          70
+        ],
+        [
+          "\u001b",
+          800
+        ],
+        [
+          "x",
+          70
+        ]
+      ]
+    ],
+    "setup": [],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l\u001b[?2004h\u001b[6n\u001b[?2004l<padx>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mbind\u001b[0m \u001b[33m'set editing-mode vi'\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m pad\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m pad\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m padx\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m padx\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mbind\u001b[0m \u001b[33m'set editing-mode vi'\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m pad\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m pad\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m padx\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m padx\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<padx>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        117
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        88
+      ],
+      [
+        2,
+        88
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        304.21,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        305.131,
+        214,
+        "keys",
+        "bind 'set editing-mode vi'"
+      ],
+      [
+        375.337,
+        214,
+        "accept",
+        "\r"
+      ],
+      [
+        407.572,
+        362,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        408.798,
+        435,
+        "keys",
+        "q pad"
+      ],
+      [
+        480.103,
+        522,
+        "keys",
+        "\u001b"
+      ],
+      [
+        1282.149,
+        609,
+        "keys",
+        "x"
+      ],
+      [
+        1352.528,
+        697,
+        "accept",
+        "\r"
+      ],
+      [
+        1359.828,
+        824,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        1360.194,
+        897,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "bind 'set editing-mode vi'\nq padx\nexit\n",
+    "replies": [
+      "",
+      "<padx>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<pa>\n",
+    "stderr": "\u001b[?2004hP9> bind 'set editing-mode vi'\n\u001b[?2004l\r\u001b[?2004hP9> q pad\b\u001b[K\b\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> bind 'set editing-mode vi'\r\n\u001b[?2004l\r\u001b[?2004hP9> q pad\b\u001b[K\b\r\n\u001b[?2004l\r<pa>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        26
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        5
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        23.096,
+        12,
+        "keys",
+        "bind 'set editing-mode vi'"
+      ],
+      [
+        93.364,
+        38,
+        "accept",
+        "\r"
+      ],
+      [
+        97.692,
+        61,
+        "keys",
+        "q pad"
+      ],
+      [
+        168.492,
+        66,
+        "keys",
+        "\u001b"
+      ],
+      [
+        968.978,
+        67,
+        "keys",
+        "x"
+      ],
+      [
+        1039.564,
+        71,
+        "accept",
+        "\r"
+      ],
+      [
+        1042.186,
+        100,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "bind 'set editing-mode vi'\nq pa\nexit\n",
+    "replies": [
+      "",
+      "<pa>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [
+    "history",
+    "replies"
+  ],
+  "verdict": "DIVERGENCE"
+}

@@ -1,0 +1,330 @@
+{
+  "case": {
+    "id": "M11",
+    "title": "record macro expansion",
+    "turns": [
+      [
+        [
+          "q ",
+          70
+        ],
+        [
+          "\u0018(",
+          70
+        ],
+        [
+          "\u0007",
+          70
+        ],
+        [
+          "\u0018)",
+          70
+        ],
+        [
+          "\u0018e",
+          70
+        ]
+      ]
+    ],
+    "setup": [
+      "bind '\"\\C-g\": \"fox\"'"
+    ],
+    "inputrc": ""
+  },
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": {
+    "stdout": "Niubash 1.5.10\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\n\u001b[?2004h\u001b[6n\u001b[?2004l<foxfox>\n\u001b[?2004h\u001b[6n\u001b[?2004l",
+    "stderr": "\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m \u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fox\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m foxfox\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m foxfox\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?25l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n",
+    "status": 0,
+    "pty": "Niubash 1.5.10\r\n\u001b[2m  Type `about` for a quick tour \u00c2\u00b7 `niu setup` to reconfigure \u00c2\u00b7 docs: github.com/unixwin/niubash\u001b[0m\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m \u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m fox\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m foxfox\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[32mq\u001b[0m foxfox\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l<foxfox>\r\n\u001b[?2004h\u001b[?25l\u001b[6n\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[0m\u001b[?25l\u001b[?2026h\u001b[10;1H\u001b[J\u001b[92mP9> \u001b[39m\u001b[35m\u001b[0m\u001b[0m\u001b[36mexit\u001b[0m\u001b7\u001b8\u001b[?25h\u001b[?2026l\u001b[J\r\n\u001b[?2004l",
+    "writes": [
+      [
+        1,
+        15
+      ],
+      [
+        1,
+        106
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        84
+      ],
+      [
+        2,
+        87
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        1,
+        9
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        73
+      ],
+      [
+        2,
+        86
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        8
+      ]
+    ],
+    "input": [
+      [
+        330.134,
+        141,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        332.377,
+        214,
+        "keys",
+        "q "
+      ],
+      [
+        402.646,
+        298,
+        "keys",
+        "\u0018("
+      ],
+      [
+        472.839,
+        298,
+        "keys",
+        "\u0007"
+      ],
+      [
+        543.278,
+        385,
+        "keys",
+        "\u0018)"
+      ],
+      [
+        614.947,
+        385,
+        "keys",
+        "\u0018e"
+      ],
+      [
+        685.163,
+        475,
+        "accept",
+        "\r"
+      ],
+      [
+        710.837,
+        606,
+        "CPR",
+        "\u001b[10;1R"
+      ],
+      [
+        712.276,
+        679,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q foxfox\nexit\n",
+    "replies": [
+      "<foxfox>\r\n"
+    ],
+    "retries": []
+  },
+  "gnu": {
+    "stdout": "<foxfoxfox>\n",
+    "stderr": "\u001b[?2004hP9> q foxfoxfox\n\u001b[?2004l\r\u001b[?2004hP9> exit\n\u001b[?2004l\rexit\n",
+    "status": 0,
+    "pty": "\u001b[?2004hP9> q foxfoxfox\r\n\u001b[?2004l\r<foxfoxfox>\r\n\u001b[?2004hP9> exit\r\n\u001b[?2004l\rexit\r\n",
+    "writes": [
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        1,
+        12
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        5
+      ]
+    ],
+    "input": [
+      [
+        24.475,
+        12,
+        "keys",
+        "q "
+      ],
+      [
+        94.707,
+        14,
+        "keys",
+        "\u0018("
+      ],
+      [
+        164.921,
+        14,
+        "keys",
+        "\u0007"
+      ],
+      [
+        236.516,
+        17,
+        "keys",
+        "\u0018)"
+      ],
+      [
+        306.76,
+        17,
+        "keys",
+        "\u0018e"
+      ],
+      [
+        376.936,
+        23,
+        "accept",
+        "\r"
+      ],
+      [
+        378.183,
+        59,
+        "exit",
+        "exit\r"
+      ]
+    ],
+    "history": "q foxfoxfox\nexit\n",
+    "replies": [
+      "<foxfoxfox>\r\n"
+    ],
+    "retries": []
+  },
+  "differences": [
+    "history",
+    "replies"
+  ],
+  "verdict": "DIVERGENCE"
+}

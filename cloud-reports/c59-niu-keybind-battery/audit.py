@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from cases import CASES
-from harness import BASH, NIU, CPR, DSR, HERE, check_wire, response
+from harness import BASH, NIU, CPR, DSR, HERE, check_wire, observe, response
 from minima import MIN
 
 
@@ -93,10 +93,24 @@ def audit(originals, reductions):
     return pairs, smaller, info
 
 
+def check_repeat(directory, original, env):
+    targets = "P H06 H07 H08 H17 H20 H21 H22 M01 M11 M13 V22 V25".split()
+    selected = [c for c in CASES if c["id"].startswith(tuple(targets))]
+    repeats, info = verify(directory, selected)
+    for f in ("reference", "bash_sha256", "niu_sha256", "rc", "env"):
+        assert info[f] == env[f]
+    for k, p in repeats.items():
+        for side in ("niu", "gnu"):
+            assert observe(p[side]) == observe(original[k][side]), (k, side)
+    print("repeat pairs with identical compared fields", len(repeats))
+
+
 if __name__ == "__main__":
     dirs = list(map(Path, sys.argv[1:])) or [HERE / "results", HERE / "reduced"]
-    original, reduced, env = audit(*dirs)
+    original, reduced, env = audit(*dirs[:2])
     print(env["reference"])
+    if not sys.argv[1:] or len(dirs) == 3:
+        check_repeat(dirs[2] if len(dirs) == 3 else HERE / "repeat", original, env)
     for group in sorted({k[0] for k in original}):
         print(group, dict(Counter(p["verdict"] for k, p in original.items() if k[0] == group)))
     for label, corpus in (("original", original), ("reduced", reduced)):
