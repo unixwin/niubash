@@ -869,4 +869,3 @@ def explicit_dot(c):
     c.config(NIU_PLUGIN_LOADER="off")
     c.wild(ON)
     c.interactive(STATE, ["jade"], rc=MANUAL)
-
