@@ -109,7 +109,7 @@ for num, title, tree, kind in [
     case(f"D{num}", title, INVENTORY, lambda c, t=tree, k=kind: adapter(c, t, k))
 
 
-@case("D19", "OMB distinguishes alias, completion, plugin and theme", GUIDE + ":18-22,42-55 + " + INVENTORY)
+@case("D19", "OMB distinguishes alias, completion, plugin and theme", MOD + "descriptors.rs:134-181 + " + INVENTORY)
 def omb_types(c):
     c.add(OMB)
     row = c.inventory()[0]
@@ -386,8 +386,7 @@ def login(c):
 @case("O10", "A legacy managed block suppresses second execution", START)
 def legacy(c):
     c.wild('echo "@57|body"')
-    rc = '# >>> niu source p (managed by ${placeholder}) >>>\n'.replace(
-        '${placeholder}', chr(96) + 'niu plugin enable/disable' + chr(96))
+    rc = "# >>> niu source p (managed by `niu plugin enable/disable`) >>>\n"
     c.interactive(LIVE, ["body", "live"], rc=rc + MANUAL + "# <<< niu source p <<<\n")
 
 
@@ -564,9 +563,19 @@ INK = 'ink() { echo "@57|$#:$*"; }\n'
 GNU_STYLE = "docs/src/completion.md:12-58,80-99"
 
 
-def tab(c, script, line, rc=""):
-    c.wild(INK + script)
+def tab(c, script, line, rc="", observe=None):
+    command = INK
+    if observe == "history":
+        command = 'ink() { echo "@57|$#:$*"; echo "@57|$(history 1)"; }\n'
+    c.wild(command + script)
     c.interactive(line, rc=rc)
+    if observe == "list":
+        listing(c, ["peridot", "periwinkle"])
+
+
+def listing(c, words):
+    sessions = [step["combined"]["pty"] for step in c.steps if "combined" in step]
+    c.check("candidates printed", *[[word for word in words if word in data] for data in sessions])
 
 
 for i, (title, script, keys, *tail) in enumerate([
@@ -603,12 +612,12 @@ for i, (title, script, keys, *tail) in enumerate([
     ("Removed spec no longer contributes", "complete -W blue ink\ncomplete -r ink", "ink bl\t"),
     ("Plugin function name at command position", 'c57saffron() { echo "@57|command"; }', "c57saf\t"),
     ("Compspec on a plugin alias", "alias tin=ink\ncomplete -W 'gold silver' tin", "tin si\t"),
-    ("Open double quote during completion", "complete -W lemon ink", 'ink "le\t'),
+    ("Open double quote during completion", "complete -W lemon ink", 'ink "le\t', "", "history"),
     ("Cursor moved back before suffix", "complete -W berry ink", "ink be x\x1b[D\x1b[D\t"),
     ("Default compspec when named spec absent", "complete -D -W thistle", "ink th\t"),
     ("Function plus static list share common prefix",
      "_i() { COMPREPLY=(cerulean); }\ncomplete -F _i -W ceramic ink", "ink c\t"),
-    ("Repeated Tab lists and retains shared stem", "complete -W 'periwinkle peridot' ink", "ink pe\t\t"),
+    ("Candidate list and submitted stem after two Tabs", "complete -W 'periwinkle peridot' ink", "ink pe\t\t", "", "list"),
     ("Complete shell variable introduced by plugin", "export C57_TONE=rain", "ink $C57_TO\t"),
 ], 1):
     case(f"T{i:02}", title, EDITOR, lambda c, s=script, k=keys, r=tail: tab(c, s, k, *r))
@@ -628,4 +637,236 @@ for i, (title, style, keys, expected) in enumerate([
 ], 31):
     case(f"T{i}", title, GNU_STYLE,
          lambda c, st=style, k=keys, e=expected: menu_tab(c, st, k, e))
+
+
+RESTART = ACT + " + " + QUICK + ":34-38"
+LOOKUP = 'echo "@57""|$(type -t ink)"'
+
+
+@case("R01", "Install, enable, disable, re-enable one command", RESTART)
+def function_cycle(c):
+    c.wild(INK, False)
+    c.interactive(LOOKUP, [""])
+    c.enable("p/x.sh")
+    c.interactive("ink sap", ["1:sap"])
+    c.plugin("disable", "p/x.sh")
+    c.interactive(LOOKUP, [""])
+    c.enable("p/x.sh")
+    c.interactive("ink sky", ["1:sky"])
+
+
+@case("R02", "Disabling one script retains its sibling", RESTART)
+def retain(c):
+    c.add({"a.sh": "A=a", "b.sh": "B=b"})
+    c.enable("p/a.sh", "p/b.sh")
+    c.interactive('echo "@57""|$A-$B"', ["a-b"])
+    c.plugin("disable", "p/a.sh")
+    c.interactive('echo "@57""|$A-$B"', ["-b"])
+    c.check("retained", [x["asset"]["name"] for x in c.inventory()[0]["assets"] if x["enabled"]],
+            ["b.sh"])
+
+
+@case("R03", "Whole source disable drops declaration, retains tree", RESTART)
+def source_off(c):
+    c.wild(ON)
+    c.interactive(STATE, ["jade"])
+    c.plugin("disable", "p")
+    c.interactive(STATE, ["none"])
+    c.check("declared", json.loads(c.get(SPEC)).get("sources", []), [])
+    c.check("tree retained", c.get(SOURCES + "/p/x.sh"), ON + "\n")
+
+
+@case("R04", "Same enable twice loads exactly once on each start", RESTART)
+def double_enable(c):
+    c.wild('echo "@57|loaded"')
+    c.interactive(LIVE, ["loaded", "live"])
+    c.enable("p/x.sh")
+    c.interactive(LIVE, ["loaded", "live"])
+
+
+@case("R05", "Disable one completion and restore after restart", RESTART + " + docs/src/completion.md:60-72")
+def completion_toggle(c):
+    c.add({"cmd.sh": INK, "tab.sh": "complete -W cantaloupe ink"})
+    c.enable("p/cmd.sh", "p/tab.sh")
+    c.interactive("ink can\t", ["1:cantaloupe"])
+    c.plugin("disable", "p/tab.sh")
+    c.interactive("ink can\t", ["1:can"])
+    c.enable("p/tab.sh")
+    c.interactive("ink can\t", ["1:cantaloupe"])
+
+
+@case("R06", "Loader switch is reversible without resync", SWITCH)
+def resume(c):
+    c.wild(ON)
+    c.interactive(STATE, ["jade"])
+    old = c.get(LOADER)
+    c.config(NIU_PLUGIN_LOADER="off")
+    c.interactive(STATE, ["none"])
+    c.config(NIU_PLUGIN_LOADER="on")
+    c.interactive(STATE, ["jade"])
+    c.check("unchanged loader", c.get(LOADER), old)
+
+
+@case("R07", "Remove legacy block to resume next startup", START)
+def resume_legacy(c):
+    c.wild(ON)
+    marker = next(x.split(": ", 1)[1] for x in c.get(LOADER).splitlines()
+                  if "superseded-marker: # >>>" in x)
+    c.interactive(STATE, ["legacy"], rc=marker + "\nCOLOR=legacy\n# <<< niu source p <<<\n")
+    c.interactive(STATE, ["jade"])
+
+
+def install_only(c, files, entry):
+    c.add({**files, entry: 'echo "@57|manager"\n'})
+    c.inventory()
+    c.interactive(LIVE, ["live"])
+
+
+for i, (manager, files, entry) in enumerate([
+    ("oh-my-bash", OMB, "oh-my-bash.sh"),
+    ("bash-it", BIT, "bash_it.sh"),
+    ("bash-completion", {"completions/ink.sh": "complete -W violet ink"}, "bash_completion"),
+], 8):
+    case(f"R{i:02}", "Add " + manager + " layout without enable", ACT,
+         lambda c, f=files, e=entry: install_only(c, f, e))
+
+
+@case("R11", "Explicit manager enable, disable, re-enable", RESTART + " + " + ADV)
+def manager_cycle(c):
+    c.add({"oh-my-bash.sh": 'echo "@57|manager"\n'})
+    c.enable("oh-my-bash")
+    c.interactive(LIVE, ["manager", "live"])
+    c.plugin("disable", "oh-my-bash")
+    c.interactive(LIVE, ["live"])
+    c.enable("oh-my-bash")
+    c.interactive(LIVE, ["manager", "live"])
+
+
+@case("R12", "OMB plugin array updates across restarts", RESTART + " + " + GUIDE + ":50-65")
+def array_cycle(c):
+    c.add({**OMB, "oh-my-bash.sh": 'echo "@57|plugins:${plugins[*]}"\n'})
+    c.enable("oh-my-bash", "oh-my-bash/rain")
+    c.interactive(LIVE, ["plugins:rain", "live"])
+    c.plugin("disable", "oh-my-bash/rain")
+    c.interactive(LIVE, ["plugins:", "live"])
+
+
+@case("R13", "Changing package selection in bpkg source", RESTART + " + " + GUIDE + ":50-65")
+def bpkg_cycle(c):
+    c.add({"bpkg.json": '{"scripts":["a.sh","b.sh"]}', "a.sh": ON, "b.sh": "COLOR=blue"})
+    c.enable("p/a.sh")
+    c.interactive(STATE, ["jade"])
+    c.plugin("disable", "p/a.sh")
+    c.enable("p/b.sh")
+    c.interactive(STATE, ["blue"])
+
+
+@case("R14", "Plugin verbs preserve existing rc bytes across launches", RESTART)
+def rc_persist(c):
+    content = "# preserve  \n" + PROMPT + 'echo "@57|rc"\n'
+    c.put(RC, content)
+    c.wild(ON)
+    c.interactive(STATE, ["rc", "jade"], setup_rc=False)
+    c.plugin("disable", "p/x.sh")
+    c.plugin("sync")
+    c.interactive(STATE, ["rc", "none"], setup_rc=False)
+    c.check("rc bytes unchanged", (c.root / RC).read_bytes() == content.encode(), True)
+
+
+@case("R15", "Disable exported variable after two clean sessions", RESTART)
+def no_bleed(c):
+    c.wild("export COLOR=plum")
+    probe = 'echo "@57""|$(/usr/bin/printenv COLOR)"'
+    c.interactive(probe, ["plum"])
+    c.interactive(probe, ["plum"])
+    c.plugin("disable", "p/x.sh")
+    c.interactive(probe, [""])
+
+
+@case("R16", "Spec removal and prune after restart", GUIDE + ":143-157 + " + RESTART)
+def prune(c):
+    c.wild(ON)
+    c.interactive(STATE, ["jade"])
+    c.put(SPEC, '{"schema":"niubash:plugin-spec@0.1.0","sources":[]}')
+    c.plugin("sync")
+    c.interactive(STATE, ["none"])
+    c.check("retained without prune", (c.root / SOURCES / "p").is_dir(), True)
+    c.plugin("sync", "--prune")
+    c.check("pruned", (c.root / SOURCES / "p").exists(), False)
+    c.check("inventory", c.inventory(), [])
+
+
+@case("R17", "Silent bootstrap leaves unsynced edit pending", GUIDE + ":143-161 + " + ACT)
+def bootstrap(c):
+    c.wild(ON, False)
+    spec = json.loads(c.get(SPEC))
+    spec["sources"][0]["enable"] = ["x.sh"]
+    c.put(SPEC, json.dumps(spec))
+    c.check("legacy verb", c.plugin("sync", "--bootstrap"), dict(stdout="", stderr="", exit=0))
+    c.interactive(STATE, ["none"])
+    c.plugin("sync")
+    c.interactive(STATE, ["jade"])
+
+
+@case("R18", "Disable hides a plugin alias on next start", RESTART)
+def alias_cycle(c):
+    c.wild("""alias ink='echo "@57|violet"'""")
+    c.interactive("ink", ["violet"])
+    c.plugin("disable", "p/x.sh")
+    c.interactive(LOOKUP, [""])
+
+
+@case("R19", "Disable and restore Bash-it enabled entry", RESTART + " + " + GUIDE + ":50-65")
+def bash_it_cycle(c):
+    entry = 'for file in "$BASH_IT"/enabled/*; do [ ! -f "$file" ] || . "$file"; done\n'
+    c.add({**BIT, "bash_it.sh": entry, "plugins/available/air.plugin.bash": ON})
+    c.enable("bash-it", "bash-it/air")
+    c.interactive(STATE, ["jade"])
+    c.plugin("disable", "bash-it/air")
+    c.interactive(STATE, ["none"])
+    c.enable("bash-it/air")
+    c.interactive(STATE, ["jade"])
+
+
+@case("R20", "Failed plugin removed while good command remains", RESTART)
+def recover(c):
+    c.add({"bad.sh": 'echo "@57|failed"\nreturn 7\n', "good.sh": INK})
+    c.enable("p/bad.sh", "p/good.sh")
+    c.interactive("ink wet", ["failed", "1:wet"])
+    c.plugin("disable", "p/bad.sh")
+    c.interactive("ink wet", ["1:wet"])
+
+
+
+@case("E21", "OMB root and theme source exported before entry", MOD + "descriptors.rs:91-99,182-195")
+def omb_root(c):
+    c.add({"oh-my-bash.sh": 'echo "@57|$(printenv OSH):$(printenv NIU_THEME_SOURCE)"\n'})
+    c.enable("oh-my-bash")
+    c.interactive(LIVE, [str(c.root / SOURCES / "oh-my-bash") + ":omb", "live"])
+
+
+@case("E22", "Bash-it overrides inherited root for child processes", MOD + "descriptors.rs:91-99,245-252")
+def bit_root(c):
+    c.config(BASH_IT="stale")
+    c.add({"bash_it.sh": 'echo "@57|$(printenv BASH_IT)"\n', "lib/composure.bash": ":"})
+    c.enable("bash-it")
+    c.interactive(LIVE, [str(c.root / SOURCES / "bash-it"), "live"])
+
+
+@case("E23", "Imported collection visible only under alternate root", PLUG + ":102-128,201-202")
+def distro(c):
+    c.put("seed/niu-collection.json", json.dumps({"schema": "niubash:plugin-collection@1",
+          "name": "ocean-ink", "description": "A local palette", "entry": [{"recipe": "oh-my-bash"}]}))
+    c.config(NIU_PLUGIN_DISTROS_ROOT=str(c.root / "catalog"))
+    c.plugin("distro", "import", str(c.root / "seed"))
+    c.check("visible", "ocean-ink" in c.plugin("distro", "list")["stdout"], True)
+    c.config(NIU_PLUGIN_DISTROS_ROOT=str(c.root / "other-catalog"))
+    c.check("isolated", "ocean-ink" in c.plugin("distro", "list")["stdout"], False)
+
+
+@case("E24", "Loader switch leaves explicit dot sourcing available", SWITCH)
+def explicit_dot(c):
+    c.config(NIU_PLUGIN_LOADER="off")
+    c.wild(ON)
+    c.interactive(STATE, ["jade"], rc=MANUAL)
 
