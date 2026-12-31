@@ -28,6 +28,12 @@ CASES = [
     probe('K8', '-c', QUERY, SHELLOPTS='posix'),
     probe('K9', '-c', QUERY, POSIXLY_CORRECT='1'),
     probe('K10', '-c', QUERY, argv0='sh'),
+    probe('K11', '+O', ALIASES, '-c', QUERY, POSIXLY_CORRECT='1'),
+    probe('K12', '+O', ALIASES, '-c', QUERY, SHELLOPTS='posix'),
+    probe('K13', '+O', ALIASES, '-c', QUERY, argv0='sh'),
+    probe('K14', '--posix', '+O', ALIASES, '-c', QUERY),
+    probe('K15', '-O', ALIASES, '+O', ALIASES, '-c', QUERY, BASHOPTS=ALIASES),
+    probe('K16', '--posix', '-O', ALIASES, '+O', ALIASES, '-c', QUERY),
     probe('KC1', '-c', QUERY),
     probe('KC2', '-O', ALIASES, '-c', CALL, BASHOPTS=ALIASES),
     probe('KC3', '-p', '-c', QUERY, BASHOPTS=ALIASES),
@@ -36,6 +42,9 @@ CASES = [
     probe('KC6', '-r', '-c', QUERY, BASHOPTS=ALIASES),
     probe('KC7', '-c', QUERY, argv0='rbash', BASHOPTS=ALIASES),
     probe('KC8', '-p', '-O', ALIASES, '-c', QUERY, BASHOPTS=ALIASES),
+    probe('KC9', '--posix', '+O', ALIASES, '-c', QUERY, BASHOPTS=ALIASES),
+    probe('KC10', '--posix', '+O', ALIASES, '-O', ALIASES, '-c', QUERY),
+    probe('KC11', '-o', 'posix', '+O', ALIASES, '-c', QUERY),
 
     # Use niu as both shells' name to isolate the case of the literal.
     probe('L1', '-c', ':', argv0='niu', BASH_ENV='.'),
