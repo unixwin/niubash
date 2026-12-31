@@ -1,0 +1,32 @@
+Niubash a0261e60225d82568a674a80c7e8a324d851dcd3
+Rubash 1.5.9 83db5d8587549a0a6efec1c15e0ab5c5b300298b
+Bash 9c465866b7d849378369ef700cbe2965aa9691e3 historical b460816602167718f78a6233164e8875f49b75b2 shared tests tree d28713726d30f6cac47da063b38df329438d2f78
+Top-level 83 suites, 88 run-*, 86 selected
+Excluded ['run-all', 'run-minimal'] absent ['run-gprof']
+Nested ['misc/dev-tcp.tests', 'misc/read-nchars.tests', 'misc/run-r2.sh', 'misc/wait-bg.tests']
+Both selectors agree. Ledger clean names 82 plus nameref
+Same stems 78 unmatched suites ['dstack.tests', 'dstack2.tests', 'exp.tests', 'glob.tests', 'histexp.tests']
+run-array2 array-at-star +1
+run-dirstack dstack.tests dstack2.tests -1
+run-dollars dollar-at-star +1
+run-execscript execscript +1
+run-exp-tests exp.tests +0
+run-glob-test glob.tests +0
+run-histexpand histexp.tests +0
+run-input-test input-line.sh +1
+Inputs 87 {'direct': 78, 'extra': 4, 'combined': 1, 'rename': 3}
+Documented exceptional runners (including prose) ['run-array2', 'run-dirstack', 'run-dollars', 'run-execscript', 'run-exp-tests', 'run-glob-test', 'run-histexpand', 'run-input-test']
+Table rows 8 with exact inputs and deltas 8
+Document checks {'README.md': True, 'README-zh.md': True, 'matrix_both': True, 'gate_target': True, 'focus_scope': True, 'source_links': True, 'table': True, 'direct': True}
+Main bucket {'files': 129, 'physical': 75502, 'net': 52162, 'physical_with_inline_tests': 75587}
+SHA-256 43b7c29ba69c4c0495adbfbfb2d5558a5c6865044aa4100bd32aa5ee59d18550  target/debug/niu
+tests/compat.rs
+test bash_smoke ... FAILED
+[bash_smoke] stderr: niu: line 84: cmd.exe: command not found
+test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.05s
+tests/host_contract.rs
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.75s
+tests/issue384_platform_support_docs_regressions.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+tests/issue993_git_bash_dropin.rs
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s

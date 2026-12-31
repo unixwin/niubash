@@ -1,0 +1,32 @@
+Niubash 9432a81c366baecc0e9d732aca37cac77cfb7b69
+Rubash 1.5.10 ae6bab4bb7b390ee767cba1c9457f844d78c3b97
+Bash 9c465866b7d849378369ef700cbe2965aa9691e3 historical b460816602167718f78a6233164e8875f49b75b2 shared tests tree d28713726d30f6cac47da063b38df329438d2f78
+Top-level 83 suites, 88 run-*, 86 selected
+Excluded ['run-all', 'run-minimal'] absent ['run-gprof']
+Nested ['misc/dev-tcp.tests', 'misc/read-nchars.tests', 'misc/run-r2.sh', 'misc/wait-bg.tests']
+Both selectors agree. Ledger clean names 82 plus nameref
+Same stems 78 unmatched suites ['dstack.tests', 'dstack2.tests', 'exp.tests', 'glob.tests', 'histexp.tests']
+run-array2 array-at-star +1
+run-dirstack dstack.tests dstack2.tests -1
+run-dollars dollar-at-star +1
+run-execscript execscript +1
+run-exp-tests exp.tests +0
+run-glob-test glob.tests +0
+run-histexpand histexp.tests +0
+run-input-test input-line.sh +1
+Inputs 87 {'direct': 78, 'extra': 4, 'combined': 1, 'rename': 3}
+Documented exceptional runners (including prose) ['run-array2', 'run-dirstack', 'run-dollars', 'run-execscript', 'run-input-test']
+Table rows 4 with exact inputs and deltas 0
+Document checks {'README.md': False, 'README-zh.md': False, 'matrix_both': False, 'gate_target': True, 'focus_scope': False, 'source_links': False, 'table': False, 'direct': False}
+Main bucket {'files': 159, 'physical': 76259, 'net': 52756, 'physical_with_inline_tests': 76344}
+SHA-256 1ca7707b0ef1a6a507baa7cddc926c44cb299eb8138d51aa791df460a033e152  target/debug/niu
+tests/compat.rs
+test bash_smoke ... FAILED
+[bash_smoke] stderr: niu: line 84: cmd.exe: command not found
+test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.41s
+tests/host_contract.rs
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.82s
+tests/issue384_platform_support_docs_regressions.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+tests/issue993_git_bash_dropin.rs
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s

@@ -1,0 +1,27 @@
+{
+  "run-invocation run-array": {
+    "rc": 0,
+    "stdout": "FAIL run-invocation (exit 1, log /workspace/scratch/1485/head/control-array/control/logs/run-invocation.log)\nFAIL run-array (exit 1, log /workspace/scratch/1485/head/control-array/control/logs/run-array.log)\n# Niubash Bash Upstream Test Progress\n\n- Total: 2\n- Passed: 0\n- Failed: 2\n- Pass rate: 0.00%\n\nResults file: `/workspace/scratch/1485/head/control-array/control/results.tsv`\n\n## Failures\n\n- `run-invocation` exit `1`, log `/workspace/scratch/1485/head/control-array/control/logs/run-invocation.log`\n- `run-array` exit `1`, log `/workspace/scratch/1485/head/control-array/control/logs/run-array.log`\n",
+    "stderr": ""
+  },
+  "run-varenv": {
+    "rc": 0,
+    "stdout": "PASS run-varenv\n# Niubash Bash Upstream Test Progress\n\n- Total: 1\n- Passed: 1\n- Failed: 0\n- Pass rate: 100.00%\n\nResults file: `/workspace/scratch/1485/head/control-env/control/results.tsv`\n\n## Failures\n\n",
+    "stderr": ""
+  },
+  "run-arith run-complete run-dollars": {
+    "rc": 0,
+    "stdout": "FAIL run-arith (exit 1, log /workspace/scratch/1485/head/control-first/control/logs/run-arith.log)\nFAIL run-complete (exit 1, log /workspace/scratch/1485/head/control-first/control/logs/run-complete.log)\nFAIL run-dollars (exit 1, log /workspace/scratch/1485/head/control-first/control/logs/run-dollars.log)\n# Niubash Bash Upstream Test Progress\n\n- Total: 3\n- Passed: 0\n- Failed: 3\n- Pass rate: 0.00%\n\nResults file: `/workspace/scratch/1485/head/control-first/control/results.tsv`\n\n## Failures\n\n- `run-arith` exit `1`, log `/workspace/scratch/1485/head/control-first/control/logs/run-arith.log`\n- `run-complete` exit `1`, log `/workspace/scratch/1485/head/control-first/control/logs/run-complete.log`\n- `run-dollars` exit `1`, log `/workspace/scratch/1485/head/control-first/control/logs/run-dollars.log`\n",
+    "stderr": ""
+  },
+  "run-exp-tests": {
+    "rc": 0,
+    "stdout": "FAIL run-exp-tests (exit 1, log /workspace/scratch/1485/head/control-next/control/logs/run-exp-tests.log)\n# Niubash Bash Upstream Test Progress\n\n- Total: 1\n- Passed: 0\n- Failed: 1\n- Pass rate: 0.00%\n\nResults file: `/workspace/scratch/1485/head/control-next/control/results.tsv`\n\n## Failures\n\n- `run-exp-tests` exit `1`, log `/workspace/scratch/1485/head/control-next/control/logs/run-exp-tests.log`\n",
+    "stderr": ""
+  },
+  "run-nquote4 run-quotearray": {
+    "rc": 0,
+    "stdout": "FAIL run-nquote4 (exit 1, log /workspace/scratch/1485/head/control-quote/control/logs/run-nquote4.log)\nFAIL run-quotearray (exit 1, log /workspace/scratch/1485/head/control-quote/control/logs/run-quotearray.log)\n# Niubash Bash Upstream Test Progress\n\n- Total: 2\n- Passed: 0\n- Failed: 2\n- Pass rate: 0.00%\n\nResults file: `/workspace/scratch/1485/head/control-quote/control/results.tsv`\n\n## Failures\n\n- `run-nquote4` exit `1`, log `/workspace/scratch/1485/head/control-quote/control/logs/run-nquote4.log`\n- `run-quotearray` exit `1`, log `/workspace/scratch/1485/head/control-quote/control/logs/run-quotearray.log`\n",
+    "stderr": ""
+  }
+}

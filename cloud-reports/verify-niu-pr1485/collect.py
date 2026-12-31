@@ -29,6 +29,14 @@ results = {}
 sides = ("main", "head")
 for side in sides:
     folder = root / side
+    summary = [(folder / "inventory.txt").read_text().rstrip(),
+               "SHA-256 " + (folder / "verified-hash.txt").read_text().strip()]
+    for line in (folder / "tests.log").read_text().splitlines():
+        if line.strip().startswith("Running tests/"):
+            summary.append(line.split()[1])
+        elif line.startswith(("test result:", "[bash_smoke] stderr:")) or line.endswith("... FAILED"):
+            summary.append(line)
+    (dest / f"{side}.txt").write_text("\n".join(summary) + "\n")
     captures = json.loads((folder / "near/bytes.json").read_text())
     for run, label in [("full", "preliminary"), ("verified", "default")]:
         captures[label] = json.loads((folder / run / "bytes.json").read_text())["default"]

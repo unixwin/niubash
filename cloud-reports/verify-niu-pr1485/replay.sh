@@ -51,6 +51,10 @@ for side in main head; do
     python3 "$P/gate.py" "$D/bash" ../near
     # Keep tests and harness sequential so cargo cannot relink a running binary.
     python3 "$P/gate.py" "$D/bash" ../full --full
+    if [[ $side == main ]]; then
+      python3 "$P/gate.py" "$D/bash" ../recheck --runners \
+        run-jobs run-lastpipe run-mapfile run-more-exp run-nameref
+    fi
     python3 "$P/gate.py" "$D/configured" ../configured --runners run-glob-bracket run-heredoc
     sha256sum target/debug/niu > ../verified-hash.txt
     python3 "$P/gate.py" "$D/configured" ../verified --full
@@ -74,5 +78,7 @@ done
   python3 "$P/gate.py" "$D/bash" ../control-first --runners run-arith run-complete run-dollars
   python3 "$P/gate.py" "$D/bash" ../control-next --runners run-exp-tests
   python3 "$P/gate.py" "$D/configured" ../control-array --runners run-invocation run-array
+  python3 "$P/gate.py" "$D/configured" ../control-quote --runners run-nquote4 run-quotearray
+  python3 "$P/gate.py" "$D/configured" ../control-env --runners run-varenv
 )
 python3 -B "$P/collect.py" "$D" "$D/evidence"

@@ -1,0 +1,87 @@
+runner	inputs	main	main_rc	head	head_rc	unexpected_logs	base	base_rc	base_vs_head_logs	prelim_main	prelim_head
+run-alias	alias.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-appendop	appendop.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-arith	arith.tests	PASS	0	FAIL	1	different	FAIL	1	identical	PASS	FAIL
+run-arith-for	arith-for.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-array	array.tests	FAIL	1	FAIL	1	different	FAIL	1	identical	FAIL	FAIL
+run-array2	array-at-star	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-assoc	assoc.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-attr	attr.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-braces	braces.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-builtins	builtins.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-case	case.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-casemod	casemod.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-complete	complete.tests	PASS	0	FAIL	1	different	FAIL	1	identical	PASS	FAIL
+run-comsub	comsub.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-comsub-eof	comsub-eof.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-comsub-posix	comsub-posix.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-comsub2	comsub2.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-cond	cond.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-coproc	coproc.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-cprint	cprint.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-dbg-support	dbg-support.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-dbg-support2	dbg-support2.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-dirstack	dstack.tests dstack2.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-dollars	dollar-at-star	PASS	0	FAIL	1	different	FAIL	1	identical	PASS	FAIL
+run-dynvar	dynvar.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-errors	errors.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-execscript	execscript	FAIL	1	FAIL	1	different	-	-	-	FAIL	FAIL
+run-exp-tests	exp.tests	PASS	0	FAIL	1	different	FAIL	1	identical	PASS	FAIL
+run-exportfunc	exportfunc.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-extglob	extglob.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-extglob2	extglob2.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-extglob3	extglob3.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-func	func.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-getopts	getopts.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-glob-bracket	glob-bracket.tests	PASS	0	PASS	0	both empty	-	-	-	FAIL	FAIL
+run-glob-test	glob.tests	FAIL	1	FAIL	1	different	-	-	-	FAIL	FAIL
+run-globstar	globstar.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-heredoc	heredoc.tests	PASS	0	PASS	0	both empty	-	-	-	FAIL	FAIL
+run-herestr	herestr.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-histexpand	histexp.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-history	history.tests	FAIL	1	FAIL	1	different	-	-	-	FAIL	FAIL
+run-ifs	ifs.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-ifs-posix	ifs-posix.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-input-test	input-line.sh	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-intl	intl.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-invert	invert.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-invocation	invocation.tests	PASS	0	FAIL	1	different	FAIL	1	identical	PASS	FAIL
+run-iquote	iquote.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-jobs	jobs.tests	PASS	0	PASS	0	both empty	-	-	-	FAIL	PASS
+run-lastpipe	lastpipe.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-mapfile	mapfile.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-more-exp	more-exp.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-nameref	nameref.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-new-exp	new-exp.tests	FAIL	1	FAIL	1	different	-	-	-	FAIL	FAIL
+run-nquote	nquote.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-nquote1	nquote1.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-nquote2	nquote2.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-nquote3	nquote3.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-nquote4	nquote4.tests	PASS	0	FAIL	1	different	FAIL	1	identical	PASS	FAIL
+run-nquote5	nquote5.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-parser	parser.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-posix2	posix2.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-posixexp	posixexp.tests	FAIL	1	FAIL	1	different	-	-	-	FAIL	FAIL
+run-posixexp2	posixexp2.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-posixpat	posixpat.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-posixpipe	posixpipe.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-precedence	precedence.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-printf	printf.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-procsub	procsub.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-quote	quote.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-quotearray	quotearray.tests	PASS	0	FAIL	1	different	FAIL	1	identical	PASS	FAIL
+run-read	read.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-redir	redir.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-rhs-exp	rhs-exp.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-rsh	rsh.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-set-e	set-e.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-set-x	set-x.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-shopt	shopt.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-strip	strip.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-test	test.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-tilde	tilde.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-tilde2	tilde2.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-trap	trap.tests	PASS	0	PASS	0	both empty	-	-	-	PASS	PASS
+run-type	type.tests	FAIL	1	FAIL	1	identical	-	-	-	FAIL	FAIL
+run-varenv	varenv.tests	FAIL	1	PASS	0	different	PASS	0	both empty	FAIL	PASS
+run-vredir	vredir.tests	FAIL	1	FAIL	1	different	-	-	-	FAIL	FAIL
