@@ -1,0 +1,8 @@
+{
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "niu": "Niubash 1.5.10 \u2014 bash-compatible shell for Windows, Linux, macOS, and Android\n  rubash   git 305f14c0d43e\nHome: <https://unixwin.dev>\nDocs & downloads: <https://unixwin.dev>\n",
+  "niu_sha256": "f504c423b82d021d1be28d72748163b829b1b567bf48451cd03b7977a3466480",
+  "bash_sha256": "223fe8564b60636bc738b6178d3ba9a50ef7d791266b0efae6363bb716e4c47f",
+  "corpus_sha256": "9714cd0d528a9fc944716b3be3d6002a9f93876278a7b65d61b6d116791f81f8",
+  "results_sha256": "c4ceda481c0c95102e62f8e128b89c157795abb302c4b46958acd35e07836b58"
+}
