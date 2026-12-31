@@ -9,7 +9,8 @@
 //! Fixed in `Shell::enter_interactive` (+ the piped `-i` engine path): the
 //! foreign value is discarded before the startup rc runs, so the shell's own
 //! theme renders and the machinery is never expanded. A PS1 set by the user's
-//! own rc, and env-var visibility for non-interactive `niu -c`, are unchanged.
+//! own rc still wins. Noninteractive shells unbind all inherited prompts
+//! before startup files (GNU shell.c:660-663), independently of this filter.
 
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
@@ -112,27 +113,33 @@ fn repl_command_without_ps1_stays_quiet() {
     assert!(stderr_of(&output).is_empty());
 }
 
-/// A custom PS1 without Git Bash session machinery is user content: prompt
-/// modes adopt it (no error — nothing foreign to expand), and `niu -c` still
-/// sees the inherited value verbatim (GNU parity for non-interactive shells).
+/// Prompt modes adopt a custom PS1 verbatim. A fresh `-c` unbinds it.
 #[test]
-fn custom_ps1_is_user_content_and_stays_visible() {
-    let output = run_niu(Some(r"\u@\h:\w\$ "), &["--norc", "-C", "echo custom-ok"]);
-    assert_eq!(stdout_of(&output), "custom-ok");
+fn custom_ps1_is_inherited_only_in_prompt_mode() {
+    let custom = Some(r"\u@\h:\w\$ ");
+    let output = run_niu(custom, &["--norc", "-C", r#"echo "[$PS1]""#]);
+    assert_eq!(stdout_of(&output), r"[\u@\h:\w\$ ]");
     assert!(stderr_of(&output).is_empty());
+    assert!(output.status.success());
 
-    let visible = run_niu(Some(r"\u@\h:\w\$ "), &["-c", r#"echo "[$PS1]""#]);
-    assert_eq!(stdout_of(&visible), r"[\u@\h:\w\$ ]");
+    let script = run_niu(custom, &["-c", r#"echo "[${PS1-unset}]""#]);
+    assert_eq!(script.stdout, b"[unset]\n");
+    assert!(script.stderr.is_empty());
+    assert!(script.status.success());
 }
 
-/// Non-interactive `niu -c` never passes through enter_interactive, so even
-/// the foreign value remains env-visible there (the issue's diagnostic
-/// control #4 pinned exactly this and must keep holding).
+/// A foreign value is unbound on import. The same text assigned by the
+/// script is ordinary data and must survive without prompt expansion.
 #[test]
-fn non_interactive_c_mode_keeps_foreign_ps1_visible() {
-    let visible = run_niu(
+fn non_interactive_c_mode_unbinds_only_the_inherited_foreign_ps1() {
+    let output = run_niu(
         Some(r"`__git_ps1` $ "),
-        &["-c", r#"test "$PS1" = '`__git_ps1` $ ' && echo visible"#],
+        &[
+            "-c",
+            r#"[[ ! -v PS1 ]] && PS1='`__git_ps1` $ ' && echo "[$PS1]""#,
+        ],
     );
-    assert_eq!(stdout_of(&visible), "visible");
+    assert_eq!(output.stdout, b"[`__git_ps1` $ ]\n");
+    assert!(output.stderr.is_empty());
+    assert!(output.status.success());
 }

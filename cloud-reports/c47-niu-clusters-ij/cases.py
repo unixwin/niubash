@@ -18,7 +18,7 @@ class Case:
     mode: str = "command"
     profile: str = ""
     profile_name: str = ".bash_profile"
-    init: str = OLD
+    init: str | None = OLD
     body: str = STATE
     niu_env: bool = False
     ps1: str | None = None
@@ -58,6 +58,10 @@ CASES = [
          body=BODY),
     Case("J8", ps1="from-env", init="PS1=local\n/usr/bin/printenv PS1\necho child=$?\n",
          body=BODY),
+    # Original issue #117 assertions, with no startup file.
+    Case("J9", ps1=r"\u@\h:\w\$ ", init=None, body='echo "[$PS1]"'),
+    Case("J10", ps1="`__git_ps1` $ ", init=None,
+         body="""test "$PS1" = '`__git_ps1` $ ' && echo visible"""),
     Case("J-absent", init=OBSERVE, body=BODY),
     Case("J-export", ps1="from-env", init="export PS1=chosen\n",
          body=BODY + "/usr/bin/printenv PS1\n"),
