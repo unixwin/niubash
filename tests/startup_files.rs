@@ -663,6 +663,108 @@ fn issue402_startup_rc_guards() {
     );
 }
 
+#[test]
+fn profile_unset_controls_startup_file_selection() {
+    let fixture = Fixture::new("profile-unset");
+    let niu = fixture.write_file("niu.env", "host");
+    let bash = fixture.write_file("bash.env", "bash");
+    for (profile, expected) in [
+        ("unset NIU_ENV", "bash"),
+        ("unset NIU_ENV BASH_ENV", "unset"),
+    ] {
+        std::fs::write(fixture.home.join(".bash_profile"), profile).unwrap();
+        let output = run_niu(
+            &["-lc", PROBE],
+            fixture.path(),
+            &fixture.start,
+            &[
+                ("NIU_ENV", niu.display().to_string()),
+                ("BASH_ENV", bash.display().to_string()),
+            ],
+        );
+        assert_success(&output, profile);
+        assert_eq!(stdout_of(&output), expected, "{profile}");
+    }
+}
+
+#[test]
+fn profile_unset_controls_startup_path_expansion() {
+    let fixture = Fixture::new("profile-unset-path");
+    let bash = fixture.write_file("bash.env", "stale");
+    std::fs::write(fixture.home.join(".bash_profile"), "unset INIT_PATH\n").unwrap();
+    let output = run_niu(
+        &["-lc", PROBE],
+        fixture.path(),
+        &fixture.start,
+        &[
+            ("INIT_PATH", bash.display().to_string()),
+            ("BASH_ENV", "${INIT_PATH}".into()),
+        ],
+    );
+    assert_success(&output, "empty expansion");
+    assert_eq!(stdout_of(&output), "unset");
+    assert!(output.stderr.is_empty(), "{}", stderr_of(&output));
+}
+
+#[test]
+fn startup_file_sees_home_unset_by_profile() {
+    let fixture = Fixture::new("profile-unset-home");
+    std::fs::write(fixture.home.join(".bash_profile"), "unset HOME\n").unwrap();
+    let bash = fixture.home.join("bash.env");
+    std::fs::write(&bash, "echo ${HOME-unset}\n").unwrap();
+    let output = run_niu(
+        &["-lc", ":"],
+        fixture.path(),
+        &fixture.start,
+        &[("BASH_ENV", bash.display().to_string())],
+    );
+    assert_success(&output, "profile unset HOME");
+    assert_eq!(stdout_of(&output), "unset");
+}
+
+#[test]
+fn noninteractive_startup_unbinds_inherited_prompts_before_profile_only() {
+    let fixture = Fixture::new("startup-prompts");
+    std::fs::write(
+        fixture.home.join(".bash_profile"),
+        "echo ${PS1-unset}/${PS2-unset}\nPS1=profile\n",
+    )
+    .unwrap();
+    let bash = fixture.home.join("bash.env");
+    std::fs::write(&bash, "echo ${PS1-unset}\nPS1=init\n").unwrap();
+    let output = run_niu(
+        &["-lc", "echo ${PS1-unset}/${PS1@a}"],
+        fixture.path(),
+        &fixture.start,
+        &[
+            ("PS1", String::new()),
+            ("PS2", "secondary".into()),
+            ("BASH_ENV", bash.display().to_string()),
+        ],
+    );
+    assert_success(&output, "login prompts");
+    assert_eq!(output.stdout, b"unset/unset\nprofile\ninit/\n");
+}
+
+#[test]
+fn prompt_unbinding_is_limited_to_fresh_noninteractive_shells() {
+    let fixture = Fixture::new("startup-prompts-mode");
+    let body = "printf '%s' \"${PS1-unset}\"";
+    for (args, respawn, expected) in [
+        (vec!["-c", body], false, "unset"),
+        (vec!["--norc", "-ic", body], false, "parent"),
+        (vec!["-c", body], true, "parent"),
+    ] {
+        let mut env = vec![("PS1", "parent".into())];
+        if respawn {
+            env.push(("__RUBASH_COPROC_CHILD", "1".into()));
+        }
+        let output = run_niu(&args, fixture.path(), &fixture.start, &env);
+        assert_success(&output, "prompt inheritance");
+        assert_eq!(stdout_of(&output), expected, "{args:?}, respawn={respawn}");
+    }
+}
+
 /// Non-interactive `-c` sources $BASH_ENV (GNU shell.c:1218).
 #[test]
 fn bash_env_sourced_for_non_interactive_c() {
