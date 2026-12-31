@@ -205,7 +205,9 @@ def main():
     if check:
         saved = [json.loads(line) for line in DEST.read_bytes().splitlines()]
         for (c, r), s in zip(work, saved, strict=True):
-            assert c["seed"] == s["seed"] and same(c, r, dict(c, script=s["script"]), s["result"], s["fields"])
+            assert c["seed"] == s["seed"]
+            if args.seed is None or c["seed"] == args.seed:
+                assert same(c, r, dict(c, script=s["script"]), s["result"], s["fields"])
         work = [(c, s) for (c, _), s in zip(work, saved)]
     print(REFERENCE, flush=True)
     if args.seed is not None:

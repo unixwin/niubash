@@ -1,0 +1,8 @@
+{
+  "reference": "UNCALIBRATED GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "triggers": 456,
+  "empty": 210,
+  "single_byte_deletions": 1850,
+  "identical_pairs": 0,
+  "minimized_sha256": "1dfcadfc1ff08f2d3216e982894fb7824f0576c4749404e0c19f2922ae1c4b85"
+}
