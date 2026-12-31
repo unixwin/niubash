@@ -2277,6 +2277,30 @@ fn git_fetched_source_materializes_escaping_symlink_before_install() {
     // spawned `git clone` inherits it and dies on getcwd.
     let previous_cwd = std::env::current_dir().ok();
     std::env::set_current_dir(&temp).unwrap();
+    // Force core.symlinks=true for every git child this test spawns —
+    // including the clone inside add_source, which inherits this
+    // process's environment. Without the force, a machine whose global
+    // git config sets core.symlinks=false (the Windows default) checks
+    // the fixture's link out as a target-text plain file, and this pin
+    // passes vacuously even with materialize_symlinks deleted (CR
+    // Minor on #1515). The append-at-the-existing-count shape mirrors
+    // winuxcmd_niugit.rs, which seeds GIT_CONFIG_COUNT the same way;
+    // the fixture's own git commands below also carry the -c form.
+    let existing_config_count = std::env::var("GIT_CONFIG_COUNT")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(0);
+    let config_key_name: &'static str =
+        Box::leak(format!("GIT_CONFIG_KEY_{existing_config_count}").into_boxed_str());
+    let config_value_name: &'static str =
+        Box::leak(format!("GIT_CONFIG_VALUE_{existing_config_count}").into_boxed_str());
+    let _symlink_key_guard =
+        EnvVarGuard::set_os(config_key_name, std::ffi::OsStr::new("core.symlinks"));
+    let _symlink_value_guard = EnvVarGuard::set_os(config_value_name, std::ffi::OsStr::new("true"));
+    let _symlink_count_guard = EnvVarGuard::set_os(
+        "GIT_CONFIG_COUNT",
+        std::ffi::OsStr::new(&(existing_config_count + 1).to_string()),
+    );
     // The outside file the link escapes to: shell content that asset
     // enumeration would classify (and a loader could source) if any
     // stage followed the link.
@@ -2294,6 +2318,7 @@ fn git_fetched_source_materializes_escaping_symlink_before_install() {
         let status = Command::new("git")
             .arg("-C")
             .arg(&repo)
+            .args(["-c", "core.symlinks=true"])
             .args(args)
             .status()
             .expect("git must be available");
