@@ -1,0 +1,29 @@
+diff --git a/src/executor/env_helpers_export.rs b/src/executor/env_helpers_export.rs
+index 03e0a7b85..323bca605 100644
+--- a/src/executor/env_helpers_export.rs
++++ b/src/executor/env_helpers_export.rs
+@@ -39,12 +39,19 @@ pub(in crate::executor) fn mark_initial_exported_vars(
+ }
+
+ pub(in crate::executor) fn initialize_shell_level(env_vars: &mut VarTable) {
+-    let next_level = env_vars
++    // GNU variables.c:849 adjust_shell_level increments the signed import
++    // before clamping negative results. general.c:248 valid_number allows
++    // surrounding C whitespace and treats a malformed value as absent.
++    let inherited = env_vars
+         .get("SHLVL")
+-        .and_then(|value| value.parse::<i64>().ok())
+-        .filter(|level| *level >= 0)
+-        .map(|level| level.saturating_add(1))
+-        .unwrap_or(1);
++        .and_then(|value| {
++            value
++                .trim_matches(|c| matches!(c, ' ' | '\t'..='\r'))
++                .parse::<i64>()
++                .ok()
++        })
++        .unwrap_or(0);
++    let next_level = inherited.saturating_add(1).max(0);
+     env_vars.insert("SHLVL".to_string(), next_level.to_string());
+ }
+
