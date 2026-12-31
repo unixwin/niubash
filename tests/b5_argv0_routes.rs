@@ -1,9 +1,8 @@
 //! B5-06: $BASH_ARGV0 seeding across invocation routes.
 //!
-//! GNU seeds $0 from $BASH_ARGV0 at shell startup, before any startup
-//! file runs (BASH_ENV and the rc files already observe the caller's
-//! value), on every route. A `-c` name argument outranks the seed for
-//! the command body; a script operand rebinds $0 to the script name.
+//! GNU seeds $0 from $BASH_ARGV0. A `-c` name or a script operand
+//! takes precedence even while startup files run. Opening the script
+//! rebinds $0 after startup.
 //! niu's constructors seed the name from argv[0], clobbering the
 //! inherited variable; these tests pin the GNU precedence per route.
 
@@ -235,5 +234,50 @@ fn b5_06_script_route_still_rebinds_to_script_name() {
         text.trim_end().ends_with("s.sh"),
         "script route must keep $0 = the script operand, got: {text}"
     );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// shell.c:690-727,1613-1614. Startup sees the script's argv. Only the
+/// name is rebound on open, so a startup `set --` survives in the body.
+#[test]
+fn script_startup_sees_argv_and_can_replace_positionals() {
+    let home = unique_temp_dir("niu-script-argv");
+    let startup = home.join("startup.sh");
+    std::fs::write(
+        &startup,
+        "echo start \"$0\" \"$BASH_ARGV0\" \"$#\" \"${1-}\"\nset -- y\nBASH_ARGV0=changed\n",
+    )
+    .unwrap();
+    std::fs::write(home.join("f"), "echo body \"$0\" \"$#\" \"$1\"\n").unwrap();
+    for args in [&["f", "x"][..], &["--", "f", "x"], &["-u", "f", "x"]] {
+        let output = base_command(&home)
+            .current_dir(&home)
+            .env("BASH_ARGV0", "inherited")
+            .env("BASH_ENV", &startup)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        assert!(output.stderr.is_empty(), "{args:?}: {output:?}");
+        assert_eq!(stdout(&output), "start f f 1 x\nbody f 1 y\n", "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// shell.c:722,778-779. Even a missing operand must not preempt startup.
+#[test]
+fn startup_can_exit_before_opening_a_missing_script() {
+    let home = unique_temp_dir("niu-script-exit");
+    let startup = home.join("startup.sh");
+    std::fs::write(&startup, "echo start \"$0\"\nexit 23\n").unwrap();
+    let output = base_command(&home)
+        .current_dir(&home)
+        .env("BASH_ENV", &startup)
+        .args(["./missing", "x"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(23), "{output:?}");
+    assert_eq!(stdout(&output), "start ./missing\n");
+    assert!(output.stderr.is_empty(), "{output:?}");
     let _ = std::fs::remove_dir_all(&home);
 }

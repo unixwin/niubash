@@ -497,52 +497,13 @@ fn run(args: &[String]) -> anyhow::Result<()> {
             _ => {}
         }
     }
-    // Treat as a script file to execute
-    {
-        let mut shell = niubash_runtime::Shell::new_for_command()?;
-        let content = read_script_operand(&shell, first)?;
-        shell.set_script_name(first);
-        shell.session_mut().inherit_process_stdin();
-        // niubash#399: a login-marked argv[0] (`-niu script`) sources the
-        // login profile chain here, and an `exit` in any sourced startup
-        // file ends the invocation with its status before the script runs.
-        if let Some(status) = shell.source_non_interactive_env() {
-            finish_startup_exit(&mut shell, status);
-        }
-        shell.session_mut().set_positional(args[2..].to_vec());
-        let code = shell.execute_script(&content)?;
-        let code = shell.finish_with_engine_finish(code);
-        finish_one_shot(&shell, code);
-        Ok(())
-    }
+    // A bare script ends option parsing. Use the same invocation as
+    // `-- script` so startup sees the arguments and runs before the open.
+    run_shell_invocation(&args[1..])
 }
 
-/// Open a script operand the way GNU open_shell_script does — the ONE
-/// script-opening path shared by the direct route (`niu script`) and
-/// the ShellInvocation route (`niu -- script`, `niu -i script`), which
-/// used to diverge (niubash#591: the invocation route had no $PATH
-/// search and no binary refusal). Steps: try the name as given; when
-/// that fails and the name has no path separator, search $PATH
-/// (shell.c:1572-1601, findcmd.c find_path_file — that is how `bash ls`
-/// finds and then refuses the binary /usr/bin/ls); refuse a missing
-/// name with EX_NOTFOUND (127), a directory or an unreadable file with
-/// 126, and a binary file with EX_BINARY_FILE (126,
-/// general.c:718-741 check_binary_file: NUL in the first line(s) or an
-/// ELF image). Non-UTF-8 bytes are NOT a refusal: check_binary_file is
-/// GNU's only script rejection gate, and the bytes then decode through
-/// the engine's script-text decoding (raw-byte markers, rubash#132),
-/// exactly as rubash's own main opens operands (niubash#654).
-/// A missing/unreadable operand is the SHELL's diagnostic
-/// with the shell's statuses, never a raw `(os error N)` + rc 1
-/// (niubash#406, niubash#547). Refusals exit the process directly, as
-/// both routes always did inline.
-///
-/// The diagnostic prolog follows GNU error.c:90-118 get_name_for_error:
-/// $0 is argv[0] VERBATIM while the operand is still unopened
-/// (shell.c:1797-1799 set_shell_name binds dollar_vars[0] to argv0), so
-/// an open failure (ENOENT/EACCES) reads `<argv0>: <name>: ...`; once the
-/// open has succeeded $0 is the script name, so a directory or binary
-/// refusal reads `<name>: <name>: ...`.
+/// GNU restores the invocation name after startup for open errors
+/// (shell.c:715-727). Read it independently of the script's visible $0.
 fn invocation_argv0() -> String {
     std::env::var("NIU_INVOKED_AS")
         .ok()
@@ -555,6 +516,28 @@ fn invocation_argv0() -> String {
         .unwrap_or_else(|| "niu".to_string())
 }
 
+/// Open a script operand the way GNU open_shell_script does (niubash#591).
+/// Try the name as given. If that fails and the name has no path
+/// separator, search $PATH
+/// (shell.c:1572-1601, findcmd.c find_path_file — that is how `bash ls`
+/// finds and then refuses the binary /usr/bin/ls); refuse a missing
+/// name with EX_NOTFOUND (127), a directory or an unreadable file with
+/// 126, and a binary file with EX_BINARY_FILE (126,
+/// general.c:718-741 check_binary_file: NUL in the first line(s) or an
+/// ELF image). Non-UTF-8 bytes are NOT a refusal: check_binary_file is
+/// GNU's only script rejection gate, and the bytes then decode through
+/// the engine's script-text decoding (raw-byte markers, rubash#132),
+/// exactly as rubash's own main opens operands (niubash#654).
+/// A missing/unreadable operand is the SHELL's diagnostic
+/// with the shell's statuses, never a raw `(os error N)` + rc 1
+/// (niubash#406, niubash#547). Refusals exit the process directly.
+///
+/// The diagnostic prolog follows GNU error.c:90-118 get_name_for_error:
+/// $0 is argv[0] VERBATIM while the operand is still unopened
+/// (shell.c:1797-1799 set_shell_name binds dollar_vars[0] to argv0), so
+/// an open failure (ENOENT/EACCES) reads `<argv0>: <name>: ...`; once the
+/// open has succeeded $0 is the script name, so a directory or binary
+/// refusal reads `<name>: <name>: ...`.
 fn read_script_operand(shell: &niubash_runtime::Shell, name: &str) -> anyhow::Result<String> {
     let mut script = script_arg_to_host_path(name);
     if !script.exists() && !name.contains('/') && !name.contains('\\') {
@@ -989,16 +972,11 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
     shell.no_profile = invocation.no_profile;
     shell.rc_file = invocation.rc_file.clone().map(PathBuf::from);
     shell.no_editing = invocation.no_editing;
-    // B5-06: GNU seeds $0 from $BASH_ARGV0 at shell startup (variables.c:
-    // shell_name / argv0 handling in shell.c runs before any startup file),
-    // so BASH_ENV and the rc files already observe the caller's value.
-    // The constructors above seed the name from argv[0] instead, which
-    // CLOBBERS the inherited BASH_ARGV0 variable in the table. Seed the
-    // inherited value here, before every route's startup sourcing; the
-    // route-specific rebinds that GNU also performs later still win over
-    // it (the `-c` name argument via apply_invocation_before_startup and
-    // this function's -c arm, the script operand's name in the script arm).
-    if let Some(argv0) = &inherited_argv0 {
+    // B5-06: constructors seed $0 from argv[0]. Restore the inherited
+    // BASH_ARGV0 unless startup should see the script operand (GNU
+    // shell.c:715-727). An explicit -c name wins in the apply step below,
+    // which also binds $1..$n before any startup file (shell.c:690-704).
+    if let Some(argv0) = invocation.script.as_ref().or(inherited_argv0.as_ref()) {
         shell.set_script_name(argv0);
     }
     shell
@@ -1092,12 +1070,9 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
         return Ok(());
     }
     if let Some(script_name) = invocation.script {
-        // GNU: `bash -i script` is an interactive shell (forced_interactive)
-        // and sources the rc file, not BASH_ENV (shell.c:1214 checks
-        // interactive_shell == 0). `bash -l script` sources the login
-        // profile chain instead of either (niubash#399), and an `exit` in
-        // the sourced file ends the invocation with its status before the
-        // script body runs.
+        // Forced interactive scripts use the rc file (shell.c:1214).
+        // Both startup paths handle login profiles and can exit before
+        // we even look up the script.
         if invocation.interactive {
             // Same HISTFILE default as the -c route (deep-audit A4-01).
             shell.default_histfile_if_unset();
@@ -1111,14 +1086,10 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
         } else if let Some(status) = shell.source_non_interactive_env() {
             finish_startup_exit(&mut shell, status);
         }
-        shell.set_script_name(&script_name);
-        // niubash#591: the same script-opening path as the direct route
-        // (read_script_operand) — $PATH search for a slash-less name,
-        // and directory / permission / binary refusals with GNU's
-        // diagnostics and statuses (127 / 126), instead of this route's
-        // old read_to_string fall-through (no PATH search; an ELF file
-        // parsed as script text, rc 127).
+        // shell.c:778-779,1613-1614: open only after startup returns,
+        // then rebind $0 for the body. Keep startup's changes to "$@".
         let content = read_script_operand(&shell, &script_name)?;
+        shell.set_script_name(&script_name);
         let code = shell.execute_script(&content)?;
         let code = shell.finish_with_engine_finish(code);
         finish_one_shot(&shell, code);
