@@ -113,6 +113,7 @@ def capture(driver, session, cwd):
     probe("N2", "resolve", "empty", WINUXCMD_PATH="flat")
     probe("N3", "root", "suite/usr/local/bin/winuxcmd.exe")
     probe("N4", "repair", "repair")
+    probe("G1", program=driver.parent / "gcm")
     probe("S1", program=session)
     probe("S2", program=session, NIU_USER_PATH_FIRST="1")
     return rows
@@ -141,6 +142,13 @@ def compile_drivers(dest):
     subprocess.run([*rustc, HERE / "session.rs", *deps, "-o", dest / "session"],
                    env=dict(os.environ, INJECTION_SOURCE=str(injection.resolve()),
                             PATH_ENV_SOURCE=str((SRC / "winuxcmd_path_env.rs").resolve())),
+                   check=True)
+    # The host candidate helper is private and last in this source file.
+    niugit = (SRC / "winuxcmd_niugit.rs").read_bytes()
+    start = niugit.index(b"pub(super) fn host_gcm_candidates_from_env(")
+    (dest / "candidates.rs").write_bytes(niugit[start:])
+    (dest / "gcm.rs").write_bytes((HERE / "gcm.rs").read_bytes())
+    subprocess.run(["rustc", "--edition=2021", dest / "gcm.rs", "-o", dest / "gcm"],
                    check=True)
 
 

@@ -51,6 +51,7 @@ run_stage() (
     case "$2" in
         build) build ;;
         test) record tests cargo test -p niubash-runtime --locked --no-fail-fast || test "$?" = 101 ;;
+        focused) record focused cargo test --locked -p niubash-runtime --lib winuxcmd:: || test "$?" = 101 ;;
         windows)
             # psm and stacker require an assembler and Windows headers even for check.
             export CARGO_TARGET_DIR="$dest/windows-target"
@@ -68,7 +69,16 @@ END
                 export CC_x86_64_pc_windows_gnu="$dest/zig-cc"
                 export AR_x86_64_pc_windows_gnu="$dest/zig-ar"
             fi
-            record windows cargo check --locked -p niubash-runtime --tests --target x86_64-pc-windows-gnu ;;
+            local cmd=(cargo check --locked -p niubash-runtime --tests --target x86_64-pc-windows-gnu)
+            local subdir=crates/niubash-runtime/src/console_guard/platform
+            if [[ ! -d $subdir && ! -f "$dest/windows-initial.rc" ]]; then
+                if ! record windows-initial "${cmd[@]}"; then
+                    grep -Fq 'console_guard/platform/../../console_guard_tests.rs' "$dest/windows-initial.log"
+                fi
+            fi
+            # Linux requires the intermediate directories to traverse the two ".." components.
+            mkdir -p "$subdir"
+            record windows "${cmd[@]}" ;;
         probes) python3 "$here/probes.py" "$dest" ;;
         *) exit 2 ;;
     esac
@@ -80,6 +90,6 @@ if [[ $# == 3 ]]; then
 fi
 for label in main head base; do
     stage "$label" "${!label}"
-    for step in build probes test windows; do run_stage "$label" "$step"; done
+    for step in build probes test focused windows; do run_stage "$label" "$step"; done
 done
 python3 "$here/compare.py" "$out"

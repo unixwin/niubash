@@ -17,6 +17,10 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+def fingerprint(mapping):
+    return digest(json.dumps(mapping, sort_keys=True, separators=(",", ":")).encode())
+
+
 def purity(out):
     roots = {k: out / k / "niubash" for k in LABELS}
 
@@ -29,6 +33,8 @@ def purity(out):
     git("diff", "--check", *patch)
     changed = git("diff", "--name-only", *patch).decode().splitlines()
     assert sorted(changed) == sorted(str(SRC / f) for f in FILES)
+    for test in ("winuxcmd_path_order_tests.rs", "winuxcmd_tests.rs"):
+        assert len({(r / SRC / test).read_bytes() for r in roots.values()}) == 1
     old = (roots["main"] / SRC / PARENT).read_bytes()
     assert old == (roots["base"] / SRC / PARENT).read_bytes()
     new = (roots["head"] / SRC / PARENT).read_bytes()
@@ -63,35 +69,43 @@ def purity(out):
     return facts
 
 
-def suite(log):
+def suite(log, filtered=False):
     # Keep suite names to disambiguate tests of the same name in different targets.
     names, totals = {}, {}
-    target = None
+    target = pending = None
     for line in log.read_text(errors="replace").splitlines():
         start = re.match(r" +Running (?:unittests )?(\S+) \(", line)
         if start or line.strip().startswith("Doc-tests "):
             assert target is None, line
             target = start[1] if start else line.strip()
             counts = Counter()
-        item = re.match(r"test (.+?) \.\.\. (ok|FAILED|ignored)\b", line)
+        # Some children write directly between libtest's prefix and status.
+        # RUST_TEST_THREADS=1 makes the pending test unambiguous.
+        item = re.match(r"test (.+?) \.\.\. (.*)", line)
         if item:
-            assert target, line
-            key = target + " " + item[1]
-            assert key not in names, key
-            names[key] = item[2]
-            counts[item[2]] += 1
+            assert target and pending is None, (line, pending)
+            pending = target + " " + item[1]
+            assert pending not in names, pending
+        status_line = item[2] if item else line
+        mark = re.match(r"^\a*(ok|FAILED|ignored)(?:, .*)?$", status_line)
+        if pending and mark:
+            names[pending] = mark[1]
+            counts[mark[1]] += 1
+            pending = None
         summary = re.match(r"test result: \S+ (\d+) passed; (\d+) failed; (\d+) ignored;"
                            r" (\d+) measured; (\d+) filtered out", line)
         if summary:
-            assert target and target not in totals
+            assert target and target not in totals and pending is None
             tally = [counts[s] for s in ("ok", "FAILED", "ignored")]
-            assert tally + [0, 0] == list(map(int, summary.groups())), (target, tally, line)
+            assert tally + [0] == list(map(int, summary.groups()[:4])), (target, tally, line)
+            assert filtered or int(summary[5]) == 0
             totals[target] = tally
             target = None
     assert target is None and "src/lib.rs" in totals
     expect = set("tests/" + f.name for f in (log.parent / "niubash" / "crates"
                                               / "niubash-runtime" / "tests").glob("*.rs"))
-    assert expect <= totals.keys(), expect - totals.keys()
+    if not filtered:
+        assert expect <= totals.keys(), expect - totals.keys()
     return names, totals
 
 
@@ -104,21 +118,32 @@ def main(out):
     all_tests = {}
     for name in LABELS:
         dest = out / name
+        revisions = (dest / "revisions").read_text().splitlines()
+        for tree, expected in (("niubash", revisions[0]), ("rubash", revisions[-1])):
+            work = dest / tree
+            assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=work,
+                                           text=True).strip() == expected
+            subprocess.run(["git", "diff", "--exit-code", "HEAD"], cwd=work, check=True)
         data = json.loads((dest / "probes.json").read_text())
         tests, totals = suite(dest / "tests.log")
         all_tests[name] = tests
         failures = sorted(key for key, value in tests.items() if value == "FAILED")
-        codes = {key: status(dest, key) for key in ("build", "windows", "tests")}
+        codes = {key: status(dest, key) for key in ("build", "windows", "tests", "focused")}
+        codes["windows-initial"] = status(dest, "windows-initial")
         if name != "main":
             codes["release"] = status(dest, "release")
         assert codes["tests"] == (101 if failures else 0)
         assert codes["build"] == codes["windows"] == 0
-        path_tests = {k: v for k, v in tests.items() if k.startswith("src/lib.rs winuxcmd::")}
-        assert path_tests
+        focused, focus_counts = suite(dest / "focused.log", filtered=True)
+        assert focused and focused == {k: v for k, v in tests.items()
+                                       if k.startswith("src/lib.rs winuxcmd::")}
+        assert codes["focused"] == (101 if "FAILED" in focused.values() else 0)
         print(name, totals, Counter(tests.values()), "failures", failures)
-        result[name] = dict(revisions=(dest / "revisions").read_text().splitlines(),
+        result[name] = dict(revisions=revisions, totals=list(map(sum, zip(*totals.values()))),
+                            tests_sha256=fingerprint(tests), probes_sha256=fingerprint(data["probes"]),
                             exit_codes=codes, suites=totals, failures=failures,
-                            winuxcmd=path_tests, files=data["files"], helpers=data["helpers"])
+                            focused_totals=focus_counts["src/lib.rs"], winuxcmd=focused,
+                            files=data["files"], helpers=data["helpers"])
         if name == "main":
             result["process_triples"] = data["probes"]
         else:
