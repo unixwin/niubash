@@ -38,11 +38,14 @@ def digest(path):
 
 
 def channels(trace):
-    """Recover successful writes in trace order. Count partial writes by return value."""
+    """Use the PTY writes only. Exclude internal pipeline fds. Count by return value."""
     out = {1: bytearray(), 2: bytearray()}
     combined = bytearray()
     pending = {}
     writes = []
+    def unhex(text):
+        return bytes.fromhex("".join(re.findall(r"\\x([a-f0-9]{2})", text)))
+
     for line in trace.read_text().splitlines():
         tid, call = line.split(None, 1)
         if call.endswith("<unfinished ...>"):
@@ -50,13 +53,13 @@ def channels(trace):
             continue
         if " resumed>" in call:
             call = pending.pop(tid) + call.split(" resumed>", 1)[1]
-        m = re.match(r"writev?\(([12]), ", call)
-        if not m:
+        m = re.match(r"writev?\(([12])<([^>]+)>, ", call)
+        if not m or not unhex(m[2]).startswith(b"/dev/pts/"):
             continue
         size = int(call.rsplit(" = ", 1)[1].split()[0])
         if size <= 0:
             continue
-        payload = bytes.fromhex("".join(re.findall(r"\\x([a-f0-9]{2})", call)))
+        payload = unhex(call[m.end():])
         assert len(payload) >= size, call
         out[int(m[1])].extend(payload[:size])
         combined.extend(payload[:size])
@@ -75,14 +78,14 @@ def check_wire(writes, wire):
             raise ValueError(f"unaccounted terminal data at {i}: {wire[i:i+60]!r}")
         i += 1
     if i != len(wire):
-        raise ValueError(f"unexpected tail {wire[i:]!r}")
+        raise ValueError(f"unexpected tail {wire[i:i+60]!r}")
 
 
 def interactive(shell, home, env, case):
     rc = home / "rc"
     rc.write_text(RC + "".join(x + "\n" for x in case["setup"]))
     trace = home / "writes"
-    args = [STRACE, "--seccomp-bpf", "-qq", "-f", "-xx", "-s", "1048576", "-e", "trace=write,writev",
+    args = [STRACE, "--seccomp-bpf", "-qq", "-f", "-y", "-xx", "-s", "1048576", "-e", "trace=write,writev",
             "-o", str(trace), str(shell), "--noprofile", "--rcfile", str(rc), "-i"]
     pid, fd = pty.fork()
     if not pid:

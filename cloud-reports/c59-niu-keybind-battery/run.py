@@ -27,14 +27,14 @@ def execute(c, directory, reference):
     return f"{c['id']} {pair['verdict']} {a}" + (" vs " + b if a != b else "")
 
 
-def main():
+def main(corpus=CASES):
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
     parser.add_argument("ids", nargs="*", help="optional case IDs or group prefixes")
     parser.add_argument("-j", type=int, default=3)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    cases = [c for c in CASES if not args.ids or c["id"].startswith(tuple(args.ids))]
+    cases = [c for c in corpus if not args.ids or c["id"].startswith(tuple(args.ids))]
     assert cases and len({c["id"] for c in cases}) == len(cases)
     version = output(BASH, "--version").splitlines()[0]
     ref = "UNCALIBRATED " + version
