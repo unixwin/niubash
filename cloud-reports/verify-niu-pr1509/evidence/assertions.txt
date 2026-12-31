@@ -1,0 +1,62 @@
+
+---- associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats stdout ----
+
+thread 'associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats' (pid) panicked at crates/niubash-runtime/src/associate_tests.rs:24:9:
+assertion `left == right` failed
+  left: Some("")
+ right: Some("C:\\Users\\alice\\AppData\\Local\\Programs\\Niubash")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up stdout ----
+
+thread 'associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up' (pid) panicked at crates/niubash-runtime/src/associate_tests.rs:66:9:
+assertion `left == right` failed
+  left: Removed { install_root: "" }
+ right: OwnedByOther { owner_root: "C:\\Tools\\Niubash" }
+
+---- associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership stdout ----
+
+thread 'associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership' (pid) panicked at crates/niubash-runtime/src/associate_tests.rs:98:9:
+assertion failed: status.this_install_registered
+
+---- git_prompt_cache::tests::issue643_bare_repo_yields_no_segment stdout ----
+
+thread 'git_prompt_cache::tests::issue643_bare_repo_yields_no_segment' (pid) panicked at crates/niubash-runtime/src/git_prompt_cache_tests.rs:459:5:
+assertion failed: find_worktree(&bare).is_none()
+
+---- git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment stdout ----
+
+thread 'git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment' (pid) panicked at crates/niubash-runtime/src/git_prompt_cache_tests.rs:433:5:
+assertion failed: find_worktree(tmp.path()).is_none()
+
+---- plugins::distros::tests::apply_activates_assets_on_an_installed_manager stdout ----
+
+thread 'plugins::distros::tests::apply_activates_assets_on_an_installed_manager' (pid) panicked at crates/niubash-runtime/src/plugins/distros_tests.rs:303:5:
+assertion `left == right` failed: []
+  left: 0
+ right: 1
+
+---- plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget stdout ----
+
+thread 'plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget' (pid) panicked at crates/niubash-runtime/src/plugins/sources_tests.rs:1325:5:
+the failure must be the budget kill: git clone of 'https://203.0.113.1/repo.git' exited with status 128
+
+---- plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default stdout ----
+
+thread 'plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default' (pid) panicked at crates/niubash-runtime/src/plugins/sources_tests.rs:467:5:
+git clone of 'https://203.0.113.1/repo.git' exited with status 128
+
+---- shell::tests::issue2859_background_jobs_segment_follows_session_jobs stdout ----
+
+thread 'shell::tests::issue2859_background_jobs_segment_follows_session_jobs' (pid) panicked at crates/niubash-runtime/src/shell_tests.rs:4271:5:
+stopped background job → segment shows 1&
+
+---- winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations stdout ----
+
+thread 'winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations' (pid) panicked at crates/niubash-runtime/src/winuxcmd_path_order_tests.rs:461:5:
+assertion failed: candidates.contains(&PathBuf::from(r"C:\Program Files\Git\mingw64\bin\git-credential-manager.exe"))
+
+---- winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations stdout ----
+
+thread 'winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations' (pid) panicked at crates/niubash-runtime/src/winuxcmd_path_order_tests.rs:490:5:
+assertion failed: candidates.contains(&PathBuf::from(r"C:\Program Files\Git\ucrt64\bin\git-credential-manager.exe"))

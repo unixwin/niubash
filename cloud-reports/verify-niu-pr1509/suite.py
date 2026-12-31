@@ -45,20 +45,26 @@ def main():
                                               "--message-format=json"])
     if codes["build"]:
         raise SystemExit("Build failed, see cargo.jsonl and cargo.jsonl.err")
+    plugin = ["sh", "scripts/readline-plugin-probes/run.sh", "--keep", "--niu", "target/debug/niu"]
+    # Capture the dev binary's PTY output before the integration build can relink it.
+    dev_rc = run(out, "dev-pty.log", plugin + ["--probe", "loadable-builtin-niu"],
+                 NIU_PROBE_OUT=str(out / "dev-pty"))
     for name, command in [
         ("live", RUNTIME + ["readline_live::tests::"]),
         ("runtime", RUNTIME),
         ("exports", ["cargo", "test", "--frozen", "-p", "niubash", "--test", "readline_abi_exports"]),
     ]:
         codes[name] = run(out, name, command + ["--", "--test-threads=1", "--color=never"])
-    plugin = ["sh", "scripts/readline-plugin-probes/run.sh", "--keep", "--niu", "target/debug/niu"]
     for name in PROBES:
         plugin.extend(["--probe", name])
     codes["plugin"] = run(out, "plugin", plugin, NIU_PROBE_OUT=str(out / "plugin-data"))
     (out / "codes.json").write_text(json.dumps(codes, indent=2) + "\n")
-    assert not subprocess.check_output(["git", "status", "--porcelain"])
+    # The runtime tests can create an empty history file in the clean worktree.
+    status = subprocess.check_output(["git", "status", "--porcelain"])
+    if status:
+        assert status == b"?? .niubash_history\n" and Path(".niubash_history").stat().st_size == 0
     print(codes)
-    return int(any(codes.values()))
+    return int(any(codes.values()) or dev_rc != 0)
 
 
 if __name__ == "__main__":

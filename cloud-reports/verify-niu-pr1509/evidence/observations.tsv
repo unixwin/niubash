@@ -1,0 +1,19 @@
+case	input	observation
+insert-cr	seed=6163 keys=02620d	6163@1,616263@2,616263@2 abi=616263@2/3/0 accept=616263
+delete-lf	seed=616263 keys=0104057f0a	616263@0,6263@0,6263@2,62@1,62@1 abi=62@1/1/0 accept=62
+utf8	seed= keys=f09fa680	@0,@0,@0,f09fa680@4 abi=f09fa680@4/4/0 accept=-
+incomplete	seed= keys=e28221	@0,@0,efbfbd21@4 abi=efbfbd21@4/4/0 accept=-
+invalid	seed= keys=ff	efbfbd@3 abi=efbfbd@3/3/0 accept=-
+meta-kill	seed=6f6e652074776f keys=011b661b64	6f6e652074776f@0,6f6e652074776f@0,6f6e652074776f@3,6f6e652074776f@3,6f6e65@3 abi=6f6e65@3/3/0 accept=-
+rearm	seed=6f6e652074776f keys=1b1b62	6f6e652074776f@7,6f6e652074776f@7,6f6e652074776f@4 abi=6f6e652074776f@4/7/0 accept=-
+unmapped	seed= keys=1b3f58	@0,@0,58@1 abi=58@1/1/0 accept=-
+meta-high	seed= keys=1bc3a9	@0,@0,c3a9@2 abi=c3a9@2/2/0 accept=-
+dispatch	begin/end	8,28,8
+accepted	616263 mark=2 queued=5a	616263@3/3/2 flags=2000000 done=true pending=None
+reset	c31b before finish,66 on fresh	66@1 abi=66@1/1/0
+abandoned	66	@0/0/0 flags=2000000 done=true
+clamp	61c3a97a point=2 mark=99	61c3a97a@1/4/4
+adopt	sync twice	61c3a97a@1 changed=true,false
+snapshot	only mark 4->0	61c3a97a@1/4/0 changed=true
+oneshot	queued=5a done=1	(Some(90), None) (true, false)
+keymap	2 001bfe,2 1,2 zz,2 00 extra	vi-movement 001bfe (None, None, None)

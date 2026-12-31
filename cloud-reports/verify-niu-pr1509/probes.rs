@@ -165,9 +165,45 @@ fn neighbors() {
     assert_eq!(bad, (None, None, None));
 }
 
+// Differential coverage of every byte, from a cursor with text on both
+// sides. Follow with '!' to expose a held UTF-8 tail or a re-armed ESC.
+fn sweep() {
+    println!("prefix\tkey\teditor\tabi\taccepted\tappended_editor\tappended_abi");
+    for prefix in [false, true] {
+        for key in 0..=255 {
+            let mut ed = start("one two");
+            live::apply_pending_key(&mut ed, 1);
+            for _ in 0..4 {
+                live::apply_pending_key(&mut ed, 6);
+            }
+            assert_eq!(ed.current_insertion_point(), 4);
+            let label = if prefix {
+                live::apply_pending_key(&mut ed, 0x1b);
+                "1b"
+            } else {
+                "-"
+            };
+            let accepted = live::apply_pending_key(&mut ed, key);
+            print!("{label}\t{key:02x}\t{}\t{}\t", editor(&ed), abi());
+            if let Some(line) = accepted {
+                println!("{}\t-\t-", hex(line.as_bytes()));
+                live::finish_accepted(&line, None);
+            } else {
+                let next = live::apply_pending_key(&mut ed, b'!'.into());
+                assert!(next.is_none());
+                println!("-\t{}\t{}", editor(&ed), abi());
+                live::finish_abandoned();
+            }
+        }
+    }
+}
+
 fn main() {
     unsafe {
         readline::rl_initialize();
+    }
+    if std::env::args().nth(1).as_deref() == Some("--sweep") {
+        return sweep();
     }
     println!("case\tinput\tobservation");
     keys("insert-cr", "ac", b"\x02b\r", "abc", 2);
