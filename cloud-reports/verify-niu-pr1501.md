@@ -1,6 +1,6 @@
 # Independent verification of niubash PR #1501
 
-**PARTIAL.** The PR fixes first-Tab listing and width zero. In this environment, niu went from **804 to 1,484 passes (+680)** on the same 2,248 bash-completion cases. This reproduces the large improvement at different absolute totals from the PR description.
+**PARTIAL.** The PR fixes first-Tab listing and width zero. In this environment, niu went from **804 to 1,484 passes (+680)** on the same 2,248 bash-completion cases. The size of the improvement held here, though the exact totals differed from the PR description.
 
 **I would fix the terminal width regression before merging.** With paging disabled, the head prints 48 columns of candidates on a 32-column terminal where main and GNU both fit the list. This happens even when first-Tab listing is disabled (N11). Width 10 also differs from GNU on an exact field boundary (N1). Two previously passing suite cases reliably errored on the head. All tests in the changed Rust files passed on both revisions.
 
@@ -17,8 +17,10 @@ I ran the vendored suite through the unchanged Rubash matrix runner, relay, inpu
 The [per-ID results](verify-niu-pr1501/suite.tsv) use the suite's JUnit reduction. It counts an unexpected pass as a pass, keeps the worse outcome across duplicate fixture phases and prefers an error over a failure for the same ID. Each row of the table therefore sums to 2,248 unique IDs. The raw pytest phase totals can differ.
 
 - 682 failures or errors became passes, 802 passes held, 143 failures or errors remained and two passes became errors. All skip and xfail IDs stayed unchanged.
-- Of the 808 main failures or errors where GNU passed, 665 had the literal diagnostic `<CompletionResult []>`. Of those, 619 passed on the head. The ledger flags such diagnostics with `main_empty` and `head_empty`. This counts symptoms. An empty result alone cannot identify the cause.
+- Of the 808 main failures or errors where GNU passed, 665 had the literal diagnostic `<CompletionResult []>`. Of those, 619 passed on the head. The ledger flags such diagnostics with `main_empty` and `head_empty`. An empty result alone cannot identify the cause.
 - Of 145 head failures or errors, GNU passed 134 and also failed or errored on 11. For example, `Test7z::test_3` still returned backspaces before a directory name, and `TestComplete::test_2` still returned an empty completion.
+
+**Repeatability.** The first main suite run overlapped Rust compilation. I repeated it without a concurrent build, using the same binary, runner and worker count. All 2,248 per-ID verdicts matched, including the failure versus error distinction. The ledger above preserves the first run. Two empty-result flags changed on repeat. `TestUnitInitialize::test_redirect_2[&>]` went from `[]` to `['oo']` and `test_redirect_3[<]` did the reverse. Both failed on both main runs and passed on the head. The net improvement and the empty-result counts were unchanged.
 
 ### Regressions checked independently
 
@@ -43,7 +45,7 @@ I read the [PR description](https://github.com/unixwin/niubash/pull/1501) and th
 | GNU Bash reference source | `9c465866b7d849378369ef700cbe2965aa9691e3` |
 | Vendored bash-completion 2.18.0 upstream tree | `d8c6a0a722977ac412945cd27bd54e50eafc62d2` |
 
-I used the current checkouts to test the rebased PR. The Rubash revision named in the PR body declares version 1.5.9. Both fetched manifests require 1.5.10. I kept the same clean sibling checkout for both builds. A Git diff against `663b7b7ec` showed no changes to the vendored suite, the matrix script, the chain runner or the relay. The counts below are fresh measurements on this host.
+I used the fetched main and PR head. The Rubash revision named in the PR body declares version 1.5.9. Both fetched manifests require 1.5.10. I kept the same clean sibling checkout for both builds. A Git diff against `663b7b7ec` showed no changes to the vendored suite, the matrix script, the chain runner or the relay. All counts in this report come from runs on this host.
 
 The host ran Debian 13 on x86-64, rustc 1.101.0, Cargo 1.101.0 and Python 3.12.14. The test environment used pytest 9.2.0, pytest-xdist 3.9.0 and pexpect 4.9.0. I compiled **GNU Bash 5.3.20(1)-release (x86_64-pc-linux-gnu)** from an archive of the pinned submodule for all GNU comparisons. The system GNU Bash 5.2.37(1)-release (x86_64-pc-linux-gnu), **UNCALIBRATED**, served only as a command runner.
 
@@ -145,10 +147,11 @@ The lack of a yes/no prompt at a positive threshold is the fallback described in
 
 ## Reproduction
 
-Run from the niubash checkout containing this report with the listed Rubash checkout at `../rubash` and its Bash submodule initialized. The commands use separate worktrees to keep both source revisions available and reuse locked build dependencies. The two niu binaries are saved separately before testing.
+Run from the niubash checkout containing this report with the listed Rubash checkout at `../rubash` and its Bash submodule initialized. The commands use separate worktrees to keep both source revisions available and reuse locked build dependencies. The two niu binaries are saved separately before testing. The last commands repeat the main suite in a fresh directory and compare the verdicts by ID.
 
 ```sh
 set -eu
+if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
 v="$PWD/cloud-reports/verify-niu-pr1501"
 base=9432a81c366baecc0e9d732aca37cac77cfb7b69
 pr=2c8d723f7b5dc8b9322b964d43c1b28a13c49a75
@@ -182,4 +185,9 @@ done
 "$py" -B "$v/compare.py" "$o"
 "$py" "$v/suite.py" join "$o/results"
 "$py" "$v/isolate.py" "$o/results" "$o/main/niu" "$o/head/niu"
+"$py" "$v/suite.py" main "$o/repeat" "$o/main/niu"
+for run in results repeat; do
+    cut -f1-3 "$o/$run/main/niu/bash-completion-verdicts.tsv" > "$o/$run.ids"
+done
+cmp "$o/results.ids" "$o/repeat.ids"
 ```
