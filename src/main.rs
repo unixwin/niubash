@@ -1092,6 +1092,9 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
         return Ok(());
     }
     if let Some(script_name) = invocation.script {
+        // shell.c:718-723 presents the script's name while reading startup
+        // files too. Keep the rebind below in case a file changes BASH_ARGV0.
+        shell.set_script_name(&script_name);
         // GNU: `bash -i script` is an interactive shell (forced_interactive)
         // and sources the rc file, not BASH_ENV (shell.c:1214 checks
         // interactive_shell == 0). `bash -l script` sources the login

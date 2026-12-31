@@ -387,9 +387,8 @@ pub struct Shell {
     // rubash#2129 (niu companion): this session's login classification,
     // owned by the host and derived ONLY from this process's own
     // invocation — the argv[0] `-` seed recorded at construction, the
-    // `ShellInvocation` parse recorded by
-    // `apply_invocation_before_startup`, or the legacy `-c -l` mark
-    // (`mark_own_login_shell`). `login_shell_active` reads this field;
+    // `ShellInvocation` parse recorded by `apply_invocation_before_startup`,
+    // or an explicit `mark_own_login_shell`. `login_shell_active` reads this field;
     // the executor's `__RUBASH_LOGIN_SHELL` carrier is a write-only
     // projection of it for engine faces (the `logout` builtin, the
     // `login_shell` shopt) and is never read back: the carrier is
@@ -990,11 +989,13 @@ impl Shell {
             session.remove_env("__RUBASH_LOGIN_SHELL");
         }
         session.remove_env("__RUBASH_INTERACTIVE");
-        // GNU bash defaults expand_aliases on only for interactive shells
-        // (shell.c init_interactive()/init_interactive_script()); -c,
-        // script-file, and stdin runs keep the engine default (off).
-        // enter_interactive() enables it for the REPL entry points.
-        session.options().set("expand_aliases", false);
+        // init_noninteractive (shell.c:1853) sets a default BEFORE option
+        // import. The engine has already applied that default, BASHOPTS and
+        // the POSIX settings. Only rbash suppresses import by name here
+        // (shell.c:1981-1982), even on routes without an invocation.
+        if invoked_as_rbash {
+            session.options().set("expand_aliases", false);
+        }
         sync_executor_path_from_process_path(&mut session);
 
         crate::startup_trace::tick("executor env ready");
@@ -2208,6 +2209,20 @@ impl Shell {
         &mut self,
         invocation: &rubash::invocation::ShellInvocation,
     ) -> Result<(), String> {
+        // GNU applies -O/+O before importing options (shell.c:576-580,
+        // 1981-1982). The embedded engine builds the session first. Keep
+        // its additive alias setting across the invocation, except under
+        // -r/-p, where explicit flags must still work without that seed.
+        let privileged = invocation
+            .shell_flags
+            .iter()
+            .rev()
+            .find(|(name, _)| name == "privileged")
+            .is_some_and(|(_, enabled)| *enabled);
+        if invocation.restricted || privileged {
+            self.session_mut().options().set("expand_aliases", false);
+        }
+        let aliases_enabled = self.session_mut().options().get("expand_aliases") == Some(true);
         // niubash#863 GAP-12: the apply face (Q-A(i)) — the Session
         // retains the invocation for the second phase, and absorbs
         // the hop the host used to write by hand (the typed
@@ -2217,6 +2232,9 @@ impl Shell {
         // the applied shape).
         self.session_mut()
             .apply_invocation_before_startup(invocation)?;
+        if aliases_enabled && self.session_mut().options().get("expand_aliases") != Some(true) {
+            self.session_mut().options().set("expand_aliases", true);
+        }
         // rubash#2129 (niu companion): the parse is this process's own
         // word on its shape. An earned `--login`/`-l` joins the
         // construction-time argv[0] seed in the host classification
@@ -2237,8 +2255,7 @@ impl Shell {
     }
 
     /// Record that this process's own invocation earned the login
-    /// shape on a route whose parse never reaches `ShellInvocation`
-    /// (the launcher's legacy `niu -c -l` route, niubash#587): the
+    /// shape on a route whose parse never reaches `ShellInvocation`. The
     /// host classification (`own_login_shell`) and the engine's
     /// carrier + `login_shell` shopt projection
     /// (`Session::mark_login_shell`, so `$-` gains `l`) move
@@ -2519,8 +2536,8 @@ impl Shell {
 
     /// True when this session is a login shell BY ITS OWN INVOCATION:
     /// `--login`/`-l` in the host's own parse
-    /// (`apply_invocation_before_startup` records it), the legacy
-    /// `-c -l` mark (`mark_own_login_shell`), or an argv[0] whose
+    /// (`apply_invocation_before_startup` records it), an explicit
+    /// `mark_own_login_shell`, or an argv[0] whose
     /// basename starts with `-` (shell.c set_shell_name; Shell::new
     /// records the same seed that arms the builder's login funnel).
     /// The login profile chain then replaces the interactive-RC
@@ -3101,7 +3118,13 @@ impl Shell {
         // Only a directory is refused (see execute_env_file, niubash#512):
         // /dev/null and other non-regular files are read like GNU does.
         if path.is_dir() {
-            eprintln!("niu: {}: Is a directory", path.display());
+            // evalfile_internal (builtins/evalfile.c:137) uses its own literal.
+            // The command/script name is live by now (error.c:90).
+            let name = self
+                .session()
+                .variable_value("__RUBASH_SCRIPT_NAME")
+                .unwrap_or_else(default_script_name);
+            eprintln!("{name}: {}: is a directory", path.display());
             return None;
         }
         // niubash#399: an `exit` in the env file is a jump like any other
