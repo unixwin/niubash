@@ -43,7 +43,7 @@ None defines F or G. The gap also includes H. A C46 SHA, the original two sympto
 
 [C86](https://github.com/unixwin/niubash/blob/e6ba039cae106104009c25d755b6306d838da10c/cloud-reports/c86-fuzz-700000.md) is an invocation and startup differential from the same baseline. Its [compact examples](https://github.com/unixwin/niubash/blob/e6ba039cae106104009c25d755b6306d838da10c/cloud-reports/c86-fuzz-700000/examples.jsonl) include two startup decisions outside the assigned groups above. Lines 8–9 isolate the initial shell level. Lines 18–19 isolate how a forced interactive invocation enters a script file. I used those examples as leads because each has a small reproducer and a specific point in startup where the shells can be compared. **Neither has a documented C46 letter.** The following new runs and patches are independent evidence. They cannot verify C46 completion.
 
-**Comparison shell for every new differential run** — GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-gnu), built here from Rubash's Bash submodule at [9c465866](https://github.com/unixwin/rubash/tree/305f14c0d43e6380fdd6825da6b3515f0367f0a2/third_party/bash). This is the requested patch level, on native Debian 13 Linux. WSL and Windows were not exercised. No numbers from the sandbox system Bash enter the comparisons.
+**Comparison shell for every new differential run** — GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-gnu), built here from Rubash's Bash submodule at [9c465866](https://github.com/caomengxuan666/bash-source-mirror/tree/9c465866b7d849378369ef700cbe2965aa9691e3). This is the requested patch level, on native Debian 13 Linux. WSL and Windows were not exercised. No numbers from the sandbox system Bash enter the comparisons.
 
 **Builds** — Niubash 1.5.10 at the common base above, Cargo and rustc 1.101.0, root `Cargo.lock` unchanged. The root path override selected sibling Rubash [305f14c0d43e6380fdd6825da6b3515f0367f0a2](https://github.com/unixwin/rubash/tree/305f14c0d43e6380fdd6825da6b3515f0367f0a2), the same engine as C86. The release pin is a different revision, `ae6bab4bb7b390ee767cba1c9457f844d78c3b97`. To preserve the product tree while the scope is unknown, both prototypes are **stored as unapplied patches** on this branch. I built them in separate scratch checkouts. There was no push to Rubash.
 
@@ -117,3 +117,83 @@ I ran two additional probes separately to check the limits of the designs. Both 
 
 - With `SHLVL=999`, Bash warned on stderr and reset the value to 1. Both Niubash builds printed `1000\n` without the warning. These patches address the lower bound only.
 - For `foo )` followed by LF in `f` under `--norc -i f`, both Niubash builds emitted a single syntax-error line. Bash included the filename, line number and offending source line. All three exited 2. The prototype does not change parser diagnostics.
+
+## Regression results
+
+### Replay of the C86 invocation corpus
+
+I reran seeds 700000 through 701999 from [C86 at e6ba039c](https://github.com/unixwin/niubash/tree/e6ba039cae106104009c25d755b6306d838da10c/cloud-reports/c86-fuzz-700000) with each build. The [replay wrapper](c107-recover-c46/replay_c86.py) uses the original generator, corpus and runner with the local 5.3.20 executable substituted. C86's runner conservatively labels this native reference **UNCALIBRATED GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-gnu)**. Its Latin-1 output mapping preserves every byte, including embedded NULs. The [audit](c107-recover-c46/audit.py) checked the seed sequence and that all four Bash results for each seed were identical. A second replay of the combined build produced an identical JSONL file.
+
+| Build | Exact matches | Divergences | Changed Niubash tuples vs baseline | Baseline matches lost |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 1,544 | 456 | 0 | 0 |
+| Level only | 1,586 | 414 | 50 | 0 |
+| Reader only | 1,560 | 440 | 19 | 0 |
+| Combined | 1,603 | 397 | 68 | 0 |
+
+The [68 changed cases](c107-recover-c46/c86-changes.jsonl) include **59 new matches and nine cases with remaining differences**. Seed 700621 explains why the combined gain exceeds the sum of the two single gains by one. The level patch changed the startup snapshot from `rc/1` to `rc/0` on stdout. The reader patch removed `exit\n` from stderr. Only the pair matched both streams. All five executions, including Bash, exited 23. No status changed in the 2,000-case corpus.
+
+### GNU Bash upstream fixtures
+
+The [per-fixture results](c107-recover-c46/upstream.tsv) include the runner status, exit code and isolated repeats. The repository requires 86 passes. **That gate remains red.**
+
+| Niubash under test | Pass | Fail | Failures beyond baseline |
+| --- | ---: | ---: | --- |
+| Baseline | 63 | 23 | None |
+| First combined build | 61 | 25 | `run-coproc`, `run-nameref` |
+| Rebuilt combined binary | 63 | 23 | None |
+
+The first combined build had a stale Rubash change digest in its version banner (`92ae6391` from reader-only). I forced the build script to rerun with unchanged patched sources. The rebuilt binary reports `818d29af`, matching the Rubash diff digest. The two builds gave identical focused tuples. The main comparisons above use the refreshed build.
+
+On the first combined run, the unexpected output for `run-coproc` differed only in the descriptor pair `61 58` versus `63 60` on lines 1, 3, 6 and 8. For `run-nameref` it was `61` versus `63` on line 201. I ran those two fixtures together three more times each on the baseline and the rebuilt combined binary. All 12 executions passed. A second full run on the rebuilt binary matched the baseline fixture by fixture, including a pass for `run-invocation`. These checks did not establish the cause of the intermittent differences.
+
+I compiled `support/{recho,zecho,printenv,xcase}.c` into the Bash tree's `tests/` directory with `cc -O2`. I used the local 5.3.20 executable to run `scripts/run-bash-upstream-with-niubash.sh`, with `BASH_UPSTREAM_DIR` set to that tree and `NIU_BASH_UPSTREAM_SHELL_BIN` set to each binary. The full runs split the sorted `tests/run-*` list (excluding `run-all`, `run-minimal` and `run-gprof`) into parallel groups of 29, 29 and 28 with separate `NIU_BASH_UPSTREAM_OUT_DIR` paths. I counted each harness's `results.tsv` rows.
+
+### Reproducing the comparisons
+
+Run from the successor checkout on Linux with Python 3.12, a clean sibling Rubash containing the commit above, its Bash submodule initialized at `9c465866`, and the locked dependencies cached. The [SHA-256 manifest](c107-recover-c46/SHA256SUMS) identifies the binaries and full replay files used here. Debug paths and build settings can change binary hashes. The verdicts use output bytes and statuses.
+
+```sh
+set -eu
+d="$PWD/cloud-reports/c107-recover-c46"
+out=$(mktemp -d)
+mkdir "$out/bash53" "$out/replay" "$out/focused"
+git -C ../rubash/third_party/bash archive 9c465866b7d849378369ef700cbe2965aa9691e3 |
+  tar xf - -C "$out/bash53"
+(cd "$out/bash53" && ./configure --without-bash-malloc && make -j4)
+ref="$out/bash53/bash"
+"$ref" --version
+git fetch --no-tags origin refs/heads/codex/c86-fuzz-700000
+for build in before level-only reader-only after; do
+  dest="$out/$build"
+  mkdir "$dest"
+  git worktree add --detach "$dest/niubash" 9432a81c366baecc0e9d732aca37cac77cfb7b69
+  git -C ../rubash worktree add --detach "$dest/rubash" 305f14c0d43e6380fdd6825da6b3515f0367f0a2
+  case "$build" in
+    level-only|after) git -C "$dest/rubash" apply "$d/level.patch" ;;
+  esac
+  case "$build" in
+    reader-only|after)
+      git -C "$dest/rubash" apply "$d/reader-rubash.patch"
+      git -C "$dest/niubash" apply "$d/reader-niubash.patch" ;;
+  esac
+  (cd "$dest/niubash" && cargo build --locked --offline --bin niu)
+  cp "$dest/niubash/target/debug/niu" "$dest/niu"
+  rc=0
+  python3 "$d/probes.py" "$ref" "$dest/niu" > "$out/focused/$build.jsonl" || rc=$?
+  case "$build" in
+    after) test "$rc" = 0 ;;
+    *) test "$rc" = 1 ;;
+  esac
+  python3 "$d/replay_c86.py" "$ref" "$dest/niu" > "$out/replay/$build.jsonl"
+done
+for build in before after; do
+  rc=0
+  python3 "$d/probes.py" "$ref" "$out/$build/niu" --edges > "$out/focused/$build-edges.jsonl" || rc=$?
+  test "$rc" = 1
+done
+python3 "$d/audit.py" --focused "$out/focused" --c86 "$out/replay" > "$out/changes.jsonl"
+cmp "$out/changes.jsonl" "$d/c86-changes.jsonl"
+```
+
+For a quick offline audit of the committed focused results run `python3 cloud-reports/c107-recover-c46/audit.py`. An exit code of 1 from `probes.py` indicates at least one differing tuple. The audit checks the inputs, reference, per-case verdicts and isolation of the two changes.
