@@ -1,5 +1,7 @@
 """Verify focused captures. Optionally compare four fresh C86 replays and emit changed pairs."""
 import argparse
+import gzip
+import hashlib
 from collections import Counter
 import json
 from pathlib import Path
@@ -15,7 +17,14 @@ def require(condition, message):
 
 
 def load(path):
-    return [json.loads(line) for line in path.read_bytes().splitlines()]
+    if path.is_file():
+        data = path.read_bytes()
+    else:
+        data = gzip.decompress(path.with_suffix(".jsonl.gz").read_bytes())
+    if path.parent == HERE / "replay":
+        entry = hashlib.sha256(data).hexdigest() + "  replay/" + path.name
+        require(entry in (HERE / "SHA256SUMS").read_text().splitlines(), f"hash mismatch: {path}")
+    return [json.loads(line) for line in data.splitlines()]
 
 
 def focused(root):
@@ -44,7 +53,7 @@ def focused(root):
 
 
 def c86(root):
-    counts, transitions = Counter(), Counter()
+    counts, transitions, changes, lost = Counter(), Counter(), Counter(), Counter()
     rows = [load(root / (label + ".jsonl")) for label in BUILDS]
     for seed, *runs in zip(range(700000, 702000), *rows, strict=True):
         ref = runs[0]["bash"]
@@ -57,18 +66,22 @@ def c86(root):
             require((result["verdict"] == "MATCH") == (actual == ref), f"wrong verdict: {seed}")
             counts[label] += int(actual == ref)
             record[label] = actual
+            changes[label] += int(actual != record["before"])
+            lost[label] += int(record["before"] == ref and actual != ref)
+            require(actual["status"] == record["before"]["status"], f"status change: {seed}")
         transitions[(record["before"] == ref, record["after"] == ref)] += 1
         if any(record[label] != record["before"] for label in BUILDS[1:]):
             print(json.dumps(record, separators=(",", ":")))
     print("C86 matches", counts, "before / after", transitions, file=sys.stderr)
-    require(not transitions[True, False], "lost a baseline match")
+    print("C86 changed", changes, "lost", lost, file=sys.stderr)
+    require(not any(lost.values()), "lost a baseline match")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--focused", type=Path, default=HERE)
-    parser.add_argument("--c86", type=Path, help="directory with one C86 JSONL per build")
+    parser.add_argument("--c86", type=Path, help="directory with one C86 JSONL or JSONL.gz per build")
     args = parser.parse_args()
     focused(args.focused)
     if args.c86:
-        c86(args.c86)
+        c86(args.c86.resolve())

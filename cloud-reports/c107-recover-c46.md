@@ -26,7 +26,7 @@ git fsck --no-reflogs --unreachable
 
 The first lookup returned no rows and status 2. The exact fetch reported `fatal: couldn't find remote ref refs/heads/codex/c46-niu-clusters-fg`. I checked all 313 advertised heads, the history of report paths, local reflogs and unreachable objects. No C46 commit, design, script, transcript or partial prototype surfaced. GitHub's commit lookup returned 422 for the branch name. The GitHub Actions branch query returned zero runs.
 
-The [repository activity](https://github.com/unixwin/niubash/activity) pages I read spanned 2026-12-31 05:59:52–15:07:06 UTC. They cover the reported 21:33 launch if CST means UTC+8. They show creation of C44 at 13:44:58, C45 at 13:47:31, C47 at 13:49:30 and C48 at 13:55:25 UTC. The [C46 filter](https://github.com/unixwin/niubash/activity?ref=codex%2Fc46-niu-clusters-fg) returned an empty list and a null current object ID. This establishes what was visible during recovery. It cannot establish the fate of a previous push.
+I recorded [60 activity rows](c107-recover-c46/activity.tsv) from the [repository activity](https://github.com/unixwin/niubash/activity) pages spanning 2026-12-31 05:59:52–15:07:06 UTC. They cover the reported 21:33 launch if CST means UTC+8. They show creation of C44 at 13:44:58, C45 at 13:47:31, C47 at 13:49:30 and C48 at 13:55:25 UTC. The [C46 filter](https://github.com/unixwin/niubash/activity?ref=codex%2Fc46-niu-clusters-fg) returned an empty list and a null current object ID. This establishes what was visible during recovery. It cannot establish the fate of a previous push.
 
 These adjacent reports share the same merge base, verified with `git merge-base`. The descriptions below are from those reports.
 
@@ -148,6 +148,29 @@ The first combined build had a stale Rubash change digest in its version banner 
 On the first combined run, the unexpected output for `run-coproc` differed only in the descriptor pair `61 58` versus `63 60` on lines 1, 3, 6 and 8. For `run-nameref` it was `61` versus `63` on line 201. I ran those two fixtures together three more times each on the baseline and the rebuilt combined binary. All 12 executions passed. A second full run on the rebuilt binary matched the baseline fixture by fixture, including a pass for `run-invocation`. These checks did not establish the cause of the intermittent differences.
 
 I compiled `support/{recho,zecho,printenv,xcase}.c` into the Bash tree's `tests/` directory with `cc -O2`. I used the local 5.3.20 executable to run `scripts/run-bash-upstream-with-niubash.sh`, with `BASH_UPSTREAM_DIR` set to that tree and `NIU_BASH_UPSTREAM_SHELL_BIN` set to each binary. The full runs split the sorted `tests/run-*` list (excluding `run-all`, `run-minimal` and `run-gprof`) into parallel groups of 29, 29 and 28 with separate `NIU_BASH_UPSTREAM_OUT_DIR` paths. I counted each harness's `results.tsv` rows.
+
+### Niubash workspace and API checks
+
+Both full runs exited 101. I compared the per-target failure lists with [C45’s suite.py](https://github.com/unixwin/niubash/blob/11f60514ddb55f78498c277673b91470d91b2873/cloud-reports/c45-niu-clusters-de/suite.py). The [same 25 tests](c107-recover-c46/workspace.txt) failed on both builds across 12 targets, including the restricted interactive startup test in `issue359_startup_pty`. The separate `startup_files` target passed all 29 tests on both builds.
+
+| Workspace run | Passed | Failed | Ignored | Failures unique to this run |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 1,985 | 25 | 28 | 0 |
+| Both patches | 1,985 | 25 | 28 | 0 |
+
+I used `cargo test --workspace --locked --offline --no-fail-fast` with `CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_BIN_EXE_rubash` pointing at the same baseline debug Rubash executable for both runs. The Niubash builds linked their respective local Rubash libraries. The ignored Windows host and compatibility checks remain unverified.
+
+Both builds passed `cargo fmt --check -p niubash` and `sh scripts/check-rename-clean.sh`. The changed Rubash files passed `rustfmt --edition 2021 --config skip_children=true --check`. The two modified API ledgers were byte-identical. Rubash’s `scripts/check-api-ledger.py --niu` reported all 353 symbols present and all 89 consumed Niubash paths recorded, with warnings for unused entries. The patches applied cleanly in checks against the base pair.
+
+### Checking the archived evidence
+
+The [compressed C86 captures](c107-recover-c46/replay/) preserve each individual run for all four builds. Run these commands from the successor checkout to verify the focused results, the uncompressed replay hashes, and the changed-case file without rebuilding either shell.
+
+```sh
+d=cloud-reports/c107-recover-c46
+changes=$(mktemp)
+python3 "$d/audit.py" --c86 "$d/replay" > "$changes" && cmp "$changes" "$d/c86-changes.jsonl"
+```
 
 ### Reproducing the comparisons
 

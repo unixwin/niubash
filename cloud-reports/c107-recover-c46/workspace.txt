@@ -1,0 +1,33 @@
+workspace-before.log: 1985 passed, 25 failed, 28 ignored, 12 failed targets
+workspace-final.log: 1985 passed, 25 failed, 28 ignored, 12 failed targets
+
+Failed on both (25)
+-p niubash --test issue153_root_slash_arg  bare_slash_argument_reaches_children_verbatim
+-p niubash --test issue359_startup_pty  restricted_repl_defers_until_rc_and_restricts_prompt_command_and_body
+-p niubash --test issue742_completion_zsh  issue741_pty_prefix_inflated_set_keeps_multi_column_grid
+-p niubash --test issue769_suspend_cycle  issue769_pty_ctrl_z_stops_and_fg_resumes_nested_shell
+-p niubash --test issue806_prompt_reeval  ps1_command_substitution_reevaluates_per_prompt
+-p niubash --test issue806_prompt_reeval  ps1_w_escape_tracks_directory
+-p niubash --test issue953_plugin_after_load_chains  fzf_git_widget_invoked_through_bind_x
+-p niubash --test issue965_966_fixture_upgrades  fzf_git_widget_key_press_lists_candidates
+-p niubash --test issue977_ctrl_c_during_bind_x_widget  ctrl_c_after_widget_returns_discards_line
+-p niubash --test issue977_ctrl_c_during_bind_x_widget  ctrl_c_during_slow_widget_with_ignored_int_keeps_line
+-p niubash --test issue977_ctrl_c_during_bind_x_widget  ctrl_c_during_slow_widget_with_trap_keeps_line
+-p niubash --test issue977_ctrl_c_during_bind_x_widget  ctrl_c_without_widget_discards_line
+-p niubash --test plugin_sources  oh_my_bash_source_add_load_and_fallback_lifecycle
+-p niubash --test smoke  smoke_version
+-p niubash --test theme_preview_channel  hung_theme_is_killed_at_the_render_timeout
+-p niubash-runtime --lib  associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats
+-p niubash-runtime --lib  associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up
+-p niubash-runtime --lib  associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership
+-p niubash-runtime --lib  git_prompt_cache::tests::issue643_bare_repo_yields_no_segment
+-p niubash-runtime --lib  git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment
+-p niubash-runtime --lib  plugins::distros::tests::apply_activates_assets_on_an_installed_manager
+-p niubash-runtime --lib  plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget
+-p niubash-runtime --lib  plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default
+-p niubash-runtime --lib  winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations
+-p niubash-runtime --lib  winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations
+
+Main only (0)
+
+Branch only (0)
