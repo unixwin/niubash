@@ -1,0 +1,200 @@
+{"id": "N01", "title": "Fresh prompt variable presence", "mode": "command", "source": "printf '%s/%s/%s\\n' \"${PS1+set}\" \"${PS2+set}\" \"${PROMPT_COMMAND+set}\""}
+{"id": "N02", "title": "Inherited primary and secondary", "mode": "command", "source": "printf '<%s><%s>\\n' \"$PS1\" \"$PS2\"", "env": {"PS1": "primary", "PS2": "secondary"}}
+{"id": "N03", "title": "Inherited hook stays idle", "mode": "command", "source": "printf done", "env": {"PROMPT_COMMAND": "printf ran"}}
+{"id": "N04", "title": "Literal PS1 storage", "mode": "command", "source": "PS1='\\u:\\h:\\$ '; printf '%s' \"$PS1\""}
+{"id": "N05", "title": "No prompt substitution on assignment", "mode": "command", "source": "PS1='$(printf one)'; PS2='$(printf two)'; false"}
+{"id": "N06", "title": "No implicit prompt before stdin commands", "mode": "stdin", "source": "PS1='p>'\nPROMPT_COMMAND='echo hook'\necho hi\nexit 7"}
+{"id": "N07", "title": "No implicit secondary in piped quote", "mode": "stdin", "source": "PS2='more>'\necho 'red\nblue'"}
+{"id": "N08", "title": "No prompt in a piped here document", "mode": "stdin", "source": "PS2='heredoc'\ncat <<EOF\nbody\nEOF"}
+{"id": "N09", "title": "PS2 assigned after startup", "mode": "command", "source": "PS2='[\\W]\\$ '; printf '%s' \"${PS2@P}\""}
+{"id": "N10", "title": "Prompt transform / Account name", "mode": "command", "source": "v='\\u'; printf '%s' \"${v@P}\""}
+{"id": "N11", "title": "Prompt transform / Short hostname", "mode": "command", "source": "v='\\h'; printf '%s' \"${v@P}\""}
+{"id": "N12", "title": "Prompt transform / Full hostname", "mode": "command", "source": "v='\\H'; printf '%s' \"${v@P}\""}
+{"id": "N13", "title": "Prompt transform / Home abbreviation", "mode": "command", "source": "v='\\w'; printf '%s' \"${v@P}\""}
+{"id": "N14", "title": "Prompt transform / Home basename", "mode": "command", "source": "v='\\W'; printf '%s' \"${v@P}\""}
+{"id": "N15", "title": "Prompt transform / Privilege sigil", "mode": "command", "source": "v='\\$'; printf '%s' \"${v@P}\""}
+{"id": "N16", "title": "Prompt transform / Command index", "mode": "command", "source": "v='\\#'; printf '%s' \"${v@P}\""}
+{"id": "N17", "title": "Prompt transform / History index", "mode": "command", "source": "v='\\!'; printf '%s' \"${v@P}\""}
+{"id": "N18", "title": "Prompt transform / Time with seconds", "mode": "command", "source": "v='\\t'; printf '%s' \"${v@P}\"", "clock": true}
+{"id": "N19", "title": "Prompt transform / Weekday and date", "mode": "command", "source": "v='\\d'; printf '%s' \"${v@P}\"", "clock": true}
+{"id": "N20", "title": "Prompt transform / Escaped slash before user", "mode": "command", "source": "v='\\\\u'; printf '%s' \"${v@P}\""}
+{"id": "N21", "title": "Prompt transform / Escaped sigils", "mode": "command", "source": "v='\\\\$ \\\\# \\\\!'; printf '%s' \"${v@P}\""}
+{"id": "N22", "title": "Prompt transform / Invisible markers around SGR", "mode": "command", "source": "v='\\[\\e[36m\\]sea\\[\\e[0m\\]'; printf '%s' \"${v@P}\""}
+{"id": "N23", "title": "Prompt transform / Multiline decoding", "mode": "command", "source": "v='\\u\\n\\w\\r#'; printf '%s' \"${v@P}\""}
+{"id": "N24", "title": "Prompt transform / Octal escape and bell", "mode": "command", "source": "v='\\101\\a\\007'; printf '%s' \"${v@P}\""}
+{"id": "N25", "title": "Prompt transform / Adjacent octal and literal digits", "mode": "command", "source": "v='\\1412\\1423'; printf '%s' \"${v@P}\""}
+{"id": "N26", "title": "Prompt transform / Unknown escape", "mode": "command", "source": "v='\\q'; printf '%s' \"${v@P}\""}
+{"id": "N27", "title": "Prompt transform / Trailing slash", "mode": "command", "source": "v='end\\'; printf '%s' \"${v@P}\""}
+{"id": "N28", "title": "Prompt transform / Full date template", "mode": "command", "source": "v='\\D{%Y/%m/%d}'; printf '%s' \"${v@P}\"", "clock": true}
+{"id": "N29", "title": "Prompt transform / Literal printable ignore group", "mode": "command", "source": "v='a\\[hidden\\]b'; printf '%s' \"${v@P}\""}
+{"id": "N30", "title": "Prompt transform / Job count", "mode": "command", "source": "v='\\j'; printf '%s' \"${v@P}\""}
+{"id": "N31", "title": "Prompt transform after cd", "mode": "command", "source": "cd 'alpha/beta/two words'; v='\\w|\\W'; printf '%s' \"${v@P}\""}
+{"id": "N32", "title": "Trimmed transform", "mode": "command", "source": "cd alpha/beta; PROMPT_DIRTRIM=1; PS1='\\w'; echo \"${PS1@P}\""}
+{"id": "N33", "title": "Prompt transform with function", "mode": "command", "source": "f() { printf '%s' \"$1\"; }; PS1='$(f rain)'; printf '%s' \"${PS1@P}\""}
+{"id": "N34", "title": "Read last status in transform", "mode": "command", "source": "v='<$?>'; false; printf '%s' \"${v@P}\""}
+{"id": "N35", "title": "Disabled promptvars in transform", "mode": "command", "source": "shopt -u promptvars; n=8; v='\\u:$n:$(echo x):$((n+1))'; echo \"${v@P}\""}
+{"id": "N36", "title": "Mutating expansion in transform", "mode": "command", "source": "n=1; v='$((++n))'; echo \"${v@P}\"; echo \"$n\""}
+{"id": "N37", "title": "Indexed prompt transform", "mode": "command", "source": "a=('\\h' '\\$'); printf '[%s]' \"${a[@]@P}\""}
+{"id": "N38", "title": "Prompt transform does not run hook", "mode": "command", "source": "PROMPT_COMMAND='echo hook'; PS1='ok'; echo \"${PS1@P}\""}
+{"id": "N39", "title": "Transform preserves function stderr", "mode": "command", "source": "f() { echo warn >&2; echo label; }; v='$(f)'; echo \"${v@P}\""}
+{"id": "N40", "title": "Expand secondary with stdin state", "mode": "stdin", "source": "PS2='[$x]'\nx=ready\nprintf '%s' \"${PS2@P}\""}
+{"id": "P01", "title": "Literal punctuation", "mode": "plain", "rc": "PS1='[p] > '", "keys": [], "cols": 80}
+{"id": "P02", "title": "User escape", "mode": "plain", "rc": "PS1='\\u'", "keys": [], "cols": 80}
+{"id": "P03", "title": "Hostname prefix", "mode": "plain", "rc": "PS1='\\h'", "keys": [], "cols": 80}
+{"id": "P04", "title": "Hostname in full", "mode": "plain", "rc": "PS1='\\H'", "keys": [], "cols": 80}
+{"id": "P05", "title": "Home path", "mode": "plain", "rc": "PS1='\\w'", "keys": [], "cols": 80}
+{"id": "P06", "title": "Home leaf", "mode": "plain", "rc": "PS1='\\W'", "keys": [], "cols": 80}
+{"id": "P07", "title": "Effective UID sigil", "mode": "plain", "rc": "PS1='\\$'", "keys": [], "cols": 80}
+{"id": "P08", "title": "Clock", "mode": "plain", "rc": "PS1='\\t'", "keys": [], "cols": 80, "clock": true}
+{"id": "P09", "title": "Date", "mode": "plain", "rc": "PS1='\\d'", "keys": [], "cols": 80, "clock": true}
+{"id": "P10", "title": "Escaped backslash", "mode": "plain", "rc": "PS1='\\\\'", "keys": [], "cols": 80}
+{"id": "P11", "title": "Escaped dollar", "mode": "plain", "rc": "PS1='\\\\$'", "keys": [], "cols": 80}
+{"id": "P12", "title": "Escaped hash", "mode": "plain", "rc": "PS1='\\\\#'", "keys": [], "cols": 80}
+{"id": "P13", "title": "Escaped bang", "mode": "plain", "rc": "PS1='\\\\!'", "keys": [], "cols": 80}
+{"id": "P14", "title": "Twelve hour time", "mode": "plain", "rc": "PS1='\\T'", "keys": [], "cols": 80, "clock": true}
+{"id": "P15", "title": "AM or PM", "mode": "plain", "rc": "PS1='\\@'", "keys": [], "cols": 80, "clock": true}
+{"id": "P16", "title": "Minute clock", "mode": "plain", "rc": "PS1='\\A'", "keys": [], "cols": 80, "clock": true}
+{"id": "P17", "title": "Formatted UTC date", "mode": "plain", "rc": "PS1='\\D{%a %Y-%m-%d}'", "keys": [], "cols": 80, "clock": true}
+{"id": "P18", "title": "Foreground job count", "mode": "plain", "rc": "PS1='\\j'", "keys": [], "cols": 80}
+{"id": "P19", "title": "Octal punctuation", "mode": "plain", "rc": "PS1='\\133\\135\\044'", "keys": [], "cols": 80}
+{"id": "P20", "title": "Unknown slash form", "mode": "plain", "rc": "PS1='\\z'", "keys": [], "cols": 80}
+{"id": "P21", "title": "Unpaired final slash", "mode": "plain", "rc": "PS1='p\\'", "keys": [], "cols": 80}
+{"id": "P22", "title": "Terminal leaf", "mode": "plain", "rc": "PS1='\\l'", "keys": [], "cols": 80}
+{"id": "P23", "title": "Compound login prompt", "mode": "plain", "rc": "PS1='\\u@\\h:\\w\\$ '", "keys": [], "cols": 80}
+{"id": "P24", "title": "Command count on successive lines", "mode": "plain", "rc": "PS1='\\#'", "keys": [":\r", "true\r"], "cols": 80}
+{"id": "P25", "title": "History number on successive lines", "mode": "plain", "rc": "PS1='\\!'", "keys": [":\r", "false\r"], "cols": 80}
+{"id": "P26", "title": "Counters after blank line", "mode": "plain", "rc": "PS1='[\\#,\\!] '", "keys": ["\r", ":\r"], "cols": 80}
+{"id": "P27", "title": "History ignores leading space", "mode": "plain", "rc": "HISTCONTROL=ignorespace; PS1='\\!'", "keys": [" echo X\r", "true\r"], "cols": 80}
+{"id": "P28", "title": "History disabled", "mode": "plain", "rc": "set +o history; PS1='\\!'", "keys": [":\r"], "cols": 80}
+{"id": "P29", "title": "Home versus descendants", "mode": "plain", "rc": "PS1='\\w'", "keys": ["cd alpha\r", "cd beta\r", "cd\r"], "cols": 80}
+{"id": "P30", "title": "Leaf with spaces", "mode": "plain", "rc": "PS1='\\W'", "keys": ["cd 'alpha/beta/two words'\r"], "cols": 80}
+{"id": "P31", "title": "Logical symlink path", "mode": "plain", "rc": "PS1='\\w:\\W'", "keys": ["cd alias\r"], "cols": 80}
+{"id": "P32", "title": "Root directory", "mode": "plain", "rc": "PS1='\\w:\\W'", "keys": ["cd /\r"], "cols": 80}
+{"id": "P33", "title": "Trim to one directory", "mode": "plain", "rc": "PROMPT_DIRTRIM=1; PS1='\\w'", "keys": ["cd 'alpha/beta/two words'\r"], "cols": 80}
+{"id": "P34", "title": "Trim to two directories", "mode": "plain", "rc": "PROMPT_DIRTRIM=2; PS1='\\w'", "keys": ["cd 'alpha/beta/two words'\r"], "cols": 80}
+{"id": "P35", "title": "Reassign primary at run time", "mode": "plain", "rc": "PS1='a> '", "keys": ["PS1='\\W> '\r", "cd alpha\r"], "cols": 80}
+{"id": "P36", "title": "Release via unset", "mode": "plain", "rc": "PS1='initial> '", "keys": ["unset PS1\r"], "cols": 80}
+{"id": "P37", "title": "Release via empty value", "mode": "plain", "rc": "PS1='initial> '", "keys": ["PS1=''\r"], "cols": 80}
+{"id": "P38", "title": "Environment claim on entry", "mode": "plain", "rc": ":", "keys": [], "cols": 80, "env": {"PS1": "env> "}}
+{"id": "P39", "title": "Empty primary at startup", "mode": "plain", "rc": "PS1=''", "keys": [], "cols": 80}
+{"id": "P40", "title": "Unclaimed default", "mode": "plain", "rc": ":", "keys": [], "cols": 80}
+{"id": "M01", "title": "Escaped line break", "mode": "plain", "rc": "PS1='first\\nsecond> '", "keys": [], "cols": 80}
+{"id": "M02", "title": "Literal line break", "mode": "plain", "rc": "PS1='first\nsecond> '", "keys": [], "cols": 80}
+{"id": "M03", "title": "Three lines", "mode": "plain", "rc": "PS1='one\\ntwo\\nthree '", "keys": [], "cols": 80}
+{"id": "M04", "title": "Empty middle line", "mode": "plain", "rc": "PS1='A\\n\\nB'", "keys": [], "cols": 80}
+{"id": "M05", "title": "Final newline", "mode": "plain", "rc": "PS1='\\u\\n'", "keys": [], "cols": 80}
+{"id": "M06", "title": "Leading newline", "mode": "plain", "rc": "PS1='\\n\\W '", "keys": [], "cols": 80}
+{"id": "M07", "title": "Return to column one", "mode": "plain", "rc": "PS1='abc\\r>'", "keys": [], "cols": 80}
+{"id": "M08", "title": "Empty ignore pair", "mode": "plain", "rc": "PS1='a\\[\\]b'", "keys": [], "cols": 80}
+{"id": "M09", "title": "Styled visible field", "mode": "plain", "rc": "PS1='\\[\\e[31m\\]red\\[\\e[0m\\] '", "keys": [], "cols": 80}
+{"id": "M10", "title": "OSC title and bell", "mode": "plain", "rc": "PS1='\\[\\e]0;demo\\a\\]X'", "keys": [], "cols": 80}
+{"id": "M11", "title": "Octal CSI inside spans", "mode": "plain", "rc": "PS1='\\[\\033[1m\\]b\\[\\033[0m\\]'", "keys": [], "cols": 80}
+{"id": "M12", "title": "Two adjacent zero width spans", "mode": "plain", "rc": "PS1='\\[\\e[1m\\]\\[\\e[32m\\]Q\\[\\e[0m\\]'", "keys": [], "cols": 80}
+{"id": "M13", "title": "Ignore across lines", "mode": "plain", "rc": "PS1='x\\[\\e[34m\\n\\e[0m\\]y'", "keys": [], "cols": 80}
+{"id": "M14", "title": "Literal within ignore pair", "mode": "plain", "rc": "PS1='x\\[abc\\]y'", "keys": [], "cols": 80}
+{"id": "M15", "title": "Unclosed ignore span", "mode": "plain", "rc": "PS1='X\\[Y'", "keys": [], "cols": 80}
+{"id": "M16", "title": "Closing marker alone", "mode": "plain", "rc": "PS1='X\\]Y'", "keys": [], "cols": 80}
+{"id": "M17", "title": "Escaped delimiters", "mode": "plain", "rc": "PS1='\\\\[X\\\\]'", "keys": [], "cols": 80}
+{"id": "M18", "title": "Command supplies newline", "mode": "plain", "rc": "PS1='$(printf \"a\\nb\\n\")>'", "keys": [], "cols": 80}
+{"id": "H01", "title": "Print prefix each cycle", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf H'", "keys": [":\r", "true\r"], "cols": 80}
+{"id": "H02", "title": "Output on stderr", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf note >&2'", "keys": ["false\r"], "cols": 80}
+{"id": "H03", "title": "Set primary from hook", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='PS1='\"'\"'from hook> '\"'\"''", "keys": [":\r"], "cols": 80}
+{"id": "H04", "title": "Counter survives prompt", "mode": "plain", "rc": "n=0; PS1='<$n>'; PROMPT_COMMAND='n=$((n+1))'", "keys": [":\r", ":\r"], "cols": 80}
+{"id": "H05", "title": "Hook sees prior status", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf '\"'\"'<%d>'\"'\"' \"$?\"'", "keys": ["false\r", "true\r"], "cols": 80}
+{"id": "H06", "title": "Nonzero hook status and next command", "mode": "plain", "rc": "PS1='[$?]'; PROMPT_COMMAND=false", "keys": ["echo \"$?\"\r", "false\r", "echo \"$?\"\r"], "cols": 80}
+{"id": "H07", "title": "Preserve failing command status", "mode": "plain", "rc": "PS1='[$?]'; PROMPT_COMMAND=true", "keys": ["false\r", "echo \"$?\"\r"], "cols": 80}
+{"id": "H08", "title": "Unset self on first pass", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf once; unset PROMPT_COMMAND'", "keys": [":\r", ":\r"], "cols": 80}
+{"id": "H09", "title": "Replace self on first pass", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='PROMPT_COMMAND='\"'\"'printf B'\"'\"'; printf A'", "keys": [":\r", ":\r"], "cols": 80}
+{"id": "H10", "title": "Turn off from interactive input", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf on'", "keys": ["unset PROMPT_COMMAND\r", ":\r"], "cols": 80}
+{"id": "H11", "title": "Chained commands", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf one; printf two'", "keys": ["echo body\r"], "cols": 80}
+{"id": "H12", "title": "Function hook returning nonzero", "mode": "plain", "rc": "h() { printf hook; return 4; }; PS1='($?)'; PROMPT_COMMAND=h", "keys": ["false\r", "echo \"$?\"\r"], "cols": 80}
+{"id": "H13", "title": "Hook changes cwd", "mode": "plain", "rc": "PS1='\\w> '; PROMPT_COMMAND='cd \"$HOME\"/alpha'", "keys": ["cd ..\r"], "cols": 80}
+{"id": "H14", "title": "Hook before blank input", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf H'", "keys": ["\r", ":\r"], "cols": 80}
+{"id": "H15", "title": "Hook before comment", "mode": "plain", "rc": "PS1='p> '; PROMPT_COMMAND='printf H'", "keys": ["# skip\r", ":\r"], "cols": 80}
+{"id": "H16", "title": "Ordered array", "mode": "plain", "rc": "PS1='<${a:-p}>'; PROMPT_COMMAND=('printf A' 'printf B')", "keys": ["false\r", ":\r"], "cols": 80}
+{"id": "H17", "title": "Sparse indices", "mode": "plain", "rc": "PS1='<${a:-p}>'; PROMPT_COMMAND=([8]='printf X' [2]='printf Y')", "keys": ["false\r", ":\r"], "cols": 80}
+{"id": "H18", "title": "Empty array elements", "mode": "plain", "rc": "PS1='<${a:-p}>'; PROMPT_COMMAND=('printf a' '' 'printf b')", "keys": ["false\r", ":\r"], "cols": 80}
+{"id": "H19", "title": "Read status in array", "mode": "plain", "rc": "PS1='<${a:-p}>'; PROMPT_COMMAND=('false' 'printf \"%s\" \"$?\"')", "keys": ["false\r", ":\r"], "cols": 80}
+{"id": "H20", "title": "Mutate then render", "mode": "plain", "rc": "PS1='<${a:-p}>'; PROMPT_COMMAND=('a=L' 'a+=R')", "keys": ["false\r", ":\r"], "cols": 80}
+{"id": "F01", "title": "Last status parameter", "mode": "plain", "rc": "PS1='<$?>'", "keys": ["false\r", "true\r"], "cols": 80}
+{"id": "F02", "title": "Variable responds to reassignment", "mode": "plain", "rc": "v=red; PS1='$v> '", "keys": ["v=blue\r", "unset v\r"], "cols": 80}
+{"id": "F03", "title": "Fallback word", "mode": "plain", "rc": "PS1='${x:-none}> '", "keys": ["x=set\r"], "cols": 80}
+{"id": "F04", "title": "Arithmetic expression", "mode": "plain", "rc": "n=2; PS1='[$((n*3))]'", "keys": ["n=5\r"], "cols": 80}
+{"id": "F05", "title": "Arithmetic increment", "mode": "plain", "rc": "i=0; PS1='[$((++i))]'", "keys": ["echo \"$i\"\r", ":\r"], "cols": 80}
+{"id": "F06", "title": "Function substitution", "mode": "plain", "rc": "tag() { printf tag; }; PS1='$(tag) '", "keys": [":\r"], "cols": 80}
+{"id": "F07", "title": "Function arguments", "mode": "plain", "rc": "tag() { printf \"%s:%s\" \"$2\" \"$1\"; }; PS1='$(tag 3 \"sky blue\")'", "keys": [], "cols": 80}
+{"id": "F08", "title": "Function reads directory", "mode": "plain", "rc": "leaf() { printf \"%s\" \"${PWD##*/}\"; }; PS1='$(leaf)> '", "keys": ["cd alpha\r", "cd beta\r"], "cols": 80}
+{"id": "F09", "title": "Function sees status", "mode": "plain", "rc": "state() { printf \"[%d]\" \"$?\"; }; PS1='$(state)'", "keys": ["false\r", ":\r"], "cols": 80}
+{"id": "F10", "title": "Function redefinition", "mode": "plain", "rc": "f() { echo A; }; PS1='$(f)'", "keys": ["f() { echo B; }\r"], "cols": 80}
+{"id": "F11", "title": "Subshell isolation", "mode": "plain", "rc": "n=1; f() { n=9; printf %s \"$n\"; }; PS1='$(f)$n'", "keys": ["echo \"$n\"\r"], "cols": 80}
+{"id": "F12", "title": "Trailing newline stripping", "mode": "plain", "rc": "f() { printf \"x\\n\\n\"; }; PS1='$(f)> '", "keys": [], "cols": 80}
+{"id": "F13", "title": "Substitution stderr", "mode": "plain", "rc": "f() { printf E >&2; printf OK; }; PS1='$(f)'", "keys": [":\r"], "cols": 80}
+{"id": "F14", "title": "Legacy backticks", "mode": "plain", "rc": "f() { echo hello; }; PS1='`f`> '", "keys": [], "cols": 80}
+{"id": "F15", "title": "Substitution prints escape syntax", "mode": "plain", "rc": "f() { printf \"%s\" \"\\\\u\"; }; PS1='$(f)'", "keys": [], "cols": 80}
+{"id": "F16", "title": "Live promptvars toggle", "mode": "plain", "rc": "v=q; f() { printf X; }; PS1='\\W:$v:$(f)'", "keys": ["shopt -u promptvars\r", "shopt -s promptvars\r"], "cols": 80}
+{"id": "F17", "title": "Hook and expansion ordering", "mode": "plain", "rc": "v=A; f() { printf \"%s\" \"$v\"; }; PROMPT_COMMAND=\"v+=B\"; PS1='$(f):$v'", "keys": [":\r"], "cols": 80}
+{"id": "F18", "title": "Nested substitution", "mode": "plain", "rc": "outer() { printf \"[%s]\" \"$1\"; }; inner() { echo z; }; PS1='$(outer \"$(inner)\")'", "keys": [], "cols": 80}
+{"id": "F19", "title": "Function mutates prompt outside substitution", "mode": "plain", "rc": "PS1=first", "keys": ["patch() { PS1=next; }\r", "patch\r"], "cols": 80}
+{"id": "F20", "title": "Indexed parameter and length", "mode": "plain", "rc": "a=(red blue); PS1='${a[1]}:${#a[@]}'", "keys": ["a+=(green)\r"], "cols": 80}
+{"id": "S01", "title": "Single quotes", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo 'a\r", "b'\r"], "cols": 60}
+{"id": "C01", "title": "Single quotes", "mode": "plain", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo 'a\r", "b'\r"], "cols": 80}
+{"id": "S02", "title": "Double quotes", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo \"x\r", "y\"\r"], "cols": 60}
+{"id": "S03", "title": "Backslash splice", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo red\\\r", "blue\r"], "cols": 60}
+{"id": "C02", "title": "Backslash splice", "mode": "plain", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo red\\\r", "blue\r"], "cols": 80}
+{"id": "S04", "title": "Trailing pipe", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["printf piped |\r", "cat\r"], "cols": 60}
+{"id": "C03", "title": "Trailing pipe", "mode": "plain", "rc": "PS1='P>'; PS2='S>'", "keys": ["printf piped |\r", "cat\r"], "cols": 80}
+{"id": "S05", "title": "And list", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["true &&\r", "echo ok\r"], "cols": 60}
+{"id": "S06", "title": "Or list", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["false ||\r", "echo ok\r"], "cols": 60}
+{"id": "S07", "title": "If body", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["if true; then\r", "echo yes\r", "fi\r"], "cols": 60}
+{"id": "C04", "title": "If body", "mode": "plain", "rc": "PS1='P>'; PS2='S>'", "keys": ["if true; then\r", "echo yes\r", "fi\r"], "cols": 80}
+{"id": "S08", "title": "For body", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["for i in a b; do\r", "echo \"$i\"\r", "done\r"], "cols": 60}
+{"id": "S09", "title": "Brace group", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["{\r", "echo inside\r", "}\r"], "cols": 60}
+{"id": "S10", "title": "Command substitution", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo \"$(echo\r", "echo foo)\"\r"], "cols": 60}
+{"id": "S11", "title": "Here document", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["cat <<END\r", "text\r", "END\r"], "cols": 60}
+{"id": "C05", "title": "Here document", "mode": "plain", "rc": "PS1='P>'; PS2='S>'", "keys": ["cat <<END\r", "text\r", "END\r"], "cols": 80}
+{"id": "S12", "title": "Quoted delimiter", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["cat <<'Q'\r", "$HOME\r", "Q\r"], "cols": 60}
+{"id": "S13", "title": "Function body", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["f() {\r", "echo inside\r", "}\r", "f\r"], "cols": 60}
+{"id": "S14", "title": "Nested arithmetic", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["echo $((1 +\r", "2))\r"], "cols": 60}
+{"id": "S15", "title": "Subshell", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["(\r", "echo inner\r", ")\r"], "cols": 60}
+{"id": "S16", "title": "Case statement", "mode": "edit", "rc": "PS1='P>'; PS2='S>'", "keys": ["case x in\r", "x) echo hit;;\r", "esac\r"], "cols": 60}
+{"id": "S17", "title": "Empty secondary", "mode": "edit", "rc": "PS1='P>'; PS2=''", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S18", "title": "User and directory", "mode": "edit", "rc": "PS1='P>'; PS2='\\u:\\W> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S19", "title": "Variable expansion", "mode": "edit", "rc": "v=chain; PS1='P>'; PS2='$v> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S20", "title": "Color spans", "mode": "edit", "rc": "PS1='P>'; PS2='\\[\\e[35m\\]m>\\[\\e[0m\\] '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S21", "title": "Line break in secondary", "mode": "edit", "rc": "PS1='P>'; PS2='s\\n> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S22", "title": "Function expansion", "mode": "edit", "rc": "more() { printf s; }; PS1='P>'; PS2='$(more)> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S23", "title": "Sequence per continuation", "mode": "edit", "rc": "n=0; PS1='P>'; PS2='$((++n))> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S24", "title": "History and command numbers", "mode": "edit", "rc": "PS1='P>'; PS2='\\!:\\#> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S25", "title": "Hook output during continuation", "mode": "edit", "rc": "PROMPT_COMMAND='echo tick'; PS1='P>'; PS2='s> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "S26", "title": "PS2 side effects on stderr", "mode": "edit", "rc": "PS1='P>'; PS2='$(printf note >&2)> '", "keys": ["echo 'a\r", "b\r", "c'\r"], "cols": 60}
+{"id": "C06", "title": "Unchanged default secondary", "mode": "plain", "rc": "PS1=p; PS2='> '", "keys": ["echo 'a\r", "b'\r"], "cols": 80}
+{"id": "C07", "title": "Empty secondary", "mode": "plain", "rc": "PS1=p; PS2=''", "keys": ["echo 'a\r", "b'\r"], "cols": 80}
+{"id": "C08", "title": "Hook cadence with default secondary", "mode": "plain", "rc": "PS1=p; PS2='> '; PROMPT_COMMAND='printf H'", "keys": ["echo 'a\r", "b'\r"], "cols": 80}
+{"id": "C09", "title": "PS2 stderr with no continuation", "mode": "plain", "rc": "PS1=p; PS2='$(printf S >&2)'", "keys": [":\r"], "cols": 80}
+{"id": "C10", "title": "PS2 arithmetic with no continuation", "mode": "plain", "rc": "n=0; PS1='[$n]'; PS2='$((++n))'", "keys": ["echo \"$n\"\r", ":\r"], "cols": 80}
+{"id": "C11", "title": "PS1 arithmetic across continuation", "mode": "plain", "rc": "n=0; PS1='[$((++n))]'; PS2='> '", "keys": ["echo 'a\r", "b'\r"], "cols": 80}
+{"id": "C12", "title": "Secondary status across two lines", "mode": "plain", "rc": "PS1=p; PS2='[$?]'", "keys": ["false\r", "echo 'a\r", "b'\r"], "cols": 80}
+{"id": "W01", "title": "ASCII wrap control", "mode": "edit", "rc": "PS1='p> '; PS2='s> '", "keys": ["echo abcdefghijklmnop", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W02", "title": "SGR with markers", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo abcdefghijklmnop", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W03", "title": "SGR without markers", "mode": "edit", "rc": "PS1='\\e[31mp>\\e[0m '; PS2='s> '", "keys": ["echo abcdefghijklmnop", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W04", "title": "OSC title", "mode": "edit", "rc": "PS1='\\[\\e]0;label\\a\\]p> '; PS2='s> '", "keys": ["echo abcdefghijklmnop", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W05", "title": "Two invisible pairs", "mode": "edit", "rc": "PS1='\\[\\e[1m\\]p\\[\\e[0m\\]> '; PS2='s> '", "keys": ["echo 123456", "\u0002", "7", "\u0005", "\r"], "cols": 13}
+{"id": "W06", "title": "Insert across wrap", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo ABCDE", "\u0002\u0002", "!", "\u0005", "\r"], "cols": 12}
+{"id": "W07", "title": "Backspace across wrap", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 12345", "", "", "\r"], "cols": 12}
+{"id": "W08", "title": "Kill wrapped suffix", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 123456", "\u0002\u0002\u0002", "\u000b", "\r"], "cols": 12}
+{"id": "W09", "title": "One before margin", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 1234567", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W10", "title": "At right margin", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 12345678", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W11", "title": "One after margin", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 123456789", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W12", "title": "Prompt occupies full row", "mode": "edit", "rc": "PS1='abcdefghijk>'; PS2='s> '", "keys": ["echo a", "\u0001", "\u0005", "\r"], "cols": 12}
+{"id": "W13", "title": "Longer than a row", "mode": "edit", "rc": "PS1='abcdefghijklmn> '; PS2='s> '", "keys": ["echo a", "\u0001", "\u0005", "\r"], "cols": 12}
+{"id": "W14", "title": "Wide character", "mode": "edit", "rc": "PS1='界> '; PS2='s> '", "keys": ["echo 123456789", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W15", "title": "Combining accent", "mode": "edit", "rc": "PS1='é> '; PS2='s> '", "keys": ["echo 123456789", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W16", "title": "Multiline wrap", "mode": "edit", "rc": "PS1='header\\np> '; PS2='s> '", "keys": ["echo 123456789", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W17", "title": "Styled second line", "mode": "edit", "rc": "PS1='top\\n\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 123456789", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W18", "title": "Styled first line", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] \\nlast> '; PS2='s> '", "keys": ["echo 123456789", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W19", "title": "Blank middle line", "mode": "edit", "rc": "PS1='A\\n\\nB> '; PS2='s> '", "keys": ["echo hello", "\u0001", "\u0005", "\r"], "cols": 18}
+{"id": "W20", "title": "Prompt ends with newline", "mode": "edit", "rc": "PS1='head\\n'; PS2='s> '", "keys": ["echo hello", "\u0001", "\u0005", "\r"], "cols": 18}
+{"id": "W21", "title": "Visible text marked invisible", "mode": "edit", "rc": "PS1='\\[abc\\]p> '; PS2='s> '", "keys": ["echo 123456789", "\u0001", "\u0005", "\r"], "cols": 16}
+{"id": "W22", "title": "Cursor within styled prompt input", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo ab", "\u0002", "x", "\u0005", "\r"], "cols": 32}
+{"id": "W23", "title": "Continuation wraps", "mode": "edit", "rc": "PS1='\\[\\e[31m\\]p>\\[\\e[0m\\] '; PS2='s> '", "keys": ["echo 'x\r", "abcdefghijklmn", "\u0001", "\u0005", "'\r"], "cols": 16}
+{"id": "W24", "title": "Secondary styles", "mode": "edit", "rc": "PS1='X> '; PS2='\\[\\e[31m\\]p>\\[\\e[0m\\] '", "keys": ["echo 'x\r", "abcdefghijklmn", "\u0001", "\u0005", "'\r"], "cols": 16}
