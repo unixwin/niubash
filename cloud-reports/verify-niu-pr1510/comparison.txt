@@ -1,0 +1,57 @@
+main 9432a81c366baecc0e9d732aca37cac77cfb7b69 head d0eb0fb77f7cda28a9c26a5c35aa4cf2f1e60952 merge base b06ef7a0ef9529e37a72bc4d1aafecfa152b8362
+main {'files': 159, 'physical': 76259, 'net': 52756, 'physical_with_inline_tests': 76344}
+[{'path': 'crates/niubash-runtime/src/setup_wizard_rc.rs', 'physical': 566, 'main_net': 394, 'inline_test_physical': 0}]
+pr {'files': 155, 'physical': 76256, 'net': 52752, 'physical_with_inline_tests': 76341}
+[{'path': 'crates/niubash-runtime/src/setup_wizard_rc.rs', 'physical': 328, 'main_net': 203, 'inline_test_physical': 0}, {'path': 'crates/niubash-runtime/src/setup_wizard_rc_zh.rs', 'physical': 239, 'main_net': 192, 'inline_test_physical': 0}]
+moved raw lines 239 239 distinct 222 222 removed 0 added 0
+source vs expanded c376cbc0f3ee3d7f522902d2ee7927291b9cc3b5e61082ca99207c652fe24bde c376cbc0f3ee3d7f522902d2ee7927291b9cc3b5e61082ca99207c652fe24bde
+raw 566 567 removed Counter() added Counter({b'include!("setup_wizard_rc_zh.rs");\n': 1})
+stripped 529 530 removed Counter() added Counter({b'include!("setup_wizard_rc_zh.rs");': 1})
+cli.json identical 8446 9ad4380daf27031aca1ea0617f78627843eef0ccf3e7b0c137719e154f36778c
+table.stdout identical 17322 e40d76b9b5b2525c6b849e2b5654d34d8ca8cd95451a89e81a71fb09f2bc5596
+table.stderr identical 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+table.status identical 2 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa
+wizard-zh 0 282 0
+wizard-en 0 282 0
+fresh 0 107 0
+existing 0 411 0
+dangling 0 411 0
+override-zh 1 0 79
+override-en 1 0 82
+lc-zh 1 0 79
+lc-en 1 0 82
+lang-zh 1 0 79
+help 0 1311 0
+policy 0 179 0
+conflict 1 0 58
+suite: passed failed ignored measured filtered
+runtime (1134, 12, 4, 0, 0) (1135, 11, 4, 0, 0) symmetric differences (failed, ignored, all) [1, 0, 0]
+main only ['shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch'] PR only []
+runtime-2 (1134, 12, 4, 0, 0) (1134, 12, 4, 0, 0) symmetric differences (failed, ignored, all) [0, 0, 0]
+runtime-3 (1134, 12, 4, 0, 0) (1134, 12, 4, 0, 0) symmetric differences (failed, ignored, all) [0, 0, 0]
+wizard (50, 0, 0, 0, 1100) (50, 0, 0, 0, 1100) symmetric differences (failed, ignored, all) [0, 0, 0]
+issue195_setup_help_plain (3, 0, 0, 0, 0) (3, 0, 0, 0, 0) symmetric differences (failed, ignored, all) [0, 0, 0]
+issue531_backup_retention (2, 0, 0, 0, 0) (2, 0, 0, 0, 0) symmetric differences (failed, ignored, all) [0, 0, 0]
+rc_readonly_loader (19, 0, 0, 0, 0) (19, 0, 0, 0, 0) symmetric differences (failed, ignored, all) [0, 0, 0]
+startup_files (29, 0, 0, 0, 0) (29, 0, 0, 0, 0) symmetric differences (failed, ignored, all) [0, 0, 0]
+Differences in same-numbered runs: ['runtime']
+Failed at least once (main, PR) 12 12 symmetric difference []
+Failed every time (main, PR) 12 11 symmetric difference ['shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch']
+Full-suite failures (main, PR, P = pass, F = fail)
+FFF FFF associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats
+FFF FFF associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up
+FFF FFF associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership
+FFF FFF git_prompt_cache::tests::issue643_bare_repo_yields_no_segment
+FFF FFF git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment
+FFF FFF plugins::distros::tests::apply_activates_assets_on_an_installed_manager
+FFF FFF plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget
+FFF FFF plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default
+FFF PFF shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch
+FFF FFF shell::tests::issue2859_background_jobs_segment_follows_session_jobs
+FFF FFF winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations
+FFF FFF winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations
+1131 main PPPPPPPPPPPPPPPPPPPP 20 passed 0 failed
+1131 pr PPPPPPPPPPPPPPPPPPPP 20 passed 0 failed
+2859 main PPPPPPPPPPPPPPPPPPPP 20 passed 0 failed
+2859 pr PPPPPPPPPPPPPPPPPPPP 20 passed 0 failed
+Paired test results differ: runtime
