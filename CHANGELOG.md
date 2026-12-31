@@ -4,6 +4,21 @@ All notable changes to Niubash are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.10] - 2026-12-31
+
+### Highlights
+
+- Ships with rubash 1.5.10 and WinuxCmd 1.2.11 — see each project's own changelog for their changes.
+- WinuxCmd 1.2.11 headlines: the libmagic integration behind `file`, the new lsof/ps/vmstat collectors, and opt-in zh-CN localization.
+
+### Fixed
+
+- Pipelines fed by infinite producers no longer hang: `tr -dc a-z0-9 < /dev/urandom | head -c 6` and its sibling shapes complete instead of slurping the producer without bound (#1497, rubash #5461), and the serial-driver fallback behind the remaining `/dev/stdin` hang shapes is removed (rubash #5569).
+- A compound command whose builtin writes to an already-exited reader now dies of SIGPIPE like GNU bash instead of looping on broken-pipe errors (#5558, rubash #5572).
+- A pipeline stage redirected from a FIFO no longer deadlocks when the stage opens the FIFO after the pre-drain (#5543, rubash #5546).
+- Startup no longer prints import errors for bash-completion functions that a parent MSYS2/Git bash exported with extglob constructs (#1508, rubash #5556) — a deliberate deviation from GNU bash, which rejects the same imports.
+- The printf format pins broken by the 1.5.9 engine rollup are restored (rubash #5548).
+
 ## [1.5.9] - 2026-12-26
 
 ### Highlights
