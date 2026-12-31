@@ -1,0 +1,82 @@
+{
+  "main": {
+    "targets": 182,
+    "passed": 1985,
+    "failed": 25,
+    "ignored": 28,
+    "measured": 0,
+    "filtered": 0,
+    "failures": [
+      "tests/issue153_root_slash_arg.rs::bare_slash_argument_reaches_children_verbatim",
+      "tests/issue359_startup_pty.rs::restricted_repl_defers_until_rc_and_restricts_prompt_command_and_body",
+      "tests/issue742_completion_zsh.rs::issue741_pty_prefix_inflated_set_keeps_multi_column_grid",
+      "tests/issue769_suspend_cycle.rs::issue769_pty_ctrl_z_stops_and_fg_resumes_nested_shell",
+      "tests/issue806_prompt_reeval.rs::ps1_command_substitution_reevaluates_per_prompt",
+      "tests/issue806_prompt_reeval.rs::ps1_w_escape_tracks_directory",
+      "tests/issue965_966_fixture_upgrades.rs::fzf_git_widget_key_press_lists_candidates",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_after_widget_returns_discards_line",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_during_slow_widget_with_ignored_int_keeps_line",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_during_slow_widget_with_trap_keeps_line",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_without_widget_discards_line",
+      "tests/plugin_sources.rs::oh_my_bash_source_add_load_and_fallback_lifecycle",
+      "tests/smoke.rs::smoke_version",
+      "tests/theme_preview_channel.rs::hung_theme_is_killed_at_the_render_timeout",
+      "unittests src/lib.rs::associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+      "unittests src/lib.rs::associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+      "unittests src/lib.rs::associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+      "unittests src/lib.rs::plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+      "unittests src/lib.rs::plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+      "unittests src/lib.rs::plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+      "unittests src/lib.rs::shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+    ]
+  },
+  "branch": {
+    "targets": 182,
+    "passed": 1987,
+    "failed": 27,
+    "ignored": 28,
+    "measured": 0,
+    "filtered": 0,
+    "failures": [
+      "tests/issue153_root_slash_arg.rs::bare_slash_argument_reaches_children_verbatim",
+      "tests/issue359_startup_pty.rs::restricted_repl_defers_until_rc_and_restricts_prompt_command_and_body",
+      "tests/issue742_completion_zsh.rs::issue741_pty_prefix_inflated_set_keeps_multi_column_grid",
+      "tests/issue769_suspend_cycle.rs::issue769_pty_ctrl_z_stops_and_fg_resumes_nested_shell",
+      "tests/issue806_prompt_reeval.rs::ps1_command_substitution_reevaluates_per_prompt",
+      "tests/issue806_prompt_reeval.rs::ps1_w_escape_tracks_directory",
+      "tests/issue953_plugin_after_load_chains.rs::fzf_git_widget_invoked_through_bind_x",
+      "tests/issue965_966_fixture_upgrades.rs::fzf_git_widget_key_press_lists_candidates",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_after_widget_returns_discards_line",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_during_slow_widget_with_ignored_int_keeps_line",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_during_slow_widget_with_trap_keeps_line",
+      "tests/issue977_ctrl_c_during_bind_x_widget.rs::ctrl_c_without_widget_discards_line",
+      "tests/plugin_sources.rs::oh_my_bash_source_add_load_and_fallback_lifecycle",
+      "tests/smoke.rs::smoke_version",
+      "tests/theme_preview_channel.rs::hung_theme_is_killed_at_the_render_timeout",
+      "unittests src/lib.rs::associate::associate_tests::tests::register_adds_sh_and_bash_open_with_without_clobbering_default_or_bats",
+      "unittests src/lib.rs::associate::associate_tests::tests::remove_verifies_install_root_ownership_before_cleaning_up",
+      "unittests src/lib.rs::associate::associate_tests::tests::status_reports_candidates_user_choice_and_ownership",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_bare_repo_yields_no_segment",
+      "unittests src/lib.rs::git_prompt_cache::tests::issue643_non_repo_dir_renders_no_segment",
+      "unittests src/lib.rs::plugins::distros::tests::apply_activates_assets_on_an_installed_manager",
+      "unittests src/lib.rs::plugins::sources::tests::sync_sources_honors_the_caller_fetch_budget",
+      "unittests src/lib.rs::plugins::sources::tests::verb_fetch_budget_bounds_an_explicit_fetch_by_default",
+      "unittests src/lib.rs::shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch",
+      "unittests src/lib.rs::shell::tests::issue2859_background_jobs_segment_follows_session_jobs",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1067_host_gcm_candidates_include_standard_locations",
+      "unittests src/lib.rs::winuxcmd::path_order_tests::issue1109_host_gcm_candidates_include_ucrt64_locations"
+    ]
+  },
+  "added": [
+    "tests/issue953_plugin_after_load_chains.rs::fzf_git_widget_invoked_through_bind_x",
+    "unittests src/lib.rs::shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch"
+  ],
+  "removed": [],
+  "target_size_changes": {
+    "tests/startup_files.rs": 4
+  }
+}

@@ -8,6 +8,8 @@
 
 **All 73 probes matched after the fix.** Main diverged on 50. The other 23 matched on both builds. The two captures have identical inputs and reference outputs for every ID. I reproduced all four clusters on unmodified main before making the source changes in `4b498c9d`, `632c7253` and `8359a011` on `codex/c48-niu-clusters-klmn`.
 
+**The workspace failure sets matched with a real background shell configured.** The [final comparison](c48-niu-clusters-klmn/suite-comparison.json) recorded the same 25 failures on both revisions, with four more passes on the branch. The default environment produced 26 then 25 failures on main and 27 on the revised prototype. The extra stopped-job failure also reproduced on unmodified main in a separate library run. The [regression checks](#regression-checks) preserve both the exact match and the run-to-run differences.
+
 Each result compares the complete tuple (stdout bytes, stderr bytes, process exit status). The three middle columns count differing fields on main. A single probe can contribute to multiple columns.
 
 | Cluster | Probes | Main stdout | Main stderr | Main status | Main mismatches | Branch mismatches |
@@ -98,7 +100,7 @@ The branch builds against unchanged Rubash. K and L are host startup changes. Th
 
 ### Niubash workspace
 
-All workspace runs used the repository's single-threaded libtest setting in `.cargo/config.toml`. The `--no-fail-fast` flag lets the remaining targets run after a failing target. [Comparison script](c48-niu-clusters-klmn/compare_suites.py) reads each target's final failure list, checks its count against the libtest summary and compares names qualified by target. The [first comparison](c48-niu-clusters-klmn/suite-first-run.json) contains the complete failure lists. The repeat on the same code gave a byte-identical comparison.
+All workspace runs used the repository's single-threaded libtest setting in `.cargo/config.toml`. The `--no-fail-fast` flag lets the remaining targets run after a failing target. [Comparison script](c48-niu-clusters-klmn/compare_suites.py) reads each target's final failure list, checks its count against the libtest summary and compares names qualified by target. The [first revised comparison](c48-niu-clusters-klmn/suite-first-run.json) contains the complete failure lists. Both repeats of the revised branch produced identical failure lists. The [second main comparison](c48-niu-clusters-klmn/suite-repeat.json) records the variation on main.
 
 | Workspace run | Targets | Passed | Failed | Ignored | Stopped-job test |
 |---|---:|---:|---:|---:|---|
@@ -106,14 +108,37 @@ All workspace runs used the repository's single-threaded libtest setting in `.ca
 | First prototype, `632c7253` | 182 | 1,988 | 26 | 28 | Pass |
 | Revised prototype, `8359a011` | 182 | 1,987 | 27 | 28 | Fail |
 | Revised prototype, repeat | 182 | 1,987 | 27 | 28 | Fail |
+| Main, separate clean checkout | 182 | 1,985 | 25 | 28 | Pass |
+| Revised prototype, second repeat | 182 | 1,987 | 27 | 28 | Fail |
 
-The first prototype had the same 26 failing test names as main. Both initial runs of the revised prototype had one more failure than the original main run. It was `shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch`. I kept this result in the comparison and investigated the difference on the two unchanged source trees.
+The first prototype had the same 26 failing test names as main. All three default workspace runs of the revised prototype had one additional failure compared with the original main run. Its name was `shell::invocation_name_tests::issue1131_stopped_jobs_defer_exit_and_honor_jobs_listing_latch`. The second main run passed `tests/issue953_plugin_after_load_chains.rs::fzf_git_widget_invoked_through_bind_x`, which had failed on the original main and on every default branch run. No tests were filtered to calculate these totals. The default workspace counts alone do not meet a strict per-run threshold.
 
-The [separate library comparison](c48-niu-clusters-klmn/runtime-comparison.json) reproduced this exact failure on unmodified main. Running `cargo test --workspace --lib --locked --no-fail-fast` gave 1,134 passed, 12 failed and 4 ignored on main, and 1,135 passed, 11 failed and 4 ignored on the revised prototype. The stopped-job test was the only difference, this time passing on the branch. In [ten alternating isolated runs per build](c48-niu-clusters-klmn/stopped-job.tsv), all twenty passed. For those runs I used the workspace libtest executable in `crates/niubash-runtime` with `--exact` followed by the full test name and `--test-threads=1`.
+The [separate library comparison](c48-niu-clusters-klmn/runtime-comparison.json) reproduced the stopped-job failure on unmodified main. Running `cargo test --workspace --lib --locked --no-fail-fast` gave 1,134 passed, 12 failed and 4 ignored on main, and 1,135 passed, 11 failed and 4 ignored on the revised prototype. The stopped-job test was the only difference, this time passing on the branch. In [ten alternating isolated runs per build](c48-niu-clusters-klmn/stopped-job.tsv), all twenty passed. For those runs I used the workspace libtest executable in `crates/niubash-runtime` with `--exact` followed by the full test name and `--test-threads=1`.
 
 The test starts `sleep 5 &`, sends `kill -STOP %1` and checks the stopped state at `crates/niubash-runtime/src/shell_invocation_name_tests.rs:922–930`. Its `test_shell` constructor in `shell_tests.rs:5997` builds a session directly and sets aliases itself. It bypasses the launcher and the changed startup functions. On both builds the failing logs showed `error: Unrecognized option: 'c'` before `kill` reported `No such process`. In the passing main workspace run the same error arrived after the stopped-job checks. This timing dependence is consistent with Rubash's fallback to the current executable for a background `-c` child (`src/executor/compound_exec/background/mod.rs:595–598,997` and `transport/span_and_binary.rs:192–226`). A libtest executable rejects `-c`. I left the job test and the engine untouched.
 
-The four new tests in `tests/startup_files.rs` exercise imported aliases and explicit settings, the startup-file directory literal, command and positional binding, and option-family diagnostics. The existing invalid `-o restricted` test now requires the lowercase-family wording while still checking empty stdout and status 2. This Linux run left the Windows-specific ignored tests disabled.
+#### Full workspace with a real background shell
+
+Rubash supports `CARGO_BIN_EXE_rubash` for this test layout (`test_rubash_binary_from_env` in `src/executor/compound_exec/transport/span_and_binary.rs:200`). I repeated the workspace comparison using the same pre-existing sibling Rubash executable for background children on both revisions. Its SHA-256 was `41aa6cede8e5f1223aa1a0d9d9c79a5080039105efb7c1921d3c9622ea2a2cfe`. This environment setting was confined to these supplemental Cargo runs. It was absent from all direct startup probes.
+
+```sh
+CARGO_BIN_EXE_rubash="$(realpath ../rubash/target/debug/rubash)" \
+  timeout 25m cargo test --workspace --locked --no-fail-fast
+```
+
+| Workspace run | Targets | Passed | Failed | Ignored |
+|---|---:|---:|---:|---:|
+| Main | 182 | 1,985 | 25 | 28 |
+| Revised prototype, concurrent with main | 182 | 1,989 | 25 | 28 |
+| Revised prototype, standalone repeat | 182 | 1,989 | 25 | 28 |
+
+The [concurrent runs](c48-niu-clusters-klmn/suite-engine-concurrent.json) had equal totals but different names. Both passed the stopped-job test and `issue2859_background_jobs_segment_follows_session_jobs`. The plugin widget test failed only on main. Only the branch timed out in `repl_pty_resize_mid_edit_redraw_chain` waiting for `COLR=120` after the resize at `tests/repl_pty_suite.rs:1182–1184`. That test had passed in every default workspace run.
+
+I then reran the entire revised workspace on its own with the same environment and no source changes. The resize test passed. Compared with the same configured main run, the [complete failure sets](c48-niu-clusters-klmn/suite-comparison.json) were identical, with **25 failures on main and 25 on the branch**, no added or removed failure names and no missing targets. The only size change was four additional passing tests in `tests/startup_files.rs`. Both Cargo processes exited 101. This meets the failure-set threshold under the stated setting. The default full-suite runs above remain variable.
+
+#### Startup coverage and other checks
+
+The four new tests in `tests/startup_files.rs` exercise imported aliases and explicit settings, the startup-file directory literal, command and positional binding, and option-family diagnostics. The existing invalid `-o restricted` test now requires the `-o` wording while still checking empty stdout and status 2. This Linux run left the Windows-specific ignored tests disabled.
 
 The focused run passed all 33 startup-file tests against the saved final executable. I also ran `cargo fmt --check -p niubash`, `cargo fmt --check -p niubash-runtime`, `cargo build --locked` and `sh scripts/check-rename-clean.sh` successfully. For rustfmt on Linux I created the empty `crates/niubash-runtime/src/console_guard/platform` directory locally so it could resolve the existing Windows module path through `../../console_guard_tests.rs`. This required no tracked change.
 
