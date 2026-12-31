@@ -6,7 +6,8 @@ set -eu
 tree=$(realpath "$1")
 out=$(realpath -m "$2")
 mkdir "$out"
-mkdir "$out/src"
+# On a Linux filesystem rustc must traverse these components before ../..
+mkdir -p "$out/src/console_guard/platform"
 for file in console_guard.rs console_guard_tests.rs console_guard_windows.rs; do
     cp "$tree/crates/niubash-runtime/src/$file" "$out/src/"
     cmp "$tree/crates/niubash-runtime/src/$file" "$out/src/$file"
@@ -23,7 +24,7 @@ edition = "2021"
 [dependencies]
 crossterm29 = { package = "crossterm", path = "$tree/vendor/crossterm-0.29.0", default-features = false, features = ["windows", "events"] }
 EOF
-grep '^windows-sys = ' "$tree/crates/niubash-runtime/Cargo.toml" >> Cargo.toml
+grep -E '^(windows-sys|crossterm) = ' "$tree/crates/niubash-runtime/Cargo.toml" >> Cargo.toml
 # Cargo prunes the copied lock to the standalone crate's dependency graph.
 export CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine
