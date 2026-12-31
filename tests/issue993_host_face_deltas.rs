@@ -13,9 +13,8 @@
 //!   bundled niugit binary (wpm packaging, upstream of this repo); no
 //!   host-side change can remove it without a forbidden output-mangling
 //!   shim. Documented in `docs/src/platform-support.md`.
-//! * S8 `bind -l` / `completion_strip_exe` — `bind -l`'s 176 entries are
-//!   captured verbatim from the GNU bash 5.3.20 oracle (Git Bash's 177th
-//!   is a Git-for-Windows patch artifact, not GNU), and
+//! * S8 `bind -l` / `completion_strip_exe` — preserve all 176 GNU
+//!   Bash 5.3.20 names and add only the Bash 5.4 requote command.
 //!   `completion_strip_exe` is a Cygwin/Git-for-Windows extension
 //!   upstream GNU has no such option for, so `shopt` must keep rejecting
 //!   it (engine ruling: rubash src/builtins/shopt/support.rs).
@@ -48,20 +47,16 @@ fn niu_c(script: &str) -> (String, String) {
     )
 }
 
-/// S8a: `bind -l` lists exactly the GNU 5.3.20 oracle's 176 readline
-/// function names. Git Bash's 177th entry is a Git-for-Windows patch
-/// artifact — matching upstream GNU is the spec.
+/// S8a: pin the GNU 5.3.20 inventory plus exactly the new Bash defun.
+/// Git for Windows also had a 177th entry, so a count alone is ambiguous.
 #[test]
 fn issue993_bind_l_matches_gnu_funmap_count() {
-    let (stdout, stderr) = niu_c("bind -l | wc -l");
-    let count: u32 = stdout
-        .trim()
-        .parse()
-        .unwrap_or_else(|_| panic!("bind -l | wc -l not numeric: {stdout:?} stderr: {stderr}"));
-    assert_eq!(
-        count, 176,
-        "bind -l diverged from the GNU 5.3.20 oracle count: {stderr}"
-    );
+    let (stdout, stderr) = niu_c("bind -l");
+    let mut expected = rubash::api::bind::READLINE_FUNCTIONS.to_vec();
+    assert_eq!(expected.len(), 176);
+    expected.push("shell-expand-and-requote-line");
+    expected.sort_unstable();
+    assert_eq!(stdout, format!("{}\n", expected.join("\n")), "{stderr}");
 }
 
 /// S8b: `shopt completion_strip_exe` stays rejected — it is a
