@@ -107,3 +107,15 @@ timeout -k 30s 30m cargo test --workspace --locked --no-fail-fast >"$log" 2>&1
 All four new [startup regression tests](../tests/startup_identity.rs) passed. The clean debug binary and the workspace test binary reproduced the same [after transcript](c45-niu-clusters-de/after.txt) byte for byte. The preserved main binary reproduced the [before transcript](c45-niu-clusters-de/before.txt). Both replays used **UNCALIBRATED GNU Bash 5.2.37(1)-release (x86_64-pc-linux-gnu)**.
 
 The locked build, `cargo fmt --check -p niubash`, `sh scripts/check-rename-clean.sh` and the Rubash pin check passed. In the Rubash checkout, `cargo test -p rubash --lib --locked -- dollar_flags_tests argv0_shadow invocation::tests` passed all 30 selected tests. This was a focused engine run.
+
+### Separate upstream fixture gate
+
+The repository's upstream gate remains red on this host. Each build passed **39 of 86** runners and failed **47 of 86**. The [per-runner verdicts and exit codes](c45-niu-clusters-de/upstream.tsv) agree for every runner. For example, both `run-read` logs report `recho: command not found`. The harness uses the bundled Bash fixtures as expected output. **UNCALIBRATED GNU Bash 5.2.37(1)-release (x86_64-pc-linux-gnu)** drives the harness.
+
+```sh
+NIU_BASH_UPSTREAM_SHELL_BIN="$niu_binary" \
+NIU_BASH_UPSTREAM_OUT_DIR="$output_directory" \
+/usr/bin/bash scripts/run-bash-upstream-with-niubash.sh
+```
+
+I used the saved main binary and the final debug binary with separate output directories. The 12-minute limit on the main run elapsed after 85 completed runners. I ran the one remaining runner, `run-vredir`, with the same harness in a fresh directory. The branch completed in one run. I checked that each build had one result for every runner, using the harness's `results.tsv` to count failures.
