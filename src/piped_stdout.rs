@@ -148,7 +148,7 @@ mod imp {
         BROKEN_STDOUT_DIAGNOSTIC, BROKEN_STDOUT_EXIT_CODE, RESPAWNED_BROKEN_PIPE_EXIT_CODE,
     };
     use std::fs::File;
-    use std::io::{self, Read, Write};
+    use std::io::{self, Write};
     use std::os::windows::io::{FromRawHandle, RawHandle};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{self, Receiver, Sender};
@@ -303,50 +303,20 @@ mod imp {
     ) {
         let mut real: std::mem::ManuallyDrop<File> =
             unsafe { std::mem::ManuallyDrop::new(File::from_raw_handle(real_handle as RawHandle)) };
-        let mut buffer = vec![0_u8; PUMP_CHUNK_BYTES];
-        loop {
-            match read.read(&mut buffer) {
-                // A NOWAIT read on a momentarily empty pipe surfaces as
-                // Ok(0) — std maps ERROR_NO_DATA to a zero-length read —
-                // NOT as an EOF signal. Only `draining` distinguishes
-                // "empty for now" from "empty for good": before
-                // `finish`, poll again (a live writer — at minimum the
-                // shell itself — always exists then); once draining,
-                // empty means every byte written before `finish` has
-                // been forwarded, so stop (the error-form arm below is
-                // the same condition kept defensively).
-                Ok(0) => {
-                    if draining.load(Ordering::SeqCst) {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-                Ok(size) => {
-                    if write_all(&mut real, &buffer[..size]).is_err() {
-                        if respawned_child {
-                            std::process::exit(RESPAWNED_BROKEN_PIPE_EXIT_CODE);
-                        }
-                        report_and_exit();
-                    }
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) if is_would_block(&error) => {
-                    // NOWAIT read on a momentarily empty pipe (error
-                    // form of the Ok(0) case above). Before
-                    // `finish`, just poll again — more output may come.
-                    // Once draining, empty means every byte written
-                    // before `finish` has been forwarded (foreground
-                    // writers are all awaited by then, so their bytes
-                    // are already in the pipe): stop instead of waiting
-                    // for an EOF that background descendants may
-                    // postpone forever (niubash#1122).
-                    if draining.load(Ordering::SeqCst) {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-                Err(_) => break,
+        if super::drain_pipe_loop(
+            &mut *read,
+            &mut *real,
+            &draining,
+            PUMP_CHUNK_BYTES,
+            is_would_block,
+            || std::thread::sleep(Duration::from_millis(1)),
+        )
+        .is_err()
+        {
+            if respawned_child {
+                std::process::exit(RESPAWNED_BROKEN_PIPE_EXIT_CODE);
             }
+            report_and_exit();
         }
         let _ = done.send(());
     }
@@ -358,23 +328,6 @@ mod imp {
     fn is_would_block(error: &io::Error) -> bool {
         error.kind() == io::ErrorKind::WouldBlock
             || error.raw_os_error() == Some(ERROR_NO_DATA as i32)
-    }
-
-    fn write_all(real: &mut File, mut data: &[u8]) -> io::Result<()> {
-        while !data.is_empty() {
-            match real.write(data) {
-                Ok(0) => {
-                    return Err(io::Error::new(
-                        io::ErrorKind::WriteZero,
-                        "stdout write made no progress",
-                    ))
-                }
-                Ok(written) => data = &data[written..],
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(())
     }
 
     fn report_and_exit() -> ! {
@@ -402,6 +355,10 @@ mod imp {
         let Some(state) = PUMP.lock().ok().and_then(|mut slot| slot.take()) else {
             return;
         };
+        // Flush any buffered Rust stdout bytes into the wrapper pipe before
+        // publishing `draining = true` so the pump's load-before-read drain
+        // is guaranteed to observe them.
+        let _ = io::stdout().flush();
         state.draining.store(true, Ordering::SeqCst);
         unsafe {
             CloseHandle(state.write_handle as Handle);
@@ -424,4 +381,179 @@ pub fn finish() {}
 pub fn finish_and_exit(code: i32) -> ! {
     finish();
     std::process::exit(code)
+}
+
+/// Core NOWAIT pipe drain loop shared between Windows production (`imp::pump_loop`)
+/// and cross-platform regression tests.
+///
+/// Samples `draining` **before** each `read()` so bytes written and flushed
+/// before `finish()` sets `draining = true` can never be dropped by a
+/// check-after-empty-read TOCTOU race. Returns `Err(())` only when writing
+/// to `real` fails (downstream reader gone).
+#[cfg(any(windows, test))]
+fn drain_pipe_loop<R, W, F, Idle>(
+    read: &mut R,
+    real: &mut W,
+    draining: &std::sync::atomic::AtomicBool,
+    chunk_bytes: usize,
+    is_would_block: F,
+    mut on_idle: Idle,
+) -> Result<(), ()>
+where
+    R: std::io::Read,
+    W: std::io::Write,
+    F: Fn(&std::io::Error) -> bool,
+    Idle: FnMut(),
+{
+    use std::sync::atomic::Ordering;
+
+    let mut buffer = vec![0_u8; chunk_bytes];
+    loop {
+        let was_draining = draining.load(Ordering::SeqCst);
+        match read.read(&mut buffer) {
+            // A NOWAIT read on a momentarily empty pipe surfaces as Ok(0)
+            // (std maps ERROR_NO_DATA to a zero-length read) rather than EOF.
+            // Only `was_draining` (observed BEFORE `read`) guarantees that
+            // every pre-`finish()` byte was already in the pipe before `read`.
+            Ok(0) => {
+                if was_draining {
+                    return Ok(());
+                }
+                if !draining.load(Ordering::SeqCst) {
+                    on_idle();
+                }
+            }
+            Ok(size) => {
+                if write_all_checked(real, &buffer[..size]).is_err() {
+                    return Err(());
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) if is_would_block(&error) => {
+                if was_draining {
+                    return Ok(());
+                }
+                if !draining.load(Ordering::SeqCst) {
+                    on_idle();
+                }
+            }
+            Err(_) => return Ok(()),
+        }
+    }
+}
+
+#[cfg(any(windows, test))]
+fn write_all_checked<W: std::io::Write>(real: &mut W, mut data: &[u8]) -> std::io::Result<()> {
+    while !data.is_empty() {
+        match real.write(data) {
+            Ok(0) => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "stdout write made no progress",
+                ))
+            }
+            Ok(written) => data = &data[written..],
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::drain_pipe_loop;
+    use std::io::{self, Read};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    struct RacingPipeReader {
+        draining: Arc<AtomicBool>,
+        payload: Vec<u8>,
+        empty_kind: EmptyReadKind,
+        stage: usize,
+    }
+
+    #[derive(Clone, Copy)]
+    enum EmptyReadKind {
+        ZeroLen,
+        WouldBlock,
+    }
+
+    impl Read for RacingPipeReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            match self.stage {
+                0 => {
+                    // Simulate the exact TOCTOU window: the pipe is empty
+                    // when `read()` runs, and BEFORE `read()` returns to the
+                    // loop's post-read branch, the main thread writes the
+                    // payload and sets `draining = true`.
+                    self.stage = 1;
+                    self.draining.store(true, Ordering::SeqCst);
+                    match self.empty_kind {
+                        EmptyReadKind::ZeroLen => Ok(0),
+                        EmptyReadKind::WouldBlock => {
+                            Err(io::Error::new(io::ErrorKind::WouldBlock, "pipe empty"))
+                        }
+                    }
+                }
+                1 => {
+                    self.stage = 2;
+                    let n = self.payload.len().min(buf.len());
+                    buf[..n].copy_from_slice(&self.payload[..n]);
+                    Ok(n)
+                }
+                _ => match self.empty_kind {
+                    EmptyReadKind::ZeroLen => Ok(0),
+                    EmptyReadKind::WouldBlock => {
+                        Err(io::Error::new(io::ErrorKind::WouldBlock, "pipe empty"))
+                    }
+                },
+            }
+        }
+    }
+
+    #[test]
+    fn production_drain_loop_forwards_bytes_written_during_zero_len_empty_read() {
+        let draining = Arc::new(AtomicBool::new(false));
+        let mut reader = RacingPipeReader {
+            draining: Arc::clone(&draining),
+            payload: b"echo before\n".to_vec(),
+            empty_kind: EmptyReadKind::ZeroLen,
+            stage: 0,
+        };
+        let mut out = Vec::new();
+        let res = drain_pipe_loop(
+            &mut reader,
+            &mut out,
+            &draining,
+            64,
+            |e| e.kind() == io::ErrorKind::WouldBlock,
+            || {},
+        );
+        assert!(res.is_ok());
+        assert_eq!(out, b"echo before\n");
+    }
+
+    #[test]
+    fn production_drain_loop_forwards_bytes_written_during_would_block_read() {
+        let draining = Arc::new(AtomicBool::new(false));
+        let mut reader = RacingPipeReader {
+            draining: Arc::clone(&draining),
+            payload: b"echo before\n".to_vec(),
+            empty_kind: EmptyReadKind::WouldBlock,
+            stage: 0,
+        };
+        let mut out = Vec::new();
+        let res = drain_pipe_loop(
+            &mut reader,
+            &mut out,
+            &draining,
+            64,
+            |e| e.kind() == io::ErrorKind::WouldBlock,
+            || {},
+        );
+        assert!(res.is_ok());
+        assert_eq!(out, b"echo before\n");
+    }
 }
