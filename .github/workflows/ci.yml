@@ -655,6 +655,29 @@ jobs:
             exit 1
           fi
 
+      # CI preview artifact (owner request, 2027-01-01): package the
+      # smoke-gated binary so it can be downloaded from this run's
+      # Artifacts section without cutting a release. Preview shape
+      # only -- the released musl tarballs ship via release.yml
+      # (PR #1522).
+      - name: Package musl preview tarball (x86_64)
+        run: |
+          set -euo pipefail
+          name="niubash-musl-preview-x86_64"
+          stage="dist/$name"
+          mkdir -p "$stage"
+          cp "target/x86_64-unknown-linux-musl/release/niu" "$stage/niu"
+          cp README.md LICENSE "$stage/"
+          tar -czf "dist/$name.tar.gz" -C dist "$name"
+          tar -tzf "dist/$name.tar.gz"
+
+      - name: Upload musl preview artifact (x86_64)
+        uses: actions/upload-artifact@v7
+        with:
+          name: niubash-musl-preview-x86_64
+          path: dist/niubash-musl-preview-x86_64.tar.gz
+          retention-days: 90
+
 
   # aarch64 musl smoke gate: the job above proves the static-musl shape
   # on x86_64; this is the same gate for aarch64-unknown-linux-musl, the
@@ -760,6 +783,27 @@ jobs:
             printf '%s\n' "$out" >&2
             exit 1
           fi
+
+      # CI preview artifact (owner request, 2027-01-01): same as the
+      # x86_64 musl leg above -- package the smoke-gated binary for
+      # download from this run's Artifacts section, no release cut.
+      - name: Package musl preview tarball (aarch64)
+        run: |
+          set -euo pipefail
+          name="niubash-musl-preview-aarch64"
+          stage="dist/$name"
+          mkdir -p "$stage"
+          cp "target/aarch64-unknown-linux-musl/release/niu" "$stage/niu"
+          cp README.md LICENSE "$stage/"
+          tar -czf "dist/$name.tar.gz" -C dist "$name"
+          tar -tzf "dist/$name.tar.gz"
+
+      - name: Upload musl preview artifact (aarch64)
+        uses: actions/upload-artifact@v7
+        with:
+          name: niubash-musl-preview-aarch64
+          path: dist/niubash-musl-preview-aarch64.tar.gz
+          retention-days: 90
 
   # Windows-GNU link gate (niubash#999). No `runs-on` leg above produces a
   # MinGW PE: the Windows jobs build x86_64-pc-windows-msvc, so the
