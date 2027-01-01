@@ -107,6 +107,7 @@ fn run_niu_with_input(
         .current_dir(cwd)
         .env("HOME", home)
         .env("USERPROFILE", home)
+        .env_remove("NIU_COMPLETION_CACHE_DIR")
         .env_remove("SSH_CLIENT")
         .env_remove("SSH2_CLIENT")
         .env_remove("BASH_ENV")
@@ -133,6 +134,23 @@ fn run_niu_with_input(
             .unwrap();
     }
     child.wait_with_output().unwrap()
+}
+
+#[test]
+fn noninteractive_startup_leaves_home_globs_unchanged() {
+    let script = "shopt -s dotglob; echo *\n";
+    for args in [&["case.sh"][..], &["--", "case.sh"], &["-c", script]] {
+        let fixture = Fixture::new("home-glob");
+        let home = fixture.path();
+        std::fs::write(home.join("case.sh"), script).unwrap();
+        std::fs::create_dir(home.join("d")).unwrap();
+
+        let out = run_niu(args, home, home, &[]);
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {out:?}");
+        assert!(out.stderr.is_empty(), "{args:?}: {out:?}");
+        assert_eq!(out.stdout, b"case.sh d\n", "{args:?}");
+        assert!(!home.join(".niubash").exists(), "{args:?}");
+    }
 }
 
 #[test]

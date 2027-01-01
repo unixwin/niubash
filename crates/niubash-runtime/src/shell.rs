@@ -1066,10 +1066,6 @@ impl Shell {
         if mode == StartupMode::Editor {
             let mut s = completion_state.lock().unwrap();
             s.load_completion_dirs(&config.completion_dirs);
-        } else if mode == StartupMode::Command {
-            // Startup files can observe the cache directory created by
-            // ExternalCompletionPlugin::new even before any editor query.
-            let _ = crate::completion::external::resolve_cache_dir();
         }
 
         let native_widgets = config.native_widgets.clone();
@@ -2629,6 +2625,12 @@ impl Shell {
         // every generation.
         if self.respawned_child {
             return None;
+        }
+        // Interactive rc files (including -C) can rely on an explicitly
+        // configured cache directory even without an editor. Ordinary
+        // scripts must leave HOME untouched.
+        if std::env::var_os("NIU_COMPLETION_CACHE_DIR").is_some() {
+            let _ = crate::completion::external::resolve_cache_dir();
         }
         // niubash#180 baseline: this session sources the current rc right
         // now, so a marker left by a setup that ran before this session
