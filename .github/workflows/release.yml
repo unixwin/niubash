@@ -1237,11 +1237,14 @@ jobs:
           # cross-target-smoke does, so a silent re-link against the
           # runner's glibc can never ship as the "musl" tarball.
           if [[ "${{ matrix.rust_target }}" == *musl* ]]; then
-            if ldd "$bin" 2>&1 | grep -qi 'not a dynamic executable\|statically linked'; then
-              ldd "$bin" 2>&1 | head -1
+            # Capture first, as in ci.yml: ldd exits non-zero on a
+            # static binary and pipefail would misreport it (PR #1521).
+            ldd_out="$(ldd "$bin" 2>&1 || true)"
+            if grep -qi 'not a dynamic executable\|statically linked' <<<"$ldd_out"; then
+              head -1 <<<"$ldd_out"
             else
               echo "musl binary is dynamically linked:" >&2
-              ldd "$bin" >&2
+              printf '%s\n' "$ldd_out" >&2
               exit 1
             fi
           fi
