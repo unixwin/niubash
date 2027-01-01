@@ -305,21 +305,32 @@ mod imp {
             unsafe { std::mem::ManuallyDrop::new(File::from_raw_handle(real_handle as RawHandle)) };
         let mut buffer = vec![0_u8; PUMP_CHUNK_BYTES];
         loop {
+            // Sample `draining` BEFORE reading from the NOWAIT pipe:
+            // if the main thread writes bytes and then calls `finish()`
+            // (setting `draining = true`) in the window after our `read()`
+            // returned empty and before our `draining.load()`, checking
+            // `draining` only *after* an empty read would break out of the
+            // loop while those bytes are still unread in the pipe — which
+            // surfaces as empty stdout with the real exit code (e.g.
+            // `pretty_print_parse_error_output_survives_exit_repeatedly`
+            // on Windows). Sampling before `read()` guarantees that when
+            // `was_draining` is true, every byte flushed before `finish()`
+            // is already in the kernel pipe before `read()` runs, so an
+            // empty read is genuinely drained.
+            let was_draining = draining.load(Ordering::SeqCst);
             match read.read(&mut buffer) {
                 // A NOWAIT read on a momentarily empty pipe surfaces as
                 // Ok(0) — std maps ERROR_NO_DATA to a zero-length read —
-                // NOT as an EOF signal. Only `draining` distinguishes
-                // "empty for now" from "empty for good": before
-                // `finish`, poll again (a live writer — at minimum the
-                // shell itself — always exists then); once draining,
-                // empty means every byte written before `finish` has
-                // been forwarded, so stop (the error-form arm below is
-                // the same condition kept defensively).
+                // NOT as an EOF signal. Only `was_draining` (observed
+                // BEFORE `read`) distinguishes "empty for now" from
+                // "empty for good".
                 Ok(0) => {
-                    if draining.load(Ordering::SeqCst) {
+                    if was_draining {
                         break;
                     }
-                    std::thread::sleep(Duration::from_millis(1));
+                    if !draining.load(Ordering::SeqCst) {
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
                 }
                 Ok(size) => {
                     if write_all(&mut real, &buffer[..size]).is_err() {
@@ -332,18 +343,15 @@ mod imp {
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
                 Err(error) if is_would_block(&error) => {
                     // NOWAIT read on a momentarily empty pipe (error
-                    // form of the Ok(0) case above). Before
-                    // `finish`, just poll again — more output may come.
-                    // Once draining, empty means every byte written
-                    // before `finish` has been forwarded (foreground
-                    // writers are all awaited by then, so their bytes
-                    // are already in the pipe): stop instead of waiting
-                    // for an EOF that background descendants may
-                    // postpone forever (niubash#1122).
-                    if draining.load(Ordering::SeqCst) {
+                    // form of the Ok(0) case above). Same load-before-read
+                    // invariant: break only if `draining` was already true
+                    // before `read()` ran (niubash#1122).
+                    if was_draining {
                         break;
                     }
-                    std::thread::sleep(Duration::from_millis(1));
+                    if !draining.load(Ordering::SeqCst) {
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
                 }
                 Err(_) => break,
             }
@@ -402,6 +410,10 @@ mod imp {
         let Some(state) = PUMP.lock().ok().and_then(|mut slot| slot.take()) else {
             return;
         };
+        // Flush any buffered Rust stdout bytes into the wrapper pipe before
+        // publishing `draining = true` so the pump's load-before-read drain
+        // is guaranteed to observe them.
+        let _ = io::stdout().flush();
         state.draining.store(true, Ordering::SeqCst);
         unsafe {
             CloseHandle(state.write_handle as Handle);
@@ -424,4 +436,55 @@ pub fn finish() {}
 pub fn finish_and_exit(code: i32) -> ! {
     finish();
     std::process::exit(code)
+}
+
+/// Pure drain-decision helper mirrored by `imp::pump_loop`:
+/// given whether `draining` was ALREADY true *before* the non-blocking read
+/// returned empty (`Ok(0)` or `WouldBlock`/`ERROR_NO_DATA`), returns `true`
+/// iff the pump may stop.
+#[cfg(test)]
+fn should_stop_on_empty_read(was_draining_before_read: bool) -> bool {
+    was_draining_before_read
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_stop_on_empty_read;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// Simulates the exact TOCTOU interleaving that caused empty stdout on
+    /// Windows (`pretty_print_parse_error_output_survives_exit_repeatedly`):
+    /// 1. Pump samples `was_draining = false` before `read()`.
+    /// 2. `read()` returns empty (pipe not written yet).
+    /// 3. Main thread writes `"echo before\n"` and sets `draining = true`.
+    /// 4. Pump must NOT stop on that empty read; it must loop, sample
+    ///    `was_draining = true`, drain `"echo before\n"`, and only stop on
+    ///    the subsequent empty read.
+    #[test]
+    fn drain_does_not_drop_bytes_written_between_empty_read_and_draining_flag() {
+        let draining = AtomicBool::new(false);
+        let mut pipe_buf: Vec<u8> = Vec::new();
+        let mut forwarded: Vec<u8> = Vec::new();
+        let mut writer_ran = false;
+
+        loop {
+            let was_draining = draining.load(Ordering::SeqCst);
+            if pipe_buf.is_empty() {
+                // Inject the race window: main thread writes and sets draining
+                // AFTER `read()` saw empty, BEFORE the post-read check.
+                if !writer_ran {
+                    writer_ran = true;
+                    pipe_buf.extend_from_slice(b"echo before\n");
+                    draining.store(true, Ordering::SeqCst);
+                }
+                if should_stop_on_empty_read(was_draining) {
+                    break;
+                }
+            } else {
+                forwarded.append(&mut pipe_buf);
+            }
+        }
+
+        assert_eq!(forwarded, b"echo before\n");
+    }
 }
