@@ -619,11 +619,15 @@ jobs:
 
           # The whole point: prove it is actually static, not silently
           # linked against the runner's glibc.
-          if ldd "$bin" 2>&1 | grep -qi 'not a dynamic executable\|statically linked'; then
-            ldd "$bin" 2>&1 | head -1
+          # Capture ldd's output first: ldd exits non-zero on a static
+          # binary, so piping it under `set -o pipefail` misreports a
+          # static binary as dynamically linked (arm64 runner, PR #1521).
+          ldd_out="$(ldd "$bin" 2>&1 || true)"
+          if grep -qi 'not a dynamic executable\|statically linked' <<<"$ldd_out"; then
+            head -1 <<<"$ldd_out"
           else
             echo "musl binary is dynamically linked:" >&2
-            ldd "$bin" >&2
+            printf '%s\n' "$ldd_out" >&2
             exit 1
           fi
 
@@ -748,11 +752,15 @@ jobs:
 
           # The whole point: prove it is actually static, not silently
           # linked against the runner's glibc.
-          if ldd "$bin" 2>&1 | grep -qi 'not a dynamic executable\|statically linked'; then
-            ldd "$bin" 2>&1 | head -1
+          # Capture ldd's output first: ldd exits non-zero on a static
+          # binary, so piping it under `set -o pipefail` misreports a
+          # static binary as dynamically linked (arm64 runner, PR #1521).
+          ldd_out="$(ldd "$bin" 2>&1 || true)"
+          if grep -qi 'not a dynamic executable\|statically linked' <<<"$ldd_out"; then
+            head -1 <<<"$ldd_out"
           else
             echo "musl binary is dynamically linked:" >&2
-            ldd "$bin" >&2
+            printf '%s\n' "$ldd_out" >&2
             exit 1
           fi
 
