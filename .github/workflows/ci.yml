@@ -450,6 +450,11 @@ jobs:
   # `aarch64-unknown-linux-ohos` is Tier 2 with host tools, so no external
   # OpenHarmony SDK / clang wrapper is needed for a check-only build.
   #
+  # `aarch64-unknown-linux-musl` runs on the native arm64 runner
+  # (ubuntu-22.04-arm), where musl-tools provides a native aarch64
+  # musl-gcc — the same provisioning shape as the x86_64 musl leg, with
+  # no cross toolchain to fetch and no glibc headers in the loop.
+  #
   # niubash#827: these targets are compile-only, and there is no Android
   # device/emulator lane in CI, so the interactive PTY gate cannot
   # execute for Android here. The interim Android gate is the Termux
@@ -457,16 +462,25 @@ jobs:
   # tests/issue827_pty_gate.rs scenario list by hand.
   cross-target-check:
     name: cross-target-check (${{ matrix.target }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - x86_64-unknown-linux-musl
-          - aarch64-unknown-linux-ohos
-          - aarch64-linux-android
-          - armv7-linux-androideabi
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          # Native arm64 runner: musl-tools there provides a native
+          # aarch64 musl-gcc (see the provisioning step below), so this
+          # leg needs no downloaded cross toolchain.
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-22.04-arm
+          - target: aarch64-unknown-linux-ohos
+            os: ubuntu-latest
+          - target: aarch64-linux-android
+            os: ubuntu-latest
+          - target: armv7-linux-androideabi
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.2.2
 
@@ -486,11 +500,13 @@ jobs:
       # Provision the target C compiler for cc-rs build scripts. rubash
       # enables signal-hook's `extended-siginfo`, whose build script
       # compiles a C file for the *target* via cc-rs; cc-rs's default
-      # tool names (`x86_64-linux-musl-gcc`, `aarch64-linux-android-clang`,
-      # `arm-linux-androideabi-clang`) exist nowhere on the runner, so the
-      # musl/android legs died with ToolNotFound before ever reaching
-      # rustc. The ohos leg needs nothing: Tier 2 with host tools, the
-      # host cc serves it.
+      # tool names (`x86_64-linux-musl-gcc`, `aarch64-linux-musl-gcc`,
+      # `aarch64-linux-android-clang`, `arm-linux-androideabi-clang`)
+      # exist nowhere on the runner, so the musl/android legs died with
+      # ToolNotFound before ever reaching rustc. The ohos leg needs
+      # nothing: Tier 2 with host tools, the host cc serves it. Each musl
+      # leg runs on its target's native runner, so one `musl-gcc` name
+      # serves both — only the cc-rs env var differs.
       - name: Provision target C compiler (cc-rs build scripts)
         shell: bash
         run: |
@@ -500,6 +516,11 @@ jobs:
               sudo apt-get update
               sudo apt-get install -y musl-tools
               echo "CC_x86_64_unknown_linux_musl=musl-gcc" >> "$GITHUB_ENV"
+              ;;
+            aarch64-unknown-linux-musl)
+              sudo apt-get update
+              sudo apt-get install -y musl-tools
+              echo "CC_aarch64_unknown_linux_musl=musl-gcc" >> "$GITHUB_ENV"
               ;;
             aarch64-linux-android|armv7-linux-androideabi)
               ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
@@ -634,6 +655,111 @@ jobs:
             exit 1
           fi
 
+
+  # aarch64 musl smoke gate: the job above proves the static-musl shape
+  # on x86_64; this is the same gate for aarch64-unknown-linux-musl, the
+  # second musl target the release pipeline ships (release.yml
+  # build-linux). It runs on the native arm64 runner (ubuntu-22.04-arm):
+  # musl-tools there provides a native aarch64 musl-gcc for the cc-rs
+  # build scripts, and the static aarch64 binary executes natively, so
+  # this is the full honest gate — build --release, the static
+  # assertion, and the same four checks as the x86_64 musl leg — not a
+  # compile-only check.
+  cross-target-smoke-aarch64:
+    name: cross-target-smoke (aarch64-unknown-linux-musl)
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Checkout rubash path dependency
+        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1.11
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          target: aarch64-unknown-linux-musl
+          rustflags: ""
+
+      # No `cargo update -p rubash` under the [patch] override, same as the
+      # other jobs: the sibling clone is already latest master.
+
+      # Same cc-rs provisioning as cross-target-check (aarch64 musl leg):
+      # without it, signal-hook's build script fails with ToolNotFound for
+      # `aarch64-linux-musl-gcc` before the release build starts. On this
+      # arm64 runner, musl-tools' musl-gcc IS the native aarch64 musl
+      # compiler, so no cross toolchain is needed.
+      - name: Provision musl C compiler (cc-rs build scripts)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          echo "CC_aarch64_unknown_linux_musl=musl-gcc" >> "$GITHUB_ENV"
+
+      - name: Pin rubash revision
+        id: rubash
+        run: |
+          if [ ! -d ../rubash ]; then
+            echo "rubash checkout missing at ../rubash" >&2
+            exit 1
+          fi
+          revision="$(git -C ../rubash rev-parse --short=12 HEAD)"
+          if [ -z "$revision" ]; then
+            echo "could not resolve rubash revision" >&2
+            exit 1
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Build niubash (musl, release)
+        run: cargo build --locked --release --target aarch64-unknown-linux-musl
+
+      # Same four checks as the x86_64 musl leg above (and as build-linux
+      # in release.yml), against the binary this job just built. The
+      # --version check reads the version from Cargo.toml rather than a
+      # release tag -- there is no tag in CI.
+      - name: "Smoke-test the musl binary (gate: no smoke, no trust)"
+        run: |
+          set -euo pipefail
+          bin="target/aarch64-unknown-linux-musl/release/niu"
+          test -x "$bin"
+
+          # The whole point: prove it is actually static, not silently
+          # linked against the runner's glibc.
+          if ldd "$bin" 2>&1 | grep -qi 'not a dynamic executable\|statically linked'; then
+            ldd "$bin" 2>&1 | head -1
+          else
+            echo "musl binary is dynamically linked:" >&2
+            ldd "$bin" >&2
+            exit 1
+          fi
+
+          # 1) --version names this crate version and the pinned engine rev.
+          version="$(grep -m1 -E '^version[[:space:]]*=' Cargo.toml | sed -E 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/')"
+          out="$("$bin" --version)"
+          printf '%s\n' "$out"
+          grep -qF "Niubash $version " <<<"$out"
+          grep -qF "rubash   git ${{ steps.rubash.outputs.revision }}" <<<"$out"
+
+          # 2) one-shot engine execution
+          out="$("$bin" -c 'echo ok')"
+          [ "$out" = "ok" ]
+
+          # 3) external commands + pipeline through native coreutils
+          out="$(printf 'a\nb\n' | "$bin" -c 'sort | head -1')"
+          [ "$out" = "a" ]
+
+          # 4) plugin stack offline check: empty spec, isolated HOME --
+          #    must exit 0 with zero output and touch no network.
+          mkdir -p "$RUNNER_TEMP/smoke-home"
+          printf '{}' > "$RUNNER_TEMP/smoke-plugins.json"
+          out="$(HOME="$RUNNER_TEMP/smoke-home" \
+            NIU_PLUGIN_SPEC="$RUNNER_TEMP/smoke-plugins.json" \
+            "$bin" plugin sync --bootstrap 2>&1)"
+          if [ -n "$out" ]; then
+            echo "plugin sync --bootstrap was not quiet on empty spec:" >&2
+            printf '%s\n' "$out" >&2
+            exit 1
+          fi
 
   # Windows-GNU link gate (niubash#999). No `runs-on` leg above produces a
   # MinGW PE: the Windows jobs build x86_64-pc-windows-msvc, so the
