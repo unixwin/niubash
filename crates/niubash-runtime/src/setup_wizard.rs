@@ -763,6 +763,78 @@ fn adopt_installed_sources_into_spec(lang: Lang) {
 // contract covers it identically (niubash#647: there is no trust step
 // anywhere in this flow — installed sources list their themes directly).
 
+/// Run the post-install flow: the theme gallery built from the freshly
+/// installed sources. On a pick the rc is rewritten through the same
+/// [`write_rc_and_mark_done`] path as a Q1 pick — under create-only the
+/// slot is occupied by then (the Apply write just created the rc, or it
+/// pre-existed), so the theme-ful proposal parks as the candidates
+/// sample, and the caller folds the returned `(name, source_id, parked
+/// sample)` into the journal so the undo receipt covers that sample
+/// too (niubash#1077).
+///
+/// Returns `None` when nothing changed (skipped, no gallery). Ctrl-C
+/// after Apply does NOT cancel the wizard: state was already written, so
+/// the run still lands on the finish screen with its undo receipts — the
+/// flow prints a skip note instead.
+fn run_post_install_theme_pick(
+    io: &mut WizardIo,
+    lang: Lang,
+    home: &std::path::Path,
+    fresh_ids: &[String],
+    cfg: &mut WizardConfig,
+) -> Option<(String, String, Option<PathBuf>)> {
+    let t = lang;
+    let gallery = theme_gallery();
+    if gallery.entries.is_empty() {
+        println!();
+        println!(
+            "  {}",
+            fill(
+                t.tr("no themes appeared from {} — pick later with `niu plugin enable <theme>`"),
+                &[&fresh_ids.join(", ")]
+            )
+        );
+        return None;
+    }
+
+    // The rc the wizard wrote at Apply time has no theme block, so the
+    // "current" the Skip option describes is the default look.
+    match ask_theme_question(io, &t, &gallery, &ThemePick::Keep) {
+        Some(ThemePick::External { name, source_id }) => {
+            cfg.theme = name.clone();
+            cfg.theme_source_id = Some(source_id.clone());
+            // Same write path as a Q1 pick: the guarded activation block
+            // lands through generate_rc/write_rc_and_mark_done, so undo
+            // (`niu plugin disable <theme>`) and rollback cover it. The
+            // write's outcome is NOT discarded (niubash#1077): against
+            // the now-occupied slot it parks the theme-ful proposal as
+            // the candidates sample, and that sample is part of this
+            // run's writes — the caller folds it into the journal.
+            let parked_sample = match write_rc_and_mark_done(home, cfg, lang) {
+                Ok(RcWrite::ExistingKept(sample)) => Some(sample),
+                _ => None,
+            };
+            // And the spec claim moves with it (niubash#168) — same reason
+            // as the Q1 path: rc and spec must not disagree about who owns
+            // the theme.
+            record_theme_pick_in_spec(&ThemePick::External {
+                name: name.clone(),
+                source_id: source_id.clone(),
+            });
+            Some((name, source_id, parked_sample))
+        }
+        Some(ThemePick::Keep) => None,
+        None => {
+            println!();
+            println!(
+                "  \u{23ed}\u{fe0f}  {}",
+                t.tr("Theme pick skipped — this run's summary follows")
+            );
+            None
+        }
+    }
+}
+
 /// Build the rc configuration from the wizard answers. Skip paths mirror the
 /// previous rc verbatim (theme lines omitted, plugin selection re-emitted),
 /// and opting into completions only ever *adds* packs.
