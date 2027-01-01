@@ -185,9 +185,20 @@ pub fn render_theme(request: &ThemePreviewRequest) -> PreviewOutcome {
         command.env_remove(var);
     }
 
+    // Theme commands inherit the render's pipes. Give the preview its own
+    // process group/job so a timeout can stop those writers too.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    let job = super::sources::kill_on_close_job();
     let spawned = command.spawn();
     let mut child = match spawned {
         Ok(child) => {
+            #[cfg(windows)]
+            job.assign(&child);
             crate::console_guard::adopt_orphan_console(child.id());
             child
         }
@@ -217,41 +228,49 @@ pub fn render_theme(request: &ThemePreviewRequest) -> PreviewOutcome {
     });
 
     let deadline = Instant::now() + RENDER_TIMEOUT;
-    let mut timed_out = false;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if Instant::now() >= deadline => {
-                timed_out = true;
-                break None;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
-            Err(err) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                cleanup_sandbox(&sandbox);
-                return PreviewOutcome::Unavailable(format!("render failed: {err}"));
+    // Both pipe EOFs and child exit must fit the same deadline. Defer
+    // reaping until the readers finish so the group ID stays reserved
+    // even if niu exits first and a background command holds a pipe.
+    let result = loop {
+        if stdout_thread.is_finished() && stderr_thread.is_finished() {
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(status),
+                Ok(None) => {}
+                Err(err) => break Err(format!("render failed: {err}")),
             }
         }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break Err(format!(
+                "render timed out after {}ms",
+                RENDER_TIMEOUT.as_millis()
+            ));
+        }
+        std::thread::sleep(remaining.min(Duration::from_millis(20)));
     };
 
-    // Kill BEFORE draining the pipes: the readers finish only at pipe EOF,
-    // and a still-running child holds the pipes open — joining first would
-    // wait out the whole child runtime instead of the bound.
-    if timed_out {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
+    let status = match result {
+        Ok(status) => status,
+        Err(reason) => {
+            #[cfg(unix)]
+            // SAFETY: process_group(0) made this unreaped child the leader
+            // of a private group, distinct from the caller's group.
+            unsafe {
+                libc::killpg(child.id() as libc::pid_t, libc::SIGKILL);
+            }
+            #[cfg(windows)]
+            drop(job);
+            let _ = child.kill();
+            let _ = child.wait();
+            // Never join on failure: a writer outside the group/job can
+            // still hold a pipe open, and its output is no longer needed.
+            cleanup_sandbox(&sandbox);
+            return PreviewOutcome::Unavailable(reason);
+        }
+    };
     let stdout_bytes = stdout_thread.join().unwrap_or_default();
     let stderr_bytes = stderr_thread.join().unwrap_or_default();
     cleanup_sandbox(&sandbox);
-
-    let Some(status) = status else {
-        return PreviewOutcome::Unavailable(format!(
-            "render timed out after {}ms",
-            RENDER_TIMEOUT.as_millis()
-        ));
-    };
 
     let Some(rendered) = extract_rendered_ps1(&stdout_bytes) else {
         if !status.success() {

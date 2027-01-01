@@ -196,7 +196,7 @@ impl Drop for JobGuard {
 }
 
 #[cfg(windows)]
-fn kill_on_close_job() -> JobGuard {
+pub(super) fn kill_on_close_job() -> JobGuard {
     use windows_sys::Win32::System::JobObjects::{
         CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
