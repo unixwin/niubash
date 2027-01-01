@@ -148,7 +148,7 @@ mod imp {
         BROKEN_STDOUT_DIAGNOSTIC, BROKEN_STDOUT_EXIT_CODE, RESPAWNED_BROKEN_PIPE_EXIT_CODE,
     };
     use std::fs::File;
-    use std::io::{self, Read, Write};
+    use std::io::{self, Write};
     use std::os::windows::io::{FromRawHandle, RawHandle};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{self, Receiver, Sender};
@@ -303,58 +303,20 @@ mod imp {
     ) {
         let mut real: std::mem::ManuallyDrop<File> =
             unsafe { std::mem::ManuallyDrop::new(File::from_raw_handle(real_handle as RawHandle)) };
-        let mut buffer = vec![0_u8; PUMP_CHUNK_BYTES];
-        loop {
-            // Sample `draining` BEFORE reading from the NOWAIT pipe:
-            // if the main thread writes bytes and then calls `finish()`
-            // (setting `draining = true`) in the window after our `read()`
-            // returned empty and before our `draining.load()`, checking
-            // `draining` only *after* an empty read would break out of the
-            // loop while those bytes are still unread in the pipe — which
-            // surfaces as empty stdout with the real exit code (e.g.
-            // `pretty_print_parse_error_output_survives_exit_repeatedly`
-            // on Windows). Sampling before `read()` guarantees that when
-            // `was_draining` is true, every byte flushed before `finish()`
-            // is already in the kernel pipe before `read()` runs, so an
-            // empty read is genuinely drained.
-            let was_draining = draining.load(Ordering::SeqCst);
-            match read.read(&mut buffer) {
-                // A NOWAIT read on a momentarily empty pipe surfaces as
-                // Ok(0) — std maps ERROR_NO_DATA to a zero-length read —
-                // NOT as an EOF signal. Only `was_draining` (observed
-                // BEFORE `read`) distinguishes "empty for now" from
-                // "empty for good".
-                Ok(0) => {
-                    if was_draining {
-                        break;
-                    }
-                    if !draining.load(Ordering::SeqCst) {
-                        std::thread::sleep(Duration::from_millis(1));
-                    }
-                }
-                Ok(size) => {
-                    if write_all(&mut real, &buffer[..size]).is_err() {
-                        if respawned_child {
-                            std::process::exit(RESPAWNED_BROKEN_PIPE_EXIT_CODE);
-                        }
-                        report_and_exit();
-                    }
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) if is_would_block(&error) => {
-                    // NOWAIT read on a momentarily empty pipe (error
-                    // form of the Ok(0) case above). Same load-before-read
-                    // invariant: break only if `draining` was already true
-                    // before `read()` ran (niubash#1122).
-                    if was_draining {
-                        break;
-                    }
-                    if !draining.load(Ordering::SeqCst) {
-                        std::thread::sleep(Duration::from_millis(1));
-                    }
-                }
-                Err(_) => break,
+        if super::drain_pipe_loop(
+            &mut *read,
+            &mut *real,
+            &draining,
+            PUMP_CHUNK_BYTES,
+            is_would_block,
+            || std::thread::sleep(Duration::from_millis(1)),
+        )
+        .is_err()
+        {
+            if respawned_child {
+                std::process::exit(RESPAWNED_BROKEN_PIPE_EXIT_CODE);
             }
+            report_and_exit();
         }
         let _ = done.send(());
     }
@@ -366,23 +328,6 @@ mod imp {
     fn is_would_block(error: &io::Error) -> bool {
         error.kind() == io::ErrorKind::WouldBlock
             || error.raw_os_error() == Some(ERROR_NO_DATA as i32)
-    }
-
-    fn write_all(real: &mut File, mut data: &[u8]) -> io::Result<()> {
-        while !data.is_empty() {
-            match real.write(data) {
-                Ok(0) => {
-                    return Err(io::Error::new(
-                        io::ErrorKind::WriteZero,
-                        "stdout write made no progress",
-                    ))
-                }
-                Ok(written) => data = &data[written..],
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(())
     }
 
     fn report_and_exit() -> ! {
@@ -438,53 +383,177 @@ pub fn finish_and_exit(code: i32) -> ! {
     std::process::exit(code)
 }
 
-/// Pure drain-decision helper mirrored by `imp::pump_loop`:
-/// given whether `draining` was ALREADY true *before* the non-blocking read
-/// returned empty (`Ok(0)` or `WouldBlock`/`ERROR_NO_DATA`), returns `true`
-/// iff the pump may stop.
-#[cfg(test)]
-fn should_stop_on_empty_read(was_draining_before_read: bool) -> bool {
-    was_draining_before_read
+/// Core NOWAIT pipe drain loop shared between Windows production (`imp::pump_loop`)
+/// and cross-platform regression tests.
+///
+/// Samples `draining` **before** each `read()` so bytes written and flushed
+/// before `finish()` sets `draining = true` can never be dropped by a
+/// check-after-empty-read TOCTOU race. Returns `Err(())` only when writing
+/// to `real` fails (downstream reader gone).
+#[cfg(any(windows, test))]
+fn drain_pipe_loop<R, W, F, Idle>(
+    read: &mut R,
+    real: &mut W,
+    draining: &std::sync::atomic::AtomicBool,
+    chunk_bytes: usize,
+    is_would_block: F,
+    mut on_idle: Idle,
+) -> Result<(), ()>
+where
+    R: std::io::Read,
+    W: std::io::Write,
+    F: Fn(&std::io::Error) -> bool,
+    Idle: FnMut(),
+{
+    use std::sync::atomic::Ordering;
+
+    let mut buffer = vec![0_u8; chunk_bytes];
+    loop {
+        let was_draining = draining.load(Ordering::SeqCst);
+        match read.read(&mut buffer) {
+            // A NOWAIT read on a momentarily empty pipe surfaces as Ok(0)
+            // (std maps ERROR_NO_DATA to a zero-length read) rather than EOF.
+            // Only `was_draining` (observed BEFORE `read`) guarantees that
+            // every pre-`finish()` byte was already in the pipe before `read`.
+            Ok(0) => {
+                if was_draining {
+                    return Ok(());
+                }
+                if !draining.load(Ordering::SeqCst) {
+                    on_idle();
+                }
+            }
+            Ok(size) => {
+                if write_all_checked(real, &buffer[..size]).is_err() {
+                    return Err(());
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) if is_would_block(&error) => {
+                if was_draining {
+                    return Ok(());
+                }
+                if !draining.load(Ordering::SeqCst) {
+                    on_idle();
+                }
+            }
+            Err(_) => return Ok(()),
+        }
+    }
+}
+
+#[cfg(any(windows, test))]
+fn write_all_checked<W: std::io::Write>(real: &mut W, mut data: &[u8]) -> std::io::Result<()> {
+    while !data.is_empty() {
+        match real.write(data) {
+            Ok(0) => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "stdout write made no progress",
+                ))
+            }
+            Ok(written) => data = &data[written..],
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::should_stop_on_empty_read;
+    use super::drain_pipe_loop;
+    use std::io::{self, Read};
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
 
-    /// Simulates the exact TOCTOU interleaving that caused empty stdout on
-    /// Windows (`pretty_print_parse_error_output_survives_exit_repeatedly`):
-    /// 1. Pump samples `was_draining = false` before `read()`.
-    /// 2. `read()` returns empty (pipe not written yet).
-    /// 3. Main thread writes `"echo before\n"` and sets `draining = true`.
-    /// 4. Pump must NOT stop on that empty read; it must loop, sample
-    ///    `was_draining = true`, drain `"echo before\n"`, and only stop on
-    ///    the subsequent empty read.
-    #[test]
-    fn drain_does_not_drop_bytes_written_between_empty_read_and_draining_flag() {
-        let draining = AtomicBool::new(false);
-        let mut pipe_buf: Vec<u8> = Vec::new();
-        let mut forwarded: Vec<u8> = Vec::new();
-        let mut writer_ran = false;
+    struct RacingPipeReader {
+        draining: Arc<AtomicBool>,
+        payload: Vec<u8>,
+        empty_kind: EmptyReadKind,
+        stage: usize,
+    }
 
-        loop {
-            let was_draining = draining.load(Ordering::SeqCst);
-            if pipe_buf.is_empty() {
-                // Inject the race window: main thread writes and sets draining
-                // AFTER `read()` saw empty, BEFORE the post-read check.
-                if !writer_ran {
-                    writer_ran = true;
-                    pipe_buf.extend_from_slice(b"echo before\n");
-                    draining.store(true, Ordering::SeqCst);
+    #[derive(Clone, Copy)]
+    enum EmptyReadKind {
+        ZeroLen,
+        WouldBlock,
+    }
+
+    impl Read for RacingPipeReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            match self.stage {
+                0 => {
+                    // Simulate the exact TOCTOU window: the pipe is empty
+                    // when `read()` runs, and BEFORE `read()` returns to the
+                    // loop's post-read branch, the main thread writes the
+                    // payload and sets `draining = true`.
+                    self.stage = 1;
+                    self.draining.store(true, Ordering::SeqCst);
+                    match self.empty_kind {
+                        EmptyReadKind::ZeroLen => Ok(0),
+                        EmptyReadKind::WouldBlock => {
+                            Err(io::Error::new(io::ErrorKind::WouldBlock, "pipe empty"))
+                        }
+                    }
                 }
-                if should_stop_on_empty_read(was_draining) {
-                    break;
+                1 => {
+                    self.stage = 2;
+                    let n = self.payload.len().min(buf.len());
+                    buf[..n].copy_from_slice(&self.payload[..n]);
+                    Ok(n)
                 }
-            } else {
-                forwarded.append(&mut pipe_buf);
+                _ => match self.empty_kind {
+                    EmptyReadKind::ZeroLen => Ok(0),
+                    EmptyReadKind::WouldBlock => {
+                        Err(io::Error::new(io::ErrorKind::WouldBlock, "pipe empty"))
+                    }
+                },
             }
         }
+    }
 
-        assert_eq!(forwarded, b"echo before\n");
+    #[test]
+    fn production_drain_loop_forwards_bytes_written_during_zero_len_empty_read() {
+        let draining = Arc::new(AtomicBool::new(false));
+        let mut reader = RacingPipeReader {
+            draining: Arc::clone(&draining),
+            payload: b"echo before\n".to_vec(),
+            empty_kind: EmptyReadKind::ZeroLen,
+            stage: 0,
+        };
+        let mut out = Vec::new();
+        let res = drain_pipe_loop(
+            &mut reader,
+            &mut out,
+            &draining,
+            64,
+            |e| e.kind() == io::ErrorKind::WouldBlock,
+            || {},
+        );
+        assert!(res.is_ok());
+        assert_eq!(out, b"echo before\n");
+    }
+
+    #[test]
+    fn production_drain_loop_forwards_bytes_written_during_would_block_read() {
+        let draining = Arc::new(AtomicBool::new(false));
+        let mut reader = RacingPipeReader {
+            draining: Arc::clone(&draining),
+            payload: b"echo before\n".to_vec(),
+            empty_kind: EmptyReadKind::WouldBlock,
+            stage: 0,
+        };
+        let mut out = Vec::new();
+        let res = drain_pipe_loop(
+            &mut reader,
+            &mut out,
+            &draining,
+            64,
+            |e| e.kind() == io::ErrorKind::WouldBlock,
+            || {},
+        );
+        assert!(res.is_ok());
+        assert_eq!(out, b"echo before\n");
     }
 }
