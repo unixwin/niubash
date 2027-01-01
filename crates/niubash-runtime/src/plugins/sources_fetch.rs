@@ -80,9 +80,8 @@ pub(crate) fn git_clone_bounded(origin: &str, dest: &Path) -> anyhow::Result<()>
 /// that hangs it for minutes — and the verb-level twin: a bad origin used
 /// to hang an explicit `niu plugin add`/`sync` for minutes until the user
 /// killed niu, leaving orphan `git.exe` helpers behind. `status()` has no
-/// timeout; this polls instead. On expiry the whole process tree is killed
-/// (see `kill_on_close_job`) and the error NAMES the origin and budget, so
-/// the report says which source hung.
+/// timeout; this polls instead. On expiry, terminate the Windows job or
+/// Unix process group and report the origin and budget.
 fn run_git_bounded(
     mut command: Command,
     limits: FetchLimits,
@@ -103,6 +102,10 @@ fn run_git_bounded(
     // end terminates everything still running under it.
     crate::console_guard::suppress_orphan_console(&mut command);
     let job = kill_on_close_job();
+    // Put git in its own group at spawn. Otherwise a stalled git-remote-https
+    // can keep the caller's stderr pipe open even after rollback.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut child = command
         .spawn()
         .with_context(|| "failed to run git; is git.exe on PATH?")?;
@@ -150,13 +153,19 @@ fn run_git_bounded(
                     .deadline
                     .is_some_and(|deadline| Instant::now() >= deadline)
                 {
+                    // Signal the group before reaping its leader, while the
+                    // child's PID still identifies our private group.
+                    #[cfg(unix)]
+                    unsafe {
+                        libc::killpg(child.id() as libc::pid_t, libc::SIGKILL);
+                    }
                     let _ = child.kill();
                     let _ = child.wait();
                     anyhow::bail!(
                         "git {subcommand} of '{origin}' timed out after {}s (fetch \
                          budget; `--timeout <seconds>` raises it) — nothing was \
                          installed",
-                        limits.budget.map(|budget| budget.as_secs()).unwrap_or(0)
+                        limits.budget.unwrap_or_default().as_secs_f64()
                     );
                 }
                 std::thread::sleep(POLL);
@@ -228,8 +237,7 @@ fn kill_on_close_job() -> UnixJobGuard {
     UnixJobGuard
 }
 
-/// Non-Windows stand-in: the child kill already takes git down; POSIX
-/// children of a killed git lose their transport when the pipe breaks.
+/// Non-Windows stand-in. Unix sets up the process group before spawning.
 #[cfg(not(windows))]
 pub struct UnixJobGuard;
 
