@@ -713,6 +713,21 @@ fn bash_env_sourced_for_non_interactive_c() {
     assert_eq!(stdout_of(&output), "from_bash_env");
 }
 
+#[test]
+fn bash_env_cannot_shift_the_command_string_line_number() {
+    let fixture = Fixture::new("bashenv-lineno");
+    let env_file = fixture.path().join("agent.env");
+    std::fs::write(&env_file, "echo loaded\n__RUBASH_LINE_OFFSET=40\n").unwrap();
+    let output = run_niu(
+        &["-c", "echo $LINENO"],
+        fixture.path(),
+        &fixture.start,
+        &[("BASH_ENV", env_file.to_string_lossy().into_owned())],
+    );
+    assert_success(&output, "bash env -c");
+    assert_eq!(output.stdout, b"loaded\n1\n");
+}
+
 /// NIU_ENV takes precedence over BASH_ENV (niubash extension).
 #[test]
 fn niu_env_takes_precedence_over_bash_env() {

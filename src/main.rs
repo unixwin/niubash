@@ -1015,6 +1015,15 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
     shell.session_mut().inherit_process_stdin();
 
     if let Some(command) = invocation.command {
+        // Rubash runs a process substitution in a new -c invocation, with
+        // the parent's line number minus one in the child session. Read it
+        // before startup files can assign a variable with the same name.
+        let line_offset = shell
+            .session_mut()
+            .variables()
+            .resolved_value("__RUBASH_LINE_OFFSET")
+            .and_then(|offset| offset.parse().ok())
+            .unwrap_or(0);
         // GNU shell.c: -i sets forced_interactive during option parsing, so
         // `bash -i -c 'cmd'` takes run_startup_files' interactive branch
         // (shell.c:1222: rc file) and never reads BASH_ENV; plain `-c` runs
@@ -1079,7 +1088,7 @@ fn run_shell_invocation(args: &[String]) -> anyhow::Result<()> {
                 .variables()
                 .set("__RUBASH_INTERACTIVE", "1");
         }
-        let code = shell.execute_script(&command)?;
+        let code = shell.execute_script_at_line_offset(&command, line_offset)?;
         niubash_runtime::startup_trace::tick("invocation: execute_script");
         if std::env::var_os(niubash_runtime::plugins::theme_preview::PRINT_RENDERED_PS1_ENV)
             .is_some_and(|value| value == "1")
