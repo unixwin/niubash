@@ -68,7 +68,7 @@ Niubash 能直接调用 Windows 程序，可替代 Git Bash。[Rubash](https://g
 <summary>数字出处</summary>
 
 - [Windows 安装占用](https://github.com/unixwin/niubash/blob/1927b63a9d77aa178cedeb86b24b2457c31ae70d/README.md?plain=1#L120) · 项目实测，Niubash 约 **16 MB**，Git Bash 约 **440 MB**。
-- [Rubash](https://github.com/unixwin/rubash) 以兼容 **Bash 5.3.20** 为目标，通过 [GNU Bash 测试套件 **83/83**](https://unixwin.github.io/niubash/index.html)。
+- [Rubash](https://github.com/unixwin/rubash) 以兼容 **Bash 5.3.20** 为目标，通过 [GNU Bash 测试套件 **83/83**](https://unixwin.github.io/niubash/index.html)。[Niubash 本地验证](docs/planning/bash-upstream-local.md#why-the-readme-says-8383) 按运行脚本计数，共 86 个。
 - 命令层来自 [WinuxCmd](https://github.com/unixwin/WinuxCmd)：GNU coreutils 原生运行，没有模拟层。
 
 </details>

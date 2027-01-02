@@ -77,7 +77,7 @@ For focused debugging, pass one upstream runner name after the script:
 niu -c 'cd C:/path/to/niubash && C:/Progra~1/Git/bin/bash.exe scripts/run-bash-upstream-with-niubash.sh run-alias'
 ```
 
-The gate passes only when it reports:
+The full Niubash gate passes only when it reports the following counts.
 
 ```text
 Total: 86
@@ -144,3 +144,31 @@ In practice:
   script observes them;
 - compare behavioral fixes against focused tests first, broad tests second, and
   the local upstream gate when Bash compatibility is affected.
+
+
+## Why the README says 83/83
+
+The README reports the **Rubash engine** result. Its
+[`true-baseline.sh`](https://github.com/unixwin/rubash/blob/83db5d8587549a0a6efec1c15e0ab5c5b300298b/scripts/true-baseline.sh)
+compares stdout with GNU Bash for 83 top-level `*.tests` files.
+For a **Niubash binary**, require **86/86**. The default
+[`run-bash-upstream-with-niubash.sh`](../../scripts/run-bash-upstream-with-niubash.sh)
+counts top-level `run-*` scripts excluding `run-all`, `run-minimal` and
+`run-gprof`. A focused invocation counts only the runners you supply.
+
+At the [Bash fixture pinned by Rubash 1.5.9](https://github.com/caomengxuan666/bash-source-mirror/tree/9c465866b7d849378369ef700cbe2965aa9691e3/tests),
+78 names match directly. The remaining names explain the difference.
+
+| Runner | Input | Change in count |
+| --- | --- | ---: |
+| `run-glob-test` | `glob.tests` | 0 |
+| `run-exp-tests` | `exp.tests` | 0 |
+| `run-histexpand` | `histexp.tests` | 0 |
+| `run-dirstack` | `dstack.tests` and `dstack2.tests` | −1 |
+| `run-array2` | `array-at-star` | +1 |
+| `run-dollars` | `dollar-at-star` | +1 |
+| `run-execscript` | `execscript` | +1 |
+| `run-input-test` | `input-line.sh` | +1 |
+
+That gives 83 − 1 + 4 = 86. A passing engine ledger alone does not
+establish the result for a particular Niubash build.
