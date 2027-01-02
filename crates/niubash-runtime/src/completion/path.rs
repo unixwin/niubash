@@ -506,10 +506,12 @@ mod path_glob;
 mod path_format;
 #[cfg(windows)]
 use path_format::bare_drive_root_completion;
+#[cfg(all(test, unix))]
+use path_format::expand_tilde_path;
 pub(super) use path_format::format_shell_path;
-pub(crate) use path_format::unescape_shell_path;
 #[cfg(test)]
-use path_format::{expand_tilde_path, shell_escape_path};
+use path_format::shell_escape_path;
+pub(crate) use path_format::unescape_shell_path;
 use path_format::{is_directory_only_command, name_matches, resolve_base_dir};
 #[cfg(test)]
 use path_glob::glob_completion_matches;
