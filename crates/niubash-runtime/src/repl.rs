@@ -624,6 +624,27 @@ pub fn build_line_editor(shell: &Rc<RefCell<Shell>>) -> anyhow::Result<Reedline>
             COMPLETION_MENU,
             menu_config,
             &gnu_indicator,
+            (menu_config.completion_style == CompletionStyle::Gnu).then(|| {
+                let handle = crate::shell::EditorShellHandle::new(shell.clone());
+                let indicator = gnu_indicator.clone();
+                crate::completion::gnu_menu::Listing::new(
+                    &shell_ref.session().bind_view().variables,
+                    std::env::var_os("TERM").as_deref() == Some(std::ffi::OsStr::new("dumb")),
+                    move |matches| {
+                        // The dumb terminal has no cursor report. Print the
+                        // prompt after the list, then let the editor repaint
+                        // the line with its updated buffer and cursor.
+                        use std::io::Write;
+                        handle.with_shell_mut(|shell| {
+                            let prompt = shell.prompt.render_prompt_left();
+                            let _ = write!(
+                                std::io::stderr().lock(),
+                                "\r\n{matches}\r\n{prompt}{indicator}"
+                            );
+                        });
+                    },
+                )
+            }),
             menu_open.clone(),
             cycle_session.clone(),
         ),
@@ -856,6 +877,7 @@ fn configured_completion_menu(
     name: &str,
     config: MenuConfig,
     gnu_indicator: &str,
+    listing: Option<crate::completion::gnu_menu::Listing>,
     menu_open: Arc<AtomicBool>,
     cycle_session: Option<SharedCycleSession>,
 ) -> Box<dyn ruline::Menu> {
@@ -883,11 +905,12 @@ fn configured_completion_menu(
     match config.completion_style {
         CompletionStyle::Gnu => {
             // GNU readline literal semantics (opt-in, `completion.style gnu`):
-            // TAB #1 completes the common prefix, TAB #2 on an unchanged line
+            // By default TAB #1 completes the prefix and TAB #2
             // prints the candidates columnar and the prompt is repainted — a
             // printed list, no menu navigation, no arrow-key capture, no
             // popup. See `completion::gnu_menu` for the state machine.
             let menu = crate::completion::gnu_menu::GnuMenu::default()
+                .with_listing(listing.unwrap_or_default())
                 .with_name(name)
                 .with_marker(gnu_indicator);
             // niubash#832: the GNU menu carries the hinter stand-down

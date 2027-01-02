@@ -140,7 +140,7 @@ fn issue832_every_completion_style_raises_the_menu_open_flag() {
                 completion_interaction: interaction,
             };
             let mut menu =
-                configured_completion_menu(COMPLETION_MENU, config, "", flag.clone(), None);
+                configured_completion_menu(COMPLETION_MENU, config, "", None, flag.clone(), None);
             assert!(
                 !flag.load(Ordering::Relaxed),
                 "{style:?}/{interaction:?}: the flag must start down"

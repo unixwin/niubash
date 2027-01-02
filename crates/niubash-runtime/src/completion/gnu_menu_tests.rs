@@ -970,3 +970,68 @@ fn menu_required_lines_tracks_the_listed_rows() {
         "two candidates share one 80-col row"
     );
 }
+
+#[test]
+fn show_all_lists_on_first_tab_and_keeps_the_prefix_edit() {
+    for (typed, expected) in [("cmd f", "cmd foo"), ("cmd foo", "cmd foo")] {
+        let mut editor = editor_with(typed);
+        let mut completer = PrefixCompleter::new(&["foo1", "foo2"]);
+        let mut menu = GnuMenu::default().with_listing(Listing::new(
+            &[
+                ("show-all-if-ambiguous".into(), "on".into()),
+                ("completion-display-width".into(), "0".into()),
+            ],
+            false,
+            |_| panic!("paged list must use the painter"),
+        ));
+        dispatch_tab(&mut menu, &mut editor, &mut completer);
+        assert_eq!(editor.get_buffer(), expected);
+        assert!(menu.is_active());
+        assert_eq!(menu.menu_required_lines(240), 2);
+        assert_eq!(menu.menu_string(24, false), "foo1\r\nfoo2");
+        editor.edit_buffer(
+            |line| line.set_buffer("cmd foo1".into()),
+            UndoBehavior::CreateUndoPoint,
+        );
+        edit_event(&mut menu, &mut editor, &mut completer);
+        assert!(!menu.is_active());
+    }
+}
+
+#[test]
+fn dumb_unpaged_listing_prints_all_rows_once_per_tab_only_for_ambiguity() {
+    use std::sync::{Arc, Mutex};
+    let printed = Arc::new(Mutex::new(Vec::new()));
+    let sink = printed.clone();
+    let mut menu = GnuMenu::default().with_listing(Listing::new(
+        &[
+            ("show-all-if-ambiguous".into(), "on".into()),
+            ("page-completions".into(), "off".into()),
+            ("completion-display-width".into(), "0".into()),
+            ("completion-query-items".into(), "-1".into()),
+        ],
+        true,
+        move |list| sink.lock().unwrap().push(list.to_owned()),
+    ));
+    let mut completer = PrefixCompleter {
+        values: (0..110).map(|n| format!("foo{n:03}")).collect(),
+    };
+    let expected = completer.values.join("\r\n");
+    let mut editor = editor_with("cmd ");
+    for n in 1..=2 {
+        dispatch_tab(&mut menu, &mut editor, &mut completer);
+        menu.drain_events(&mut editor, &mut completer);
+        assert!(!menu.is_active());
+        assert_eq!(editor.get_buffer(), "cmd foo");
+        let lists = printed.lock().unwrap();
+        assert_eq!(lists.len(), n);
+        assert_eq!(lists[n - 1], expected);
+    }
+    let mut editor = editor_with("cmd x");
+    dispatch_tab(&mut menu, &mut editor, &mut completer);
+    assert_eq!(editor.get_buffer(), "cmd x");
+    completer.values = vec!["xyz".into()];
+    dispatch_tab(&mut menu, &mut editor, &mut completer);
+    assert_eq!(editor.get_buffer(), "cmd xyz");
+    assert_eq!(printed.lock().unwrap().len(), 2);
+}

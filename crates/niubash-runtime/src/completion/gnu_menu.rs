@@ -6,7 +6,8 @@
 //! the interactive menus the other four styles draw:
 //!
 //! * **TAB #1** completes the longest common prefix of the candidates into
-//!   the line (a lone candidate completes outright). Nothing is listed.
+//!   the line (a lone candidate completes outright). With readline's
+//!   `show-all-if-ambiguous`, this also lists multiple matches.
 //! * **TAB #2 on an unchanged line** with an ambiguous set prints the
 //!   candidates as width-adaptive columns — GNU `print_completions`
 //!   geometry: the field width is the widest candidate plus a two-space
@@ -15,9 +16,7 @@
 //!   repainted next to the list. The list is *printed output*, not a
 //!   widget: nothing is selected, arrow keys stay on history, no popup.
 //! * Further TABs on the same line keep the list up; any edit dismisses it
-//!   and the next TAB starts a fresh attempt. (`show-all-if-ambiguous` /
-//!   `show-all-if-unmodified` are the readline variables this state machine
-//!   can grow later; deliberately not built yet.)
+//!   and the next TAB starts a fresh attempt.
 //!
 //! Implementation rides reedline 0.52's `Menu` abstraction — the
 //! "print + redraw" exit shape the owner asked the menu/painter layers to be
@@ -28,16 +27,9 @@
 //! [`Menu::update_working_details`]: the engine composes the frame's line
 //! strings from the editor *before* that paint-time hook, so a buffer
 //! mutation there paints one frame late (niubash#713). Paint time keeps
-//! only the queued `Edit` traffic (list dismissal) via
-//! `update_working_details`. After TAB #1 the menu *deactivates itself*, so the next TAB
-//! routes a fresh `MenuEvent::Activate` through the engine and the
-//! "second TAB lists" decision is carried entirely by this struct. The one
-//! GNU deviation is placement: reedline's painter owns menu geometry and
-//! draws the list in the slot under the input line instead of scrolling it
-//! into the transcript above the prompt; printing it host-side would fight
-//! the painter's cached prompt anchor (the exact hazard
-//! `invalidate_anchor_if_host_completer_runs` exists for) for no behavioral
-//! gain, so the interactive semantics win and the anchor stays intact.
+//! only the queued edits and list-only activations. By default the painter
+//! owns the list below the input. An unpaged dumb terminal needs sequential
+//! output instead: it cannot address a grid or recover clipped rows.
 
 use ruline::menu_functions::{completer_input, CompletionDisplay};
 use ruline::{Completer, Editor, InputMode, Menu, MenuEvent, MenuSettings, Painter, Suggestion};
@@ -61,6 +53,51 @@ enum GnuPhase {
     Listed,
 }
 
+type TranscriptPrinter = Box<dyn Fn(&str) + Send>;
+
+/// Readline listing preferences from the editor's bind snapshot.
+#[derive(Default)]
+pub(crate) struct Listing {
+    show_all: bool,
+    width: Option<usize>,
+    query_items: Option<usize>,
+    transcript: Option<TranscriptPrinter>,
+}
+
+impl Listing {
+    pub(crate) fn new(
+        variables: &[(String, String)],
+        dumb: bool,
+        print: impl Fn(&str) + Send + 'static,
+    ) -> Self {
+        let get = |key: &str| {
+            variables
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.as_str())
+        };
+        Self {
+            show_all: get("show-all-if-ambiguous") == Some("on"),
+            // Negative values mean terminal width and no query, respectively.
+            width: get("completion-display-width").and_then(|v| v.parse().ok()),
+            query_items: get("completion-query-items")
+                .unwrap_or("100")
+                .parse()
+                .ok()
+                .filter(|&n| n > 0),
+            transcript: if dumb && get("page-completions") == Some("off") {
+                Some(Box::new(print))
+            } else {
+                None
+            },
+        }
+    }
+
+    fn columns(&self, terminal: usize) -> usize {
+        self.width.unwrap_or(terminal).min(terminal)
+    }
+}
+
 /// The GNU-style completion menu. See the [module docs](self).
 ///
 /// reedline 0.52 routes `Menu::name` / `Menu::indicator` through the
@@ -70,6 +107,7 @@ enum GnuPhase {
 /// swaps the prompt indicator for `settings().marker` while the list is up.
 pub struct GnuMenu {
     settings: MenuSettings,
+    listing: Listing,
     active: bool,
     /// Engine events queued by [`GnuMenu::menu_event`]. An `Activate` is
     /// normally consumed at dispatch time by
@@ -112,6 +150,7 @@ impl Default for GnuMenu {
     fn default() -> Self {
         Self {
             settings: MenuSettings::default(),
+            listing: Listing::default(),
             active: false,
             events: std::collections::VecDeque::new(),
             completions: CompletionDisplay::default(),
@@ -124,6 +163,11 @@ impl Default for GnuMenu {
 }
 
 impl GnuMenu {
+    pub(crate) fn with_listing(mut self, listing: Listing) -> Self {
+        self.listing = listing;
+        self
+    }
+
     /// Name the menu (the engine routes `ReedlineEvent::Menu(name)` by it).
     #[must_use]
     pub fn with_name(mut self, name: &str) -> Self {
@@ -658,10 +702,23 @@ impl GnuMenu {
         }
     }
 
-    /// TAB #1 (or any TAB whose line moved since the last attempt): complete
-    /// the common prefix — a lone candidate completes outright — and
-    /// deactivate so nothing is listed. When the line is unchanged since an
-    /// ambiguous attempt, this is instead TAB #2: activate with the list.
+    fn list_matches(&mut self) {
+        self.phase = GnuPhase::Listed;
+        self.active = true;
+        if let Some(print) = &self.listing.transcript {
+            // Don't flood the transcript past the query threshold. Keep
+            // the bounded painter fallback until we can prompt for y/n.
+            let count = self.completions.suggestions().len();
+            if self.listing.query_items.is_none_or(|limit| count < limit) {
+                print(&self.menu_string(u16::MAX, false));
+                // Already printed. Release the menu so another Tab lists
+                // again and Enter still submits the line.
+                self.active = false;
+            }
+        }
+    }
+
+    /// Complete a fresh prefix or list the unchanged previous attempt.
     fn apply_activate(&mut self, editor: &mut Editor, completer: &mut dyn Completer) {
         let buffer = editor.get_buffer().to_string();
         self.refresh_values(editor, completer);
@@ -671,8 +728,7 @@ impl GnuMenu {
         // TAB #2/#3 semantics: the line was not touched since the last
         // attempt and the set is ambiguous — show (or keep) the printed list.
         if unchanged && count > 1 && matches!(self.phase, GnuPhase::Attempted | GnuPhase::Listed) {
-            self.phase = GnuPhase::Listed;
-            self.active = true;
+            self.list_matches();
             return;
         }
 
@@ -692,8 +748,14 @@ impl GnuMenu {
             _ => {
                 let _ = self.completions.common_prefix(editor);
                 self.anchor_buffer = Some(editor.get_buffer().to_string());
-                self.phase = GnuPhase::Attempted;
-                self.active = false;
+                // GNU readline complete.c:470 rl_complete selects '!'
+                // even when the common prefix extended the line.
+                if self.listing.show_all {
+                    self.list_matches();
+                } else {
+                    self.phase = GnuPhase::Attempted;
+                    self.active = false;
+                }
             }
         }
     }
@@ -852,7 +914,7 @@ impl Menu for GnuMenu {
         let (_, rows) = column_layout(
             widths.len(),
             widths.iter().copied().max().unwrap_or(0),
-            terminal_columns as usize,
+            self.listing.columns(terminal_columns as usize),
         );
         rows.min(u16::MAX as usize) as u16
     }
@@ -866,7 +928,7 @@ impl Menu for GnuMenu {
         render_list(
             &values,
             &self.completions.display_widths,
-            self.terminal_columns,
+            self.listing.columns(self.terminal_columns),
             available_lines,
         )
     }
