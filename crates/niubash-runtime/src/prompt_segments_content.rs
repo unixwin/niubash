@@ -112,13 +112,14 @@ pub(super) fn render_content(
         SegmentId::PromptChar => Some(config.prompt_symbol.clone()),
         SegmentId::OsIcon => Some("\u{1f4bb}".to_string()),
         SegmentId::Context => {
-            let user = std::env::var("USER")
-                .or_else(|_| std::env::var("USERNAME"))
-                .unwrap_or_else(|_| "?".to_string());
-            let host = std::env::var("HOSTNAME")
-                .or_else(|_| std::env::var("COMPUTERNAME"))
-                .unwrap_or_else(|_| "winhost".to_string());
-            Some(format!("{}@{}", user, host))
+            // niubash#1523: same resolution as the template prompt —
+            // env first, OS account/hostname fallback, and never the
+            // "winhost" placeholder off Windows.
+            Some(format!(
+                "{}@{}",
+                crate::prompt::prompt_user(),
+                crate::prompt::prompt_host()
+            ))
         }
         SegmentId::BackgroundJobs => {
             // rubash#2859 (the niubash#846 residual, closed): the
