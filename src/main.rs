@@ -304,6 +304,11 @@ fn run_main() -> ExitCode {
     // only changes who runs a body the shell has already finished
     // feeding, after the shell itself is done.
     rubash::builtins::exec::enable_detached_procsub_finish();
+    // niubash#1517: a group, loop or subshell that writes into a shell reader
+    // runs as a respawn of this binary next to it, so an endless writer ends
+    // with its reader. Scripts still run inside niu's process: the
+    // rubash#2345 opt-in stays off.
+    rubash::builtins::exec::enable_pipeline_shell_writers();
     rubash::script_driver::consume_background_wrapper_handshake(&mut args);
     piped_stdout::install_for_argv(&args);
 

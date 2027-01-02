@@ -2066,7 +2066,7 @@ impl Shell {
                     if !broken_pipe {
                         eprintln!("niubash: {}", message);
                     }
-                    1
+                    self.failed_run_status(broken_pipe)
                 }
                 // The classification is #[non_exhaustive]: a future
                 // contract variant the host does not route yet ends the
@@ -5146,6 +5146,17 @@ impl Shell {
         self.execute_script_inner(script, interactive_terminal_colors, line_offset, true)
     }
 
+    /// Status of a run that ended in an engine error. A respawned child
+    /// stands for GNU's forked subshell, which dies of SIGPIPE when its
+    /// reader is gone (niubash#1517): 128 + 13.
+    fn failed_run_status(&self, broken_pipe: bool) -> i32 {
+        if broken_pipe && self.respawned_child {
+            141
+        } else {
+            1
+        }
+    }
+
     /// The body of [`execute_script_with_options`]. `allow_grouped_readers`
     /// is false only for the startup-file `. <path>` source (niubash#402):
     /// the engine's grouped readers flatten a top-level `exit` into a plain
@@ -5529,7 +5540,7 @@ impl Shell {
                     if !broken_pipe {
                         eprintln!("niubash: {}", message);
                     }
-                    1
+                    self.failed_run_status(broken_pipe)
                 }
                 // The classification is #[non_exhaustive]: a future
                 // contract variant the host does not route yet ends the
