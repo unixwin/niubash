@@ -31,12 +31,15 @@ architecture check on x64 and Android gets an ELF check on Linux.
 | `build-windows` (x64) | `windows-2025` | `x86_64-pc-windows-msvc` (crt-static) | `niubash-v{ver}-win-x64.zip`, `.tar.gz`, `.7z`, `-setup.exe`, `niubash-win-x64.*` aliases | `niu.exe`, WinuxCmd, bash/sh shims, icons |
 | `build-windows` (arm64) | `windows-2025` | `aarch64-pc-windows-msvc` (crt-static) | same, `-arm64` | same |
 | `build-linux` (x86_64) | `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `niubash-v{ver}-linux-x86_64.tar.gz` | `niu`, `README.md`, `LICENSE` |
+| `build-linux` (x86_64, musl) | `ubuntu-22.04` | `x86_64-unknown-linux-musl` (static) | `niubash-v{ver}-linux-x86_64-musl.tar.gz` | same |
 | `build-linux` (aarch64) | `ubuntu-22.04-arm` | `aarch64-unknown-linux-gnu` | `niubash-v{ver}-linux-aarch64.tar.gz` | same |
+| `build-linux` (aarch64, musl) | `ubuntu-22.04-arm` | `aarch64-unknown-linux-musl` (static) | `niubash-v{ver}-linux-aarch64-musl.tar.gz` | same |
 | `build-macos` (aarch64) | `macos-latest` (arm64) | `aarch64-apple-darwin` | `niubash-v{ver}-macos-aarch64.tar.gz` | same |
 | `build-macos` (x86_64) | `macos-latest` (arm64) | `x86_64-apple-darwin` (cross) | `niubash-v{ver}-macos-x86_64.tar.gz` | same |
 | `build-android` (optional) | `ubuntu-22.04` | `aarch64-linux-android`, `armv7-linux-androideabi` | `niubash-v{ver}-android-{aarch64,armv7}.zip` | `niu`, `README.md`, `LICENSE` |
 
-Each tarball unpacks to a single `niubash-v{ver}-{os}-{arch}/` directory;
+Each tarball unpacks to a single `niubash-v{ver}-{os}-{arch}/` directory
+(musl tarballs: `niubash-v{ver}-linux-{arch}-musl/`);
 `./niu` runs from anywhere. The `release` job attaches every artifact
 (`*.zip`, `*.exe`, `*.tar.gz`, `*.7z`) with `fail_on_unmatched_files: true`.
 
@@ -78,33 +81,39 @@ sharing inside a tree of complete files has none of those failure modes.
 
 ## Unix decisions (recorded)
 
-- **gnu, not musl (released); musl now smoke-gated** — the Unix release
-  still ships `*-linux-gnu`, for the glibc floor below. The original hold
-  was that "musl has never been compiled in this repo, so a musl leg would
-  ship an untested libc surface; add musl legs only after they carry the
-  same smoke gate green." Both halves are now discharged:
+- **gnu and musl both released** — the Unix release ships `*-linux-gnu`
+  for the glibc floor below, plus fully static
+  `*-linux-{x86_64,aarch64}-musl` tarballs for Alpine, scratch containers
+  and hosts older than that floor. The musl legs were originally held
+  back because "musl has never been compiled in this repo, so a musl leg
+  would ship an untested libc surface; add musl legs only after they
+  carry the same smoke gate green." That condition is now discharged on
+  both arches:
   - `cross-target-check` compiles the workspace for
-    `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-ohos` (the
-    OpenHarmony target, HarmonyOS PC) — this caught rubash's glibc-only
-    `__rlimit_resource_t` typedef, which broke both targets while the
-    glibc-only `cross-check` stayed green (rubash#449).
-  - `cross-target-smoke` builds the musl binary `--release` and runs the
-    **four baseline checks from the glibc legs** (see "The smoke gate" below)
-    against it, natively — a static musl x86_64 binary runs on the glibc
-    runner, so unlike the ohos target it can carry the real gate, not just
-    a compile check. It first asserts the binary is actually static (`ldd`
-    must report `statically linked`), so a silent re-link against the
-    runner's glibc cannot pass.
+    `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` and
+    `aarch64-unknown-linux-ohos` (the OpenHarmony target, HarmonyOS PC)
+    — this caught rubash's glibc-only `__rlimit_resource_t` typedef,
+    which broke both targets while the glibc-only `cross-check` stayed
+    green (rubash#449). The aarch64 musl leg runs on the native arm64
+    runner, where musl-tools provides a native aarch64 musl-gcc — no
+    cross toolchain, no glibc headers in the loop.
+  - `cross-target-smoke` (x86_64) and `cross-target-smoke-aarch64`
+    build each musl binary `--release` and run the **same checks as the
+    release legs** (see "The smoke gate" below) against it, natively —
+    a static musl binary runs on its native-arch runner, so unlike the
+    ohos target it carries the real gate, not just a compile check.
+    Both first assert the binary is actually static (`ldd` must report
+    `statically linked`), so a silent re-link against the runner's
+    glibc cannot pass.
 
-  So musl is compiled *and* smoked on every CI run; the released tarballs
-  remain gnu because the artifact matrix below is unchanged. A musl
-  *release* artifact (Alpine / static redistribution) is now a delivery
-  decision, not a test-coverage gap — flip it on by adding a leg to the
-  `build-linux` matrix when a consumer needs it.
+  With that coverage in place, the owner made the delivery decision to
+  ship the musl tarballs on 2027-01-01. The release legs run the same
+  smoke gate as the gnu legs and additionally assert static linkage
+  before packaging (see "The smoke gate").
 - **glibc floor: 2.35** (the ubuntu-22.04 build image). Covers Ubuntu 22.04+,
-  Debian 12+. When the ubuntu-22.04 image retires, move BOTH Linux legs
-  forward together and update this floor — never leave the two legs on
-  different images.
+  Debian 12+. When the ubuntu-22.04 image retires, move all four Linux
+  legs forward together and update this floor — never leave the legs of
+  one arch on different images.
 - **Native arm64 runner, not cross/qemu** — `ubuntu-22.04-arm` is free for
   public repos and runs the smoke gate on the real target CPU. `cross`/qemu
   builds cannot execute the binary natively without extra emulation, which
@@ -125,7 +134,10 @@ sharing inside a tree of complete files has none of those failure modes.
 ## The smoke gate (contract)
 
 The Linux and macOS jobs run these checks against the built binary before
-uploading it.
+uploading it. The musl legs first assert the binary is statically linked
+(`ldd` reports `not a dynamic executable` / `statically linked`); a musl
+binary that silently linked the runner's glibc fails the gate before the
+five checks.
 
 1. `niu --version` — must print `Niubash <tag-version> ` and
    `rubash   git <pinned-revision>`. The substrings are pinned by

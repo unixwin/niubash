@@ -1039,7 +1039,7 @@ jobs:
     name: build-linux (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     outputs:
-      # Both matrix legs fetch the same PINNED rubash revision, so this
+      # All matrix legs fetch the same PINNED rubash revision, so this
       # resolves to the same value in both; the pin steps fail the build if
       # the checkout is not exactly the pinned revision (rubash#827).
       rubash_revision: ${{ steps.rubash.outputs.revision }}
@@ -1047,24 +1047,38 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # gnu, not musl (released shape, recorded in docs/release.md):
-          # musl is now compiled AND smoke-gated by `cross-target-smoke` in
-          # ci.yml, so a musl leg no longer ships an untested libc surface —
-          # but the released tarballs stay gnu until a consumer needs a
-          # static build. Adding one is a delivery decision: add
-          # rust_target: x86_64-unknown-linux-musl here. The glibc floor is
-          # the build image's (2.35 on ubuntu-22.04): Ubuntu 22.04+,
-          # Debian 12+. Move both legs forward together when the image
+          # Released shape (recorded in docs/release.md): gnu AND musl
+          # legs for both arches. The gnu legs carry the documented
+          # glibc floor — the build image's (2.35 on ubuntu-22.04):
+          # Ubuntu 22.04+, Debian 12+. The musl legs are fully static
+          # (rustc's self-contained musl) for Alpine, scratch containers
+          # and hosts older than the glibc floor; they were held back
+          # until they could carry the same smoke gate green as the gnu
+          # legs (ci.yml cross-target-smoke, both arches), and the owner
+          # made the delivery decision to ship them on 2027-01-01.
+          # libc_suffix keeps the artifact names distinct: gnu keeps the
+          # historic bare names, musl ships as *-linux-<arch>-musl.
+          # Move the legs on one image forward together when that image
           # retires.
           - arch: x86_64
             rust_target: x86_64-unknown-linux-gnu
             os: ubuntu-22.04
+            libc_suffix: ""
+          - arch: x86_64
+            rust_target: x86_64-unknown-linux-musl
+            os: ubuntu-22.04
+            libc_suffix: "-musl"
           # Native arm64 runner (free for public repos), not cross/qemu:
           # it compiles natively AND runs the smoke gate natively — the
           # whole point of the honest gate.
           - arch: aarch64
             rust_target: aarch64-unknown-linux-gnu
             os: ubuntu-22.04-arm
+            libc_suffix: ""
+          - arch: aarch64
+            rust_target: aarch64-unknown-linux-musl
+            os: ubuntu-22.04-arm
+            libc_suffix: "-musl"
 
     steps:
       - uses: actions/checkout@v4.2.2
@@ -1138,6 +1152,9 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          # The gnu legs' targets are the runners' host targets; the
+          # musl legs need their std installed explicitly.
+          target: ${{ matrix.rust_target }}
 
       # niubash#1227: on workflow_dispatch of an older tag, ../rubash is
       # cloned from today's rubash-pin.json while the tag's Cargo.lock
@@ -1183,8 +1200,26 @@ jobs:
           echo "rubash revision: $revision (matches the pin)"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
+      # Same cc-rs provisioning as ci.yml's musl legs: signal-hook's
+      # build script compiles a C file for the target and looks for
+      # `<triple>-gcc`, which does not exist on the runners; musl-tools
+      # provides a native musl-gcc on both runner arches. Gnu legs need
+      # nothing (the host cc serves them) and skip this step.
+      - name: Provision musl C compiler (cc-rs build scripts, musl legs)
+        if: contains(matrix.rust_target, 'musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          if [ "${{ matrix.arch }}" = "aarch64" ]; then
+            echo "CC_aarch64_unknown_linux_musl=musl-gcc" >> "$GITHUB_ENV"
+          else
+            echo "CC_x86_64_unknown_linux_musl=musl-gcc" >> "$GITHUB_ENV"
+          fi
+
       # No RUSTFLAGS here: crt-static is a Windows-leg choice; Linux gnu
-      # binaries link the system glibc dynamically (the documented floor).
+      # binaries link the system glibc dynamically (the documented floor),
+      # and musl binaries link rustc's self-contained musl statically by
+      # default — no flag needed on either side.
       - name: Build niubash
         run: cargo build --locked --release --target ${{ matrix.rust_target }}
 
@@ -1196,6 +1231,23 @@ jobs:
           set -euo pipefail
           bin="target/${{ matrix.rust_target }}/release/niu"
           test -x "$bin"
+
+          # Musl legs: the artifact's whole point is a static binary.
+          # Assert it before the functional checks, exactly as ci.yml's
+          # cross-target-smoke does, so a silent re-link against the
+          # runner's glibc can never ship as the "musl" tarball.
+          if [[ "${{ matrix.rust_target }}" == *musl* ]]; then
+            # Capture first, as in ci.yml: ldd exits non-zero on a
+            # static binary and pipefail would misreport it (PR #1521).
+            ldd_out="$(ldd "$bin" 2>&1 || true)"
+            if grep -qi 'not a dynamic executable\|statically linked' <<<"$ldd_out"; then
+              head -1 <<<"$ldd_out"
+            else
+              echo "musl binary is dynamically linked:" >&2
+              printf '%s\n' "$ldd_out" >&2
+              exit 1
+            fi
+          fi
 
           # 1) --version carries this release's version and the pinned engine
           #    revision (exact substrings pinned by
@@ -1244,13 +1296,18 @@ jobs:
           [ "$("$face_dir/sh" -c 'echo $0')" = "sh" ]
           [ "$("$bin" -c 'echo $0')" = "niu" ]
 
-          # Record the libc floor this binary actually requires.
-          ldd --version | head -1
+          # Record the libc floor this binary actually requires (musl
+          # legs are static: no floor — record that instead).
+          if [[ "${{ matrix.rust_target }}" == *musl* ]]; then
+            echo "static musl binary: no libc floor"
+          else
+            ldd --version | head -1
+          fi
 
       - name: Package portable tarball
         run: |
           set -euo pipefail
-          name="niubash-v${{ steps.release.outputs.version }}-linux-${{ matrix.arch }}"
+          name="niubash-v${{ steps.release.outputs.version }}-linux-${{ matrix.arch }}${{ matrix.libc_suffix }}"
           stage="dist/$name"
           mkdir -p "$stage"
           cp "target/${{ matrix.rust_target }}/release/niu" "$stage/niu"
@@ -1261,8 +1318,8 @@ jobs:
       - name: Upload package artifact
         uses: actions/upload-artifact@v7
         with:
-          name: niubash-v${{ steps.release.outputs.version }}-linux-${{ matrix.arch }}
-          path: dist/niubash-v${{ steps.release.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+          name: niubash-v${{ steps.release.outputs.version }}-linux-${{ matrix.arch }}${{ matrix.libc_suffix }}
+          path: dist/niubash-v${{ steps.release.outputs.version }}-linux-${{ matrix.arch }}${{ matrix.libc_suffix }}.tar.gz
           if-no-files-found: error
           retention-days: 1
 
