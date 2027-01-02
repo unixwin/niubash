@@ -47,8 +47,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4.2.2
 
-      - name: Checkout rubash path dependency
-        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+      # Test the release pin consistently across queued PR jobs. Push and
+      # nightly runs still check compatibility with upstream main.
+      - &checkout-rubash
+        name: Checkout rubash path dependency
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            python_cmd=python3
+            if [[ "$RUNNER_OS" == Windows ]]; then python_cmd=python; fi
+            "$python_cmd" scripts/release/verify-rubash-pin.py --fetch-into ../rubash
+          else
+            git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+          fi
 
       # rubash#827: keep the release-pin verifier honest on every PR (local
       # fixtures, no network). The verifier audits scripts/release/rubash-pin.json
@@ -376,8 +387,7 @@ jobs:
       # The [patch."https://github.com/unixwin/rubash.git"] path override in
       # Cargo.toml resolves rubash to a sibling checkout -- same step the
       # build-and-test job uses.
-      - name: Checkout rubash path dependency
-        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+      - *checkout-rubash
 
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
@@ -484,8 +494,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4.2.2
 
-      - name: Checkout rubash path dependency
-        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+      - *checkout-rubash
 
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
@@ -569,8 +578,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4.2.2
 
-      - name: Checkout rubash path dependency
-        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+      - *checkout-rubash
 
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
@@ -842,8 +850,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4.2.2
 
-      - name: Checkout rubash path dependency
-        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+      - *checkout-rubash
 
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1.11
@@ -939,8 +946,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4.2.2
 
-      - name: Checkout rubash path dependency
-        run: git clone --depth 1 https://github.com/unixwin/rubash.git ../rubash
+      - *checkout-rubash
 
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1.11

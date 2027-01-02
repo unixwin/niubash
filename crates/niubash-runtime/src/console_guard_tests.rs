@@ -98,6 +98,10 @@ impl Drop for ConsoleStdin {
     }
 }
 
+// #1214 requires cooked input even if the launching terminal was raw.
+// Keep the expected bits independent of the runtime sanitizer.
+const COOKED_INPUT: u32 = ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT;
+
 /// niubash#1129, read-boundary face: a prompt-machinery child
 /// (PROMPT_COMMAND, a precmd hook, a PS1 command substitution)
 /// runs AFTER the loop-top `restore` and may leave the console
@@ -115,10 +119,12 @@ fn issue1129_prepare_prompt_read_clears_vt_input_left_after_restore() {
         eprintln!("skip: CONIN$ reports no console mode");
         return;
     };
+    let raw = original & !COOKED_INPUT;
+    set_console_mode(STD_INPUT_HANDLE, raw);
     let baseline = capture();
     // The polluting child runs between the loop-top restore and
     // the read.
-    set_console_mode(STD_INPUT_HANDLE, original | ENABLE_VIRTUAL_TERMINAL_INPUT);
+    set_console_mode(STD_INPUT_HANDLE, raw | ENABLE_VIRTUAL_TERMINAL_INPUT);
     let polluted = console_mode(STD_INPUT_HANDLE).unwrap_or(0);
     prepare_prompt_read(&baseline);
     let at_read = console_mode(STD_INPUT_HANDLE).unwrap_or(u32::MAX);
@@ -135,8 +141,8 @@ fn issue1129_prepare_prompt_read_clears_vt_input_left_after_restore() {
     );
     assert_eq!(
         at_read,
-        super::super::prompt_input_mode(original),
-        "every other stdin bit is the baseline's"
+        (original & !ENABLE_VIRTUAL_TERMINAL_INPUT) | COOKED_INPUT,
+        "restore cooked input and preserve unrelated baseline bits"
     );
 }
 
@@ -192,7 +198,8 @@ fn issue1129_capture_sanitizes_a_stdin_baseline_inherited_with_vt_input() {
         eprintln!("skip: CONIN$ reports no console mode");
         return;
     };
-    set_console_mode(STD_INPUT_HANDLE, original | ENABLE_VIRTUAL_TERMINAL_INPUT);
+    let raw = original & !COOKED_INPUT;
+    set_console_mode(STD_INPUT_HANDLE, raw | ENABLE_VIRTUAL_TERMINAL_INPUT);
     let polluted = console_mode(STD_INPUT_HANDLE).unwrap_or(0);
     let baseline = capture();
     set_console_mode(STD_INPUT_HANDLE, original);
@@ -204,7 +211,10 @@ fn issue1129_capture_sanitizes_a_stdin_baseline_inherited_with_vt_input() {
         .stdin_mode
         .expect("stdin is a console, so the baseline holds its mode");
     assert_eq!(captured & ENABLE_VIRTUAL_TERMINAL_INPUT, 0);
-    assert_eq!(captured, polluted & !ENABLE_VIRTUAL_TERMINAL_INPUT);
+    assert_eq!(
+        captured,
+        (polluted & !ENABLE_VIRTUAL_TERMINAL_INPUT) | COOKED_INPUT
+    );
 }
 
 /// niubash#1129, decoder face (vendored crossterm delta 3): the
