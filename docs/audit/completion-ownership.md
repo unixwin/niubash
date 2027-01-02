@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (26 source files)
+## Per-File Ownership Ledger (27 source files)
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |
@@ -30,6 +30,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
 | `column_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | Multi-column grid menu wrapper over reedline `ColumnarMenu` with two-step stop rule and `menu_open` flag. |
 | `command.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (command-position fallback) | Collects PATH/builtin command names and cache invalidation for interactive command-position TAB & `CommandProbe`; yields to engine compspecs. |
 | `completer.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | Delegates to `rubash` (with `$VAR` early path) | Top-level reedline `Completer`: for `$VAR` words `complete_input` may return early via `VariableCompleter::complete` before checking `has_compspec`; otherwise queries `rubash` (`NIU_COMPDEFS` -> GNU compspec) authoritatively and falls back to host tables/paths only when no compspec owns the command. |
+| `completer_command_pos.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | Yes (command-position cwd/alias/function fallback) | Command-position cwd-path, alias, and function suggestion builders plus `format_completions_for` extracted from `completer.rs` (Refs #894); strictly subordinate to engine compspecs. |
 | `completer_helpers.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | No | Compdef parsing, quoting, and path escaping helpers extracted from `completer.rs`; does not synthesize candidates. |
 | `completer_state.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | No | `CompletionState` loads plugins and tracks shared completion state. `CommandProbe` caches command lookups and the PATH index. |
 | `cycle_menu.rs` | 呈现，非生产 (Presentation, non-production) | niubash | No | `select` (zsh menu-select) and `cycle` menu interaction state machine, frozen snapshot, and menu rendering. |
