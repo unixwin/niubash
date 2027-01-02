@@ -21,7 +21,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
    directory/command/variable/host/user lookups for interactive TAB UX and
    dedicated GNU readline widgets (`M-~`, `M-@`).
 
-## Per-File Ownership Ledger (26 source files)
+## Per-File Ownership Ledger (27 source files)
 
 | File | Role | Owner | Candidate Production | Boundary & Disposition |
 | --- | --- | --- | --- | --- |
@@ -46,6 +46,7 @@ semantics (`complete` / `compgen` / compspec evaluation). Host code in
 | `mod.rs` | 宿主编排 / 桥接 (Host coordinator / bridge) | niubash | No | Shared module wiring, `CompletionMatchMode`, `CompletionBehavior`, `CompletionContext`, and `ShellWord` helpers. |
 | `path.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (cached path fallback) | Session-keyed `DirListing` cache and interactive filesystem completion (drive letters, menu labels) used when no compspec owns the argument. |
 | `path_cache.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Session-keyed `DirListing` cache, `ExecFingerprint` revalidation, and `entry_is_executable` helpers extracted from `path.rs`; never produces candidates. |
+| `path_format.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Drive-root, tilde/base-dir resolution, shell path quoting/unescaping, and name-matching helpers extracted from `path.rs` (Refs #894); never produces candidates. |
 | `path_glob.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Pure glob/extglob pattern matching helpers (`*`, `?`, `[...]`, `@/?/*/+/!()`) extracted from `path.rs` for interactive filename filtering. |
 | `path_simulated.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | No | Simulated `/dev` and `/proc` namespace completion helpers extracted from `path.rs` (Refs #627 / #894); delegates to the engine's special-path registry. |
 | `sources.rs` | 宿主交互回退生产面 (Host interactive fallback) | niubash | Yes (readline widgets `M-~`/`M-@`) | Host-owned sources for GNU readline's explicit `complete-username` (`M-~`) and `complete-hostname` (`M-@`) widgets. |
